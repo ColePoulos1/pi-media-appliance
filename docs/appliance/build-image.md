@@ -28,12 +28,24 @@ ssh "$builder" 'cd ~/pi-media-appliance && .agents/skills/build-pi-image/scripts
 ssh "$builder" 'cd ~/pi-media-appliance && .agents/skills/build-pi-image/scripts/status.sh "$HOME/pi-builds/field-test-01"'
 ```
 
+For a local branch that has not reached GitHub, transfer a Git bundle through SSH. In a clone of the public fork on the builder, fetch the bundle and select its commit in a separate worktree. For this field-fix branch, a compact bundle requires the existing `934bef05dc0c80fcf6f41deb4a09d52beabf2b19` appliance base. These commands leave the builder’s current checkout in place.
+
+```sh
+branch=codex/pi5-field-fixes
+bundle=$(mktemp -d)/pi-field.bundle
+git bundle create "$bundle" "$branch" ^934bef05dc0c80fcf6f41deb4a09d52beabf2b19
+scp "$bundle" "$builder:pi-field.bundle"
+ssh "$builder" 'cd ~/pi-media-appliance && git bundle verify ~/pi-field.bundle && git fetch ~/pi-field.bundle refs/heads/codex/pi5-field-fixes && git worktree add --detach ~/pi-field-worktree FETCH_HEAD'
+```
+
+Run the launcher from `~/pi-field-worktree` when using that checkout.
+
 The private job retains the prepared checkout, fork archive, provenance, container setup log and `LibreELEC/image-build.log`. After a failed compilation, address the error and invoke `build.sh resume "$job"`. The launcher retains completed package steps and checks for a running or successful container before retrying. To build changed source, use a new job.
 
 The December Debian run needed identical copies of two upstream archives. The pinned recipes supply their SHA-256 digests. The launcher redirects those two downloads to the mirrors used during recovery and leaves LibreELEC’s checksum enforcement active. [GNU Nano archive](https://ftp.gnu.org/gnu/nano/nano-7.2.tar.xz) · [v4l-utils archive](https://mirror.freedif.org/pub/blfs/conglomeration/v4l-utils/v4l-utils-1.30.1.tar.xz)
 
 ## Successful output
 
-`status.sh` reports verified artifacts only after the container exits successfully and has written `LibreELEC/target/SHA256SUMS.appliance`. Verification decompresses the flash image, checks both partition bounds, and compares the FAT partition’s kernel, SYSTEM and Pi 5 device tree byte-for-byte against their matching update members. It checks the AArch64 appliance binary, Home, network overlay, exact revision and requested TMDB and provider modes inside the packaged filesystem. From the target directory, `sha256sum -c SHA256SUMS.appliance` rechecks copies after transfer.
+`status.sh` reports verified artifacts only after the container exits successfully and has written `LibreELEC/target/SHA256SUMS.appliance`. Verification decompresses the flash image, checks both partition bounds, and compares the FAT partition’s kernel, SYSTEM and Pi 5 device tree byte-for-byte against their matching update members. It checks the AArch64 appliance binary, Home, packed TorBox QR, network overlay, exact revision and requested TMDB and provider modes inside the packaged filesystem. From the target directory, `sha256sum -c SHA256SUMS.appliance` rechecks copies after transfer.
 
 Boot the verified image on the named Pi and record the field retest in the handoff. The package verifier cannot exercise Wi-Fi, CEC, TorBox phone approval or physical reboot and power off. [Current hardware acceptance](handoff.md#pi-5-field-test-and-next-acceptance-run)

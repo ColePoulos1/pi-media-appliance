@@ -37,6 +37,8 @@ class ImageVerification(unittest.TestCase):
                 settings + "appliance-tmdb-token": credential.read_bytes(),
                 "usr/lib/kodi/kodi.bin": b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00/trending/all/day",
                 addons + "skin.estuary/xml/Home.xml": b"ApplianceSection",
+                addons + "skin.estuary/media/Textures.xbt": b"appliancetorboxqr.png",
+                addons + "skin.estuary/xml/DialogConfirm.xml": b"ApplianceTorBoxQR.png",
                 addons + "service.libreelec.settings/service.py": b"openNetworkWindow window_thread.is_alive()",
             }.items():
                 file = tree / path

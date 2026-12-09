@@ -89,8 +89,12 @@ def verify_image(target, revision, version, online, evaluation, credential):
         addons = "usr/share/kodi/addons/"
         require(b"ApplianceSection" in content(addons + "skin.estuary/xml/Home.xml"),
                 "Missing appliance Home")
-        require(b"openNetworkWindow" in content(addons + "service.libreelec.settings/service.py")
-                and b"window_thread.is_alive()" in content(addons + "service.libreelec.settings/service.py"),
+        textures = content(addons + "skin.estuary/media/Textures.xbt")
+        require(b"appliancetorboxqr.png" in textures.lower() and
+                b"ApplianceTorBoxQR.png" in content(addons + "skin.estuary/xml/DialogConfirm.xml"),
+                "Missing packaged TorBox phone-link QR")
+        service = content(addons + "service.libreelec.settings/service.py")
+        require(b"openNetworkWindow" in service and b"window_thread.is_alive()" in service,
                 "Missing appliance first-run network overlay")
         settings = "usr/share/kodi/system/"
         require(content(settings + "appliance-revision").decode().strip() == revision,

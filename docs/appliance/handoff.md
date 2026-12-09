@@ -2,7 +2,7 @@
 
 ## Pi 5 field test and next acceptance run
 
-**8 December 2026.** The owner built the appliance and reached setup on a physical Raspberry Pi 5. On the first Wi-Fi connection attempt the appliance restarted. Joining worked on the second attempt. The TorBox phone link failed. After entering an API key, the owner could not find movies without adding media. Home appeared unstyled, the remote screen exposed an unwanted password, and the owner could not find shutdown or reboot. The image digest, crash log, TV model and account responses were not recorded for this run. The preceding published test image was M4.1, built without a TMDB credential.
+**8 December 2026.** The owner built the appliance and reached setup on a physical Raspberry Pi 5. On the first Wi-Fi connection attempt the appliance restarted. Joining worked on the second attempt. The TorBox phone link failed. After entering an API key, the owner could not find movies without adding media. Home appeared unstyled, the remote screen exposed an unwanted password, and the owner could not find shutdown or reboot. The field report did not include the image digest, crash log, TV model or account responses. The linked Debian build and flash record identifies its M4.1 rebuild as Kodi `934bef05dc0c80fcf6f41deb4a09d52beabf2b19`, flash SHA-256 `571e6eb724a4529aee86a8b3b0eebdd10ed4192912d8628d065f8462d483f6c2`. That build intentionally omitted the TMDB credential.
 
 | Retest on the next private Pi image | What to observe |
 | --- | --- |
@@ -11,6 +11,35 @@
 | Online with zero folders | With no NAS, Prowlarr or preseeded catalog, see trending movies and shows, search for a known movie and a show, open a season and episode, and start an available title. Record catalog lookup and stream playback separately. Add a matching downloaded copy and verify its disk icon and local-first playback. |
 | Home and power | Use CEC arrows, OK and Back through the four Home actions and a result. Open Power Options from Settings, reboot, verify persistent account and bookmark state, then exercise power off. |
 | Official iOS remote | Enable the remote and connect using the address and port with empty credentials. Exercise search text, Now Playing and playback after restart. Disable the remote and verify HTTP access ends. Check an upgrade from an appliance with an existing remote password. |
+
+### Field fixes and desktop evidence
+
+The fix branch starts at that Debian build’s Kodi revision. On LibreELEC, first boot focuses Network while disconnected and TorBox after a network connection is available. The settings overlay serializes the modal window and lets ConnMan finish an in-progress connection. The earlier handler could disconnect and recursively reconnect on that error. The physical restart still needs a clean-card retest. The phone-link fix accepts TorBox’s documented `data.access_token` response. The shipped QR decodes to the provider’s device link. [TorBox API schema](https://api.torbox.app/openapi.json)
+
+Online Home uses TMDB’s daily trending feed, with Search, Favourites, Continue Watching and Settings in the Estuary style. Search can load further pages, and a disk icon identifies an indexed copy on a movie, episode, season or show. Account credentials for TorBox and project credentials for TMDB serve different APIs. Settings and first boot now open Kodi’s standard Power Options dialog. The remote listener remains opt-in and supports password-free HTTP control from the LAN. [TMDB trending](https://developer.themoviedb.org/reference/trending-all) · [TMDB application authentication](https://developer.themoviedb.org/docs/authentication-application)
+
+**Desktop checks, 8–9 December 2026.** Tested the product sources in `a645e7b622f091e518af224d55b2b65ac9e84549` in an Ubuntu 24.04 ARM64 VM, using X11, Xvfb at 1280×720, software GL, a null ALSA sink and disposable profiles. Both `kodi-test` and `kodi-x11` built. The focused GTest run passed all 15 enabled tests. Run the following with the profile and port setup from the earlier [desktop verification](#desktop-verification), restarting Kodi with the same userdata for each restart phase.
+
+```sh
+cmake --build "$build" --target kodi-test kodi-x11 -j6
+(cd "$build" && ./kodi-test --gtest_filter='TestAppliancePlayback.*:TestFile.Read')
+python3 -B docs/appliance/test_appliance_playback.py "$home_userdata" --port 19117 --home-phase first
+python3 -B docs/appliance/test_appliance_playback.py "$home_userdata" --port 19117 --home-phase restart
+python3 -B docs/appliance/test_appliance_playback.py "$catalog_userdata" --port 19121 --catalog
+python3 -B docs/appliance/test_appliance_playback.py "$account_userdata" --port 19119 --account-phase first
+python3 -B docs/appliance/test_appliance_playback.py "$account_userdata" --port 19119 --account-phase online-restart
+python3 -B docs/appliance/test_appliance_playback.py "$account_userdata" --port 19119 --account-phase local-restart
+python3 -B docs/appliance/test_appliance_playback.py "$remote_userdata" --port 19124 --remote-settings --remote-host "$guest_lan_address"
+python3 -B docs/appliance/test_appliance_playback.py "$cache_userdata" --port 19126 --cached-discovery
+python3 -B docs/appliance/test_network_overlay.py "$patched_settings_checkout"
+python3 -B .agents/skills/build-pi-image/scripts/test_verify.py
+```
+
+The catalog fixture used zero media folders, loaded trending without moving focus from Search, discarded a stale search and paged through deduplicated results. Movie detail and show → season → episode worked. The Home fixture marked a downloaded copy, opened Power Options and returned without executing a power action, played locally, and retained the bookmark across restart. The synthetic account fixture exercised TorBox’s success payload, expiry, cancellation, manual replacement and unlink. The HTTP test connected without credentials after enabling control and observed closure after disabling it. A separate startup with the older paired profile’s settings shape accepted an unauthenticated HTTP ping. Cached movie and exact pack-member playback passed with the loopback provider. The ConnMan callback check exercised duplicate OK, InProgress, a failed password and a successful retry against the patched pinned add-on source.
+
+For the next hardware run, follow the [private image build notes](build-image.md) and [repository build skill](../../.agents/skills/build-pi-image/SKILL.md). The launcher checks TMDB before a normal private build and the verifier reads both release artifacts. The Linux fixture accepted a matching synthetic image/update and rejected a mismatched kernel, credential, catalog mode and invalid partition bounds. The packed QR filename was present in the original Debian image’s Estuary texture bundle and in the new desktop bundle.
+
+**Builder smoke test, 9 December 2026.** In the disposable Linux VM, `build.sh start "$job" --offline` created the pinned LibreELEC tree and fork archive. An Ubuntu package mirror changed one index during Docker setup. A checksum error stopped preparation and `status.sh` reported that no container was running. `build.sh resume "$job"` reused the same job and successfully started the two-CPU, 6 GiB detached build. `status.sh` reported package progress from a separate SSH session. Inside that container, `./scripts/unpack kodi` and `./scripts/unpack LibreELEC-settings` succeeded, including the Pi patches and the updated network overlay. The callback regression also passed against this unpacked add-on. The smoke run was stopped after those checks. A full new private image, its real project credential and physical acceptance are still pending.
 
 The physical retest, HDMI/playback parity and matched release-provider coverage remain open. The provider evaluation and the earlier dated desktop measurements below remain separate evidence.
 
@@ -364,7 +393,7 @@ Time discovery and each route resolution separately from Play to the first visib
 | Control appliance | Stock [LibreELEC Pi 5 image](https://libreelec.tv/downloads/raspberry/) on a spare microSD. Record the owner's running version separately. Keep that working card available for comparisons. |
 | Reference behavior | Fen Light+ 2.5.4 was inspected at [8941503](https://github.com/thejason40/FenLightPlus/tree/89415039efee51fb0718278fac8a9aba3e5f0897). Under `plugin.video.fenlight/resources/lib/`, `modules/sources.py` handles discovery/filtering/resolution, `modules/player.py` tracks progress, `scrapers/tb_cloud.py` and `scrapers/external.py` obtain size data. External pack values may be estimates, while TorBox may expose individual file bytes. |
 
-The public project fork owns application code and the pins/patches needed to package it. Push product work to its `appliance` branch. Keep API keys and account credentials outside Git. Maintain a small set of LibreELEC recipe/overlay changes when packaging work starts. Keep kernel, firmware and board packages tracking LibreELEC. The native/libVLC path is an independent experiment. [Project fork](https://github.com/ColePoulos1/pi-media-appliance) · [Upstream Kodi](https://github.com/xbmc/xbmc)
+The public project fork owns application code and the pins/patches needed to package it. Base product branches on `appliance`, which carries the pinned Kodi appliance sources. Keep API keys and account credentials outside Git. Maintain a small set of LibreELEC recipe/overlay changes when packaging work starts. Keep kernel, firmware and board packages tracking LibreELEC. The native/libVLC path is an independent experiment. [Project fork](https://github.com/ColePoulos1/pi-media-appliance) · [Upstream Kodi](https://github.com/xbmc/xbmc)
 
 ## Build and orient
 
