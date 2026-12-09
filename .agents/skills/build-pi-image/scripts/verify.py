@@ -1,0 +1,132 @@
+#!/usr/bin/env python3
+"""Preflight the private catalog credential and verify the actual released Pi payloads."""
+import gzip
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+from urllib.error import URLError
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def check_credential(path):
+    token = path.read_text().strip()
+    require(token and not any(c.isspace() for c in token), "Expected a plain TMDB credential file")
+    url = "https://api.themoviedb.org/3/trending/all/day"
+    if re.fullmatch(r"[0-9a-fA-F]{32}", token):
+        request = Request(url + "?" + urlencode({"api_key": token}))
+    else:
+        request = Request(url, headers={"Authorization": "Bearer " + token})
+    try:
+        with urlopen(request, timeout=20) as reply:
+            rows = json.load(reply)["results"]
+        require(any(row.get("media_type") in ("movie", "tv") for row in rows),
+                "TMDB did not return a trending movie or show")
+    except (URLError, ValueError, KeyError, OSError):
+        raise ValueError("TMDB catalog preflight failed. Check the project credential and network.") from None
+
+
+def digest(stream):
+    sha = hashlib.sha256()
+    for block in iter(lambda: stream.read(1024 * 1024), b""):
+        sha.update(block)
+    return sha.hexdigest()
+
+
+def partitions(mbr, length):
+    require(mbr[510:] == b"\x55\xaa", "Invalid flash-image partition table")
+    boot, storage = [struct.unpack_from("<B3xII", mbr, 450 + n * 16) for n in range(2)]
+    require(boot[0] in (0x0b, 0x0c, 0x0e) and storage[0] == 0x83 and
+            0 < boot[1] < boot[1] + boot[2] <= storage[1] < storage[1] + storage[2] <= length // 512,
+            "Invalid FAT boot or Linux storage partition bounds")
+    return boot[1] * 512
+
+
+def verify_image(target, revision, version, online, evaluation, credential):
+    images = list(target.glob(f"LibreELEC-RPi5.aarch64-*-{version}.img.gz"))
+    require(len(images) == 1, "Missing or ambiguous flash image for this build")
+    image, = images
+    name = image.name[:-len(".img.gz")]
+    update = target / (name + ".tar")
+    require(update.is_file(), "Matching update archive is missing")
+    with tempfile.TemporaryDirectory(dir=target) as temp:
+        temp = Path(temp)
+        raw = temp / "flash.img"
+        with gzip.open(image, "rb") as source, raw.open("wb") as dest:
+            shutil.copyfileobj(source, dest)
+        with raw.open("rb") as source:
+            offset = partitions(source.read(512), raw.stat().st_size)
+        fat = f"{raw}@@{offset}"
+        system = temp / "SYSTEM"
+        with tarfile.open(update) as bundle:
+            for boot_file, member in [("SYSTEM", "target/SYSTEM"), ("kernel.img", "target/KERNEL"),
+                                      ("bcm2712-rpi-5-b.dtb", "3rdparty/bootloader/bcm2712-rpi-5-b.dtb")]:
+                dest = temp / boot_file
+                subprocess.run(["mcopy", "-i", fat, "::/" + boot_file, dest], check=True)
+                with bundle.extractfile(f"{name}/{member}") as archived, dest.open("rb") as actual:
+                    require(dest.stat().st_size and digest(archived) == digest(actual),
+                            f"Flash and update disagree on {boot_file}")
+
+        def content(path):
+            return subprocess.check_output(["unsquashfs", "-cat", system, path])
+
+        kodi = content("usr/lib/kodi/kodi.bin")
+        require(kodi[:6] == b"\x7fELF\x02\x01" and int.from_bytes(kodi[18:20], "little") == 183
+                and b"/trending/all/day" in kodi, "Missing AArch64 appliance Kodi")
+        addons = "usr/share/kodi/addons/"
+        require(b"ApplianceSection" in content(addons + "skin.estuary/xml/Home.xml"),
+                "Missing appliance Home")
+        require(b"openNetworkWindow" in content(addons + "service.libreelec.settings/service.py")
+                and b"window_thread.is_alive()" in content(addons + "service.libreelec.settings/service.py"),
+                "Missing appliance first-run network overlay")
+        settings = "usr/share/kodi/system/"
+        require(content(settings + "appliance-revision").decode().strip() == revision,
+                "Wrong appliance revision in SYSTEM")
+        with subprocess.Popen(["unsquashfs", "-ls", system], stdout=subprocess.PIPE, text=True) as proc:
+            paths = {line.strip().removeprefix("squashfs-root/") for line in proc.stdout}
+            require(proc.wait() == 0, "Cannot list SYSTEM")
+        require((settings + "appliance-tmdb-token" in paths) == online, "Wrong catalog build mode")
+        if online:
+            require(content(settings + "appliance-tmdb-token") == credential.read_bytes(),
+                    "Packaged TMDB credential differs from the verified file")
+        dropin = "usr/lib/systemd/system/kodi.service.d/appliance-evaluation.conf"
+        require((dropin in paths) == evaluation, "Wrong discovery evaluation mode")
+        if evaluation:
+            require(b"Environment=APPLIANCE_BITSEARCH_EVALUATION=1" in content(dropin),
+                    "Missing evaluation switch")
+    lines = []
+    for artifact in (image, update):
+        with artifact.open("rb") as f:
+            lines.append(f"{digest(f)}  {artifact.name}\n")
+    manifest = target / "SHA256SUMS.appliance"
+    pending = manifest.with_suffix(".tmp")
+    pending.write_text("".join(lines))
+    pending.replace(manifest)
+    print("Verified flash and update payloads, board, appliance revision, network overlay and catalog mode.")
+
+
+if __name__ == "__main__":
+    try:
+        if sys.argv[1:] == ["image"]:
+            verify_image(Path("/build/target"), os.environ["APPLIANCE_REVISION"],
+                         os.environ["CUSTOM_VERSION"], os.environ["APPLIANCE_CATALOG"] == "online",
+                         os.environ["APPLIANCE_EVALUATION"] == "yes", Path("/run/secrets/appliance-tmdb"))
+        elif len(sys.argv) == 3 and sys.argv[1] == "credential":
+            check_credential(Path(sys.argv[2]))
+        else:
+            sys.exit("Usage: verify.py credential FILE | image")
+    except (ValueError, OSError, subprocess.CalledProcessError, tarfile.TarError, KeyError) as exc:
+        sys.exit(str(exc))

@@ -1,3 +1,5 @@
+diff --git a/default.py b/default.py
+index 6be1c6e..7510477 100644
 --- a/default.py
 +++ b/default.py
 @@ -4,6 +4,7 @@
@@ -8,25 +10,219 @@
  
  import xbmc
  import xbmcaddon
-@@ -18,7 +19,8 @@
- try:
-     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-     sock.connect('/var/run/service.libreelec.settings.sock')
+@@ -15,10 +16,20 @@ __cwd__ = __addon__.getAddonInfo('path')
+ __media__ = f'{__cwd__}/resources/skins/Default/media'
+ _ = __addon__.getLocalizedString
+ 
+-try:
+-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+-    sock.connect('/var/run/service.libreelec.settings.sock')
 -    sock.send(bytes('openConfigurationWindow', 'utf-8'))
-+    command = 'openNetworkWindow' if sys.argv[1:] == ['network'] else 'openConfigurationWindow'
-+    sock.send(command.encode('utf-8'))
-     sock.close()
- except Exception as e:
-     xbmc.executebuiltin(f'Notification("LibreELEC", "{_(32390)}", 5000, "{__media__}/icon.png"')
+-    sock.close()
+-except Exception as e:
+-    xbmc.executebuiltin(f'Notification("LibreELEC", "{_(32390)}", 5000, "{__media__}/icon.png"')
++command = 'openNetworkWindow' if sys.argv[1:] == ['network'] else 'openConfigurationWindow'
++monitor = xbmc.Monitor()
++for attempt in range(20):
++    try:
++        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
++            sock.connect('/var/run/service.libreelec.settings.sock')
++            sock.sendall(command.encode('utf-8'))
++        break
++    except (FileNotFoundError, ConnectionRefusedError):
++        # Home can open before the service finishes registering its ConnMan agent.
++        if monitor.waitForAbort(0.25):
++            break
++    except OSError:
++        xbmc.executebuiltin(f'Notification("LibreELEC", "{_(32390)}", 5000, "{__media__}/icon.png")')
++        break
++else:
++    xbmc.executebuiltin(f'Notification("LibreELEC", "{_(32390)}", 5000, "{__media__}/icon.png")')
+diff --git a/resources/lib/modules/connman.py b/resources/lib/modules/connman.py
+index 0b8d6f4..ab837ad 100644
+--- a/resources/lib/modules/connman.py
++++ b/resources/lib/modules/connman.py
+@@ -378,10 +378,6 @@ class connman(modules.Module):
+     CONNMAN_DAEMON = None
+     WAIT_CONF_FILE = None
+     NF_CUSTOM_PATH = "/storage/.config/iptables/"
+-    connect_attempt = 0
+-    log_error = 1
+-    net_disconnected = 0
+-    notify_error = 1
+     menu = {
+         '3': {
+             'name': 32101,
+@@ -861,64 +857,29 @@ class connman(modules.Module):
+ 
+     @log.log_function()
+     def connect_network(self, listItem=None):
+-        self.connect_attempt += 1
+-        if listItem == None:
++        if self.busy:
++            return
++        if listItem is None:
+             listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
+-        entry = listItem.getProperty('entry')
++        if listItem is None:
++            return
++        self.busy = True
+         try:
+-            dbus_connman.service_connect(entry)
+-            self.menu_connections(None)
+-        except DBusError as e:
+-            self.dbus_error_handler(e)
+-
+-    @log.log_function()
+-    def connect_reply_handler(self):
+-        self.menu_connections(None)
+-
+-    @log.log_function()
+-    def dbus_error_handler(self, error):
+-        err_name = error.name
+-        if 'InProgress' in err_name:
+-            if self.net_disconnected != 1:
+-                self.disconnect_network()
+-            else:
+-                self.net_disconnected = 0
+-            self.connect_network()
+-        else:
+-            err_message = error.message
+-            if 'Operation aborted' in err_message or 'Input/output error' in err_message:
+-                if oe.input_request:
+-                    oe.input_request = False
+-                    self.connect_attempt = 0
+-                    self.log_error = 1
+-                    self.notify_error = 0
+-                elif self.connect_attempt == 1:
+-                    self.log_error = 0
+-                    self.notify_error = 0
+-                    oe.xbmcm.waitForAbort(5)
+-                    self.connect_network()
+-                else:
+-                    self.log_error = 1
+-                    self.notify_error = 1
+-            elif 'Did not receive a reply' in err_message:
+-                self.log_error = 1
+-                self.notify_error = 0
+-            else:
+-                self.log_error = 1
+-                self.notify_error = 1
+-            if self.notify_error == 1:
+-                ui_tools.notification(err_message, 'Network Error')
+-            else:
+-                self.notify_error = 1
+-            if self.log_error == 1:
+-                log.log(repr(error), log.ERROR)
+-            else:
+-                self.log_error = 1
++            dbus_connman.service_connect(listItem.getProperty('entry'))
++        except DBusError as error:
++            # ConnMan owns an in-progress connection. Leave retry to the viewer.
++            if not oe.input_request and 'InProgress' not in error.name:
++                ui_tools.notification(error.message, 'Network Error')
++        finally:
++            oe.input_request = False
++            try:
++                if self.visible:
++                    self.menu_connections(None)
++            finally:
++                self.busy = False
+ 
+     @log.log_function()
+     def disconnect_network(self, listItem=None):
+-        self.connect_attempt = 0
+-        self.net_disconnected = 1
+         if listItem == None:
+             listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
+         entry = listItem.getProperty('entry')
+@@ -926,7 +887,6 @@ class connman(modules.Module):
+ 
+     @log.log_function()
+     def delete_network(self, listItem=None):
+-        self.connect_attempt = 0
+         if listItem == None:
+             listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
+         service_path = listItem.getProperty('entry')
+@@ -1019,7 +979,7 @@ class Agent(dbus_connman.Agent):
+         }
+         for field, label in input_fields.items():
+             if field in fields:
+-                xbmcKeyboard = xbmc.Keyboard('', oe._(label))
++                xbmcKeyboard = xbmc.Keyboard('', oe._(label), field in ('Passphrase', 'Password'))
+                 xbmcKeyboard.doModal()
+                 if xbmcKeyboard.isConfirmed() and xbmcKeyboard.getText():
+                     response[field] = xbmcKeyboard.getText()
+@@ -1045,12 +1005,12 @@ class Listener(dbus_connman.Listener):
+ 
+     @log.log_function()
+     async def on_property_changed(self, name, value, path):
+-        if self.parent.visible:
++        if self.parent.visible and not self.parent.busy:
+             self.updateGui(name, value, path)
+ 
+     @log.log_function()
+     async def on_technology_changed(self, name, value, path):
+-        if self.parent.visible:
++        if self.parent.visible and not self.parent.busy:
+             if oe.winOeMain.lastMenu == 1:
+                 oe.winOeMain.lastMenu = -1
+                 oe.winOeMain.onFocus(oe.winOeMain.guiMenList)
+@@ -1059,7 +1019,7 @@ class Listener(dbus_connman.Listener):
+ 
+     @log.log_function()
+     async def on_services_changed(self, services, removed):
+-        if self.parent.visible:
++        if self.parent.visible and not self.parent.busy:
+             self.parent.menu_connections(None, services, removed, force=True)
+ 
+     @log.log_function()
+diff --git a/resources/lib/oe.py b/resources/lib/oe.py
+index c196217..c18f757 100644
+--- a/resources/lib/oe.py
++++ b/resources/lib/oe.py
+@@ -483,7 +483,7 @@ def openWizard():
+ 
+ 
+ @log.log_function()
+-def openConfigurationWindow():
++def openConfigurationWindow(network_only=False):
+     global winOeMain, __cwd__, __oe__, dictModules, PIN
+     match = True
+ 
+@@ -518,6 +518,7 @@ def openConfigurationWindow():
+ 
+     if match == True:
+         winOeMain = oeWindows.mainWindow('service-LibreELEC-Settings-mainWindow.xml', __cwd__, 'Default', oeMain=__oe__)
++        winOeMain.network_only = network_only
+         winOeMain.doModal()
+         for strModule in dictModules:
+             dictModules[strModule].exit()
+diff --git a/resources/lib/oeWindows.py b/resources/lib/oeWindows.py
+index 7ec357c..f8030dc 100644
+--- a/resources/lib/oeWindows.py
++++ b/resources/lib/oeWindows.py
+@@ -74,6 +74,8 @@ class mainWindow(xbmcgui.WindowXMLDialog):
+         self.setProperty('build', oe.BUILD)
+         oe.winOeMain = self
+         for strModule in sorted(oe.dictModules, key=lambda x: list(oe.dictModules[x].menu.keys())):
++            if getattr(self, 'network_only', False) and strModule != 'connman':
++                continue
+             module = oe.dictModules[strModule]
+             log.log(f'init module: {strModule}', log.DEBUG)
+             if module.ENABLED:
+diff --git a/service.py b/service.py
+index 0a8c646..3d1c2d2 100644
 --- a/service.py
 +++ b/service.py
-@@ -37,20 +37,18 @@
+@@ -37,20 +37,20 @@ class Service_Thread(threading.Thread):
      @log.log_function()
      def run(self):
          if oe.read_setting('libreelec', 'wizard_completed') == None:
 -            threading.Thread(target=oe.openWizard).start()
 +            # The appliance Home owns first-run setup.
 +            oe.write_setting('libreelec', 'wizard_completed', 'True')
++        window_thread = None
          while self.stopped == False:
              log.log(f'Waiting', log.INFO)
              conn, addr = self.sock.accept()
@@ -41,39 +237,10 @@
 -                        threading.Thread(
 -                            target=oe.openConfigurationWindow).start()
 +            if message in ('openConfigurationWindow', 'openNetworkWindow'):
-+                if not getattr(getattr(oe, 'winOeMain', None), 'visible', False):
-+                    threading.Thread(target=oe.openConfigurationWindow,
-+                                     args=(message == 'openNetworkWindow',)).start()
++                if window_thread is None or not window_thread.is_alive():
++                    window_thread = threading.Thread(target=oe.openConfigurationWindow,
++                                                     args=(message == 'openNetworkWindow',))
++                    window_thread.start()
              if message == 'exit':
                  self.stopped = True
  
---- a/resources/lib/oe.py
-+++ b/resources/lib/oe.py
-@@ -483,7 +483,7 @@
- 
- 
- @log.log_function()
--def openConfigurationWindow():
-+def openConfigurationWindow(network_only=False):
-     global winOeMain, __cwd__, __oe__, dictModules, PIN
-     match = True
- 
-@@ -518,6 +518,7 @@
- 
-     if match == True:
-         winOeMain = oeWindows.mainWindow('service-LibreELEC-Settings-mainWindow.xml', __cwd__, 'Default', oeMain=__oe__)
-+        winOeMain.network_only = network_only
-         winOeMain.doModal()
-         for strModule in dictModules:
-             dictModules[strModule].exit()
---- a/resources/lib/oeWindows.py
-+++ b/resources/lib/oeWindows.py
-@@ -74,6 +74,8 @@
-         self.setProperty('build', oe.BUILD)
-         oe.winOeMain = self
-         for strModule in sorted(oe.dictModules, key=lambda x: list(oe.dictModules[x].menu.keys())):
-+            if getattr(self, 'network_only', False) and strModule != 'connman':
-+                continue
-             module = oe.dictModules[strModule]
-             log.log(f'init module: {strModule}', log.DEBUG)
-             if module.ENABLED:

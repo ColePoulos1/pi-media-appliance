@@ -1,0 +1,109 @@
+#!/usr/bin/env bash
+# Run on the selected Linux builder. The persistent job directory belongs to one revision.
+set -euo pipefail
+umask 077
+usage() {
+  echo "Usage: build.sh start JOB_DIR (--tmdb-file FILE | --offline) [--bitsearch-evaluation]" >&2
+  echo "       build.sh resume JOB_DIR" >&2
+  exit 2
+}
+[[ $# -ge 2 ]] || usage
+action=$1
+job=$(realpath -m -- "$2")
+shift 2
+[[ $(uname -s) == Linux && $(id -u) != 0 ]] || { echo "Use an ordinary Linux build account." >&2; exit 1; }
+for tool in docker flock git python3 sha256sum; do command -v "$tool" >/dev/null; done
+docker info >/dev/null
+scripts=$(cd -- "$(dirname -- "$0")" && pwd)
+repo=$(git -C "$scripts" rev-parse --show-toplevel)
+le_pin=6209f5a3b067c45fbf527286dd84ee483294b46a
+case "$job/" in "$repo/"*) echo "Use a private job directory outside the source checkout." >&2; exit 1;; esac
+case "$action" in
+  start)
+    case "${1:-}" in
+      --tmdb-file) [[ $# -ge 2 ]] || usage; key=$(realpath -e -- "$2"); shift 2;;
+      --offline) key=""; shift;;
+      *) usage;;
+    esac
+    evaluation=no
+    if [[ ${1:-} == --bitsearch-evaluation && -n "$key" ]]; then evaluation=yes; shift; fi
+    [[ $# == 0 ]] || usage
+    if [[ -n "$key" ]]; then
+      case "$key/" in "$repo/"*) echo "Keep the plain credential file outside the repository." >&2; exit 1;; esac
+      python3 "$scripts/verify.py" credential "$key"
+    fi
+    revision=$(git -C "$repo" rev-parse --verify HEAD)
+    if [[ -n $(git -C "$repo" status --porcelain --untracked-files=normal) ]]; then
+      echo "The archive uses committed source. Choose a clean checkout of the intended revision." >&2
+      exit 1
+    fi
+    mkdir -p -- "$(dirname "$job")"
+    df -h -- "$(dirname "$job")"
+    free -h
+    docker system df
+    mkdir -- "$job" # A new job never overwrites another build.
+    ;;
+  resume)
+    [[ $# == 0 && -f "$job/prepared" ]] || usage
+    ;;
+  *) usage;;
+esac
+exec 9>"$job/launch.lock"
+flock -n 9 || { echo "Another launcher is preparing this job." >&2; exit 1; }
+cd "$job"
+name=pi-media-$(printf '%s' "$job" | sha256sum | cut -c1-16)
+printf '%s\n' "$name" > container-name
+if [[ $action == start ]]; then
+  mkdir sources tools
+  cp "$scripts"/{worker.sh,verify.py} tools/
+  printf '%s\n' "$revision" > revision
+  printf '%s\n' "$key" > credential-path
+  printf '%s\n' "$evaluation" > evaluation
+  archive="kodi-21.3-Omega-$revision.tar.gz"
+  git -C "$repo" archive --prefix=xbmc-21.3-Omega/ "$revision" | gzip -n > "sources/$archive"
+  git init -q LibreELEC
+  git -C LibreELEC fetch -q --depth 1 https://github.com/LibreELEC/LibreELEC.tv.git "$le_pin"
+  git -C LibreELEC checkout -q --detach "$le_pin"
+  recipe=LibreELEC/packages/mediacenter/kodi/package.mk
+  digest=$(sha256sum "sources/$archive" | cut -d' ' -f1)
+  sed -i -e "s|^PKG_SHA256=.*|PKG_SHA256=\"$digest\"|" \
+         -e "s|^PKG_URL=.*|PKG_URL=\"http://127.0.0.1:19753/$archive\"|" "$recipe"
+  sed -i 's|^PKG_URL=.*|PKG_URL="https://ftp.gnu.org/gnu/nano/nano-7.2.tar.xz"|' LibreELEC/packages/tools/nano/package.mk
+  sed -i 's|^PKG_URL=.*|PKG_URL="https://mirror.freedif.org/pub/blfs/conglomeration/v4l-utils/v4l-utils-1.30.1.tar.xz"|' LibreELEC/packages/sysutils/v4l-utils/package.mk
+  patches=LibreELEC/packages/mediacenter/LibreELEC-settings/patches
+  mkdir -p "$patches"
+  cp "$repo/docs/appliance/libreelec-settings-network.patch" "$patches/LibreELEC-settings-01-appliance-network.patch"
+  git -C LibreELEC apply "$repo/docs/appliance/libreelec-private-image.patch"
+  mode=offline
+  [[ -z "$key" ]] || mode=online
+  printf '%s\n' "$mode" > catalog-mode
+  printf 'Kodi %s\nLibreELEC %s\nKodi archive SHA256 %s\nCatalog %s\nBitSearch evaluation %s\n' "$revision" "$le_pin" "$digest" "$mode" "$evaluation" > provenance
+  touch prepared
+else
+  key=$(cat credential-path)
+  revision=$(cat revision)
+  if docker container inspect "$name" >/dev/null 2>&1; then
+    state=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$name")
+    case "$state" in
+      'exited 0') echo "Job already completed. See status.sh."; exit 0;;
+      exited*|dead*) docker rm "$name" >/dev/null;;
+      *) echo "Existing container is $state. See status.sh." >&2; exit 1;;
+    esac
+  fi
+  [[ -z "$key" ]] || python3 tools/verify.py credential "$key"
+fi
+# Install verification tools in the pinned build environment.
+{ cat LibreELEC/tools/docker/jammy/Dockerfile
+  printf '\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends mtools squashfs-tools && rm -rf /var/lib/apt/lists/*\nUSER docker\n'
+} | docker build -t "pi-media-builder:$le_pin" -f - LibreELEC/tools/docker/jammy > container-setup.log 2>&1
+mounts=()
+if [[ -n "$key" ]]; then mounts+=(--volume "$key:/run/secrets/appliance-tmdb:ro"); fi
+docker run -d --name "$name" --cpus=2 --cpu-shares=128 --memory=6g --memory-swap=6g \
+  --pids-limit=2048 --security-opt=no-new-privileges --cap-drop=ALL --log-driver=local \
+  --user "$(id -u):$(id -g)" -e HOME=/build/.builder-home -e PROJECT=RPi -e DEVICE=RPi5 -e ARCH=aarch64 \
+  -e THREADCOUNT=2 -e CONCURRENCY_MAKE_LEVEL=2 -e BUILDER_NAME=pi-media-appliance \
+  -e "APPLIANCE_REVISION=$revision" -e "APPLIANCE_EVALUATION=$(cat evaluation)" \
+  -e "CUSTOM_VERSION=12.2.1-field-${revision:0:12}" -e "APPLIANCE_CATALOG=$(cat catalog-mode)" \
+  -v "$job/LibreELEC:/build" -v "$job/sources:/sources:ro" -v "$job/tools:/job-tools:ro" \
+  "${mounts[@]}" -w /build "pi-media-builder:$le_pin" bash /job-tools/worker.sh
+echo "Check with: $scripts/status.sh '$job'"

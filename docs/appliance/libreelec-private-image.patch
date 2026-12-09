@@ -1,0 +1,22 @@
+--- a/scripts/image
++++ b/scripts/image
+@@ -239,6 +239,19 @@
+ cp -PR $(get_install_dir linux)/.image/${KERNEL_TARGET} ${TARGET_IMG}/${IMAGE_NAME}.kernel
+ chmod 0644 ${TARGET_IMG}/${IMAGE_NAME}.kernel
+ 
++# Stage private appliance assets into the read-only system used by flash and update.
++install -d "${INSTALL}/usr/share/kodi/system"
++printf '%s\n' "${APPLIANCE_REVISION:?}" > "${INSTALL}/usr/share/kodi/system/appliance-revision"
++case "${APPLIANCE_CATALOG:?}" in
++  online) install -m 0644 /run/secrets/appliance-tmdb "${INSTALL}/usr/share/kodi/system/appliance-tmdb-token" || exit 1 ;;
++  offline) ;;
++  *) exit 1 ;;
++esac
++if [ "${APPLIANCE_EVALUATION}" = yes ]; then
++  install -d "${INSTALL}/usr/lib/systemd/system/kodi.service.d"
++  printf '[Service]\nEnvironment=APPLIANCE_BITSEARCH_EVALUATION=1\n' > "${INSTALL}/usr/lib/systemd/system/kodi.service.d/appliance-evaluation.conf"
++fi
++
+ # Set mksquashfs options for each compression method
+ if [ -z "${SQUASHFS_COMPRESSION_OPTION}" ]; then
+   if [ "${SQUASHFS_COMPRESSION:-gzip}" = "gzip" ]; then

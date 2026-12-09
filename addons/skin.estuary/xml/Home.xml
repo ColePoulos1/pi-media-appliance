@@ -4,70 +4,74 @@
 	<backgroundcolor>background</backgroundcolor>
 	<controls>
 		<include>DefaultBackground</include>
+		<include content="TopBar">
+			<param name="breadcrumbs_label" value="$LOCALIZE[10000]" />
+			<param name="sublabel" value="" />
+		</include>
 		<control type="group">
-			<left>120</left>
-			<top>130</top>
-			<control type="label">
-				<width>1200</width>
-				<height>80</height>
-				<font>font45</font>
-				<label>$LOCALIZE[10000]</label>
-			</control>
+			<left>80</left>
+			<top>138</top>
 			<control type="grouplist" id="18">
-				<top>125</top>
-				<width>420</width>
-				<height>300</height>
-				<itemgap>12</itemgap>
+				<top>64</top>
+				<width>424</width>
+				<height>460</height>
+				<itemgap>6</itemgap>
 				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
-				<control type="button" id="10">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
-					<label>$LOCALIZE[42024]</label>
-				</control>
-				<control type="button" id="16">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
-					<label>$LOCALIZE[42033]</label>
-				</control>
 				<control type="button" id="17">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
+					<width>424</width>
+					<include>SettingsItemCommon</include>
 					<label>$LOCALIZE[42039]</label>
 					<visible>String.IsEqual(Window.Property(ApplianceNetworkSettings),true)</visible>
 				</control>
+				<control type="button" id="16">
+					<width>424</width>
+					<include>SettingsItemCommon</include>
+					<label>$LOCALIZE[42033]</label>
+				</control>
+				<control type="button" id="10">
+					<width>424</width>
+					<include>SettingsItemCommon</include>
+					<label>$LOCALIZE[42024]</label>
+				</control>
+				<control type="button" id="19">
+					<width>424</width>
+					<include>SettingsItemCommon</include>
+					<label>$LOCALIZE[31072]</label>
+					<onclick>ActivateWindow(shutdownmenu)</onclick>
+				</control>
 			</control>
 			<control type="grouplist" id="15">
-				<top>125</top>
-				<width>420</width>
-				<height>410</height>
-				<itemgap>12</itemgap>
-				<onright>20</onright>
+				<top>64</top>
+				<width>424</width>
+				<height>460</height>
+				<itemgap>6</itemgap>
 				<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
+				<onright>20</onright>
 				<control type="button" id="11">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
+					<width>424</width>
+					<include>SettingsItemCommon</include>
 					<label>$LOCALIZE[137]</label>
 				</control>
 				<control type="button" id="12">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
+					<width>424</width>
+					<include>SettingsItemCommon</include>
 					<label>$LOCALIZE[1036]</label>
 					<onclick>ActivateWindow(favouritesbrowser)</onclick>
 				</control>
 				<control type="button" id="13">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
+					<width>424</width>
+					<include>SettingsItemCommon</include>
 					<label>$LOCALIZE[42025]</label>
 				</control>
 				<control type="button" id="14">
-					<height>76</height>
-					<textoffsetx>20</textoffsetx>
+					<width>424</width>
+					<include>SettingsItemCommon</include>
 					<label>$LOCALIZE[5]</label>
 				</control>
 			</control>
 			<control type="label">
 				<left>500</left>
-				<top>66</top>
+				<top>0</top>
 				<width>1100</width>
 				<height>55</height>
 				<font>font30_title</font>
@@ -75,32 +79,19 @@
 			</control>
 			<control type="label">
 				<left>500</left>
-				<top>130</top>
+				<top>64</top>
 				<width>1100</width>
 				<height>70</height>
 				<label>$INFO[Window.Property(ApplianceEmpty)]</label>
 			</control>
 			<control type="list" id="20">
 				<left>500</left>
-				<top>125</top>
+				<top>64</top>
 				<width>1100</width>
-				<height>640</height>
+				<height>720</height>
 				<onleft>15</onleft>
 				<itemlayout width="1100" height="80">
-					<control type="image">
-						<left>20</left>
-						<top>6</top>
-						<width>68</width>
-						<height>68</height>
-						<aspectratio>keep</aspectratio>
-						<texture fallback="DefaultVideo.png">$INFO[ListItem.Icon]</texture>
-					</control>
-					<control type="label">
-						<left>106</left>
-						<width>974</width>
-						<height>80</height>
-						<label>$INFO[ListItem.Label]</label>
-					</control>
+					<include>ApplianceTitleRow</include>
 				</itemlayout>
 				<focusedlayout width="1100" height="80">
 					<control type="image">
@@ -109,20 +100,7 @@
 						<texture colordiffuse="button_focus">lists/focus.png</texture>
 						<visible>Control.HasFocus(20)</visible>
 					</control>
-					<control type="image">
-						<left>20</left>
-						<top>6</top>
-						<width>68</width>
-						<height>68</height>
-						<aspectratio>keep</aspectratio>
-						<texture fallback="DefaultVideo.png">$INFO[ListItem.Icon]</texture>
-					</control>
-					<control type="label">
-						<left>106</left>
-						<width>974</width>
-						<height>80</height>
-						<label>$INFO[ListItem.Label]</label>
-					</control>
+					<include>ApplianceTitleRow</include>
 				</focusedlayout>
 			</control>
 			<control type="label">
