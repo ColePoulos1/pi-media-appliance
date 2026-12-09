@@ -38,12 +38,14 @@ private:
   enum class CatalogRequest
   {
     Search,
+    More,
     Show,
     Season,
     Movie
   };
 
   void OnDeinitWindow(int nextWindowID) override;
+  void ShowHomeFeed();
   void ShowTitles();
   void OpenCatalogItem(const CFileItem& item);
   void RequestCatalog(CatalogRequest request, const std::string& route);
@@ -60,6 +62,7 @@ private:
   std::shared_ptr<std::atomic_bool> m_catalogRequest;
   std::string m_search;
   int m_titleView{0};
+  int m_catalogError{0};
   bool m_importing{false};
 
   int m_updateRA; // flag for which recently added items needs to be queried

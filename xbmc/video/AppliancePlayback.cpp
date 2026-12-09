@@ -968,6 +968,38 @@ CVariant LoadIndexEntry(const Title& title)
   return LoadIndexEntry(title, ROOT);
 }
 
+bool HasDownloadedCopy(const Title& title)
+{
+  const auto entry = LoadIndexEntry(title);
+  const auto& copies = entry["local"];
+  return copies.isArray() &&
+         std::any_of(copies.begin_array(), copies.end_array(),
+                     [](const CVariant& copy) { return !LocalPath(copy).empty(); });
+}
+
+std::set<int> DownloadedSeasons(int64_t showId)
+{
+  const std::string directory =
+      std::string(ROOT) + "library/shows/tv-tmdb-" + std::to_string(showId) + "/";
+  std::set<int> seasons;
+  CFileItemList anchors;
+  if (XFILE::CDirectory::Exists(directory) &&
+      XFILE::CDirectory::GetDirectory(directory, anchors, ".mkv", XFILE::DIR_FLAG_NO_FILE_DIRS))
+  {
+    for (const auto& anchor : anchors)
+    {
+      const auto title = GetTitle(*anchor);
+      if (!title.episode.empty())
+      {
+        const auto season = StringUtils::ToUint32(title.episode.substr(1, 2));
+        if (!seasons.count(season) && HasDownloadedCopy(title))
+          seasons.insert(season);
+      }
+    }
+  }
+  return seasons;
+}
+
 CVariant MediaFolders()
 {
   return ReadJson(std::string(ROOT) + "folders.json");
@@ -1458,25 +1490,30 @@ bool IsSetupComplete()
   return IsLocalOnly() || LoadProviders()["accountMode"].asString() == "online";
 }
 
-CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled)
+CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured)
 {
+  configured = true;
   const std::string fixture = LoadProviders()["catalogFixture"].asString();
   const CURL url(fixture);
   if (url.IsProtocol("http") && url.GetHostName() == "127.0.0.1")
     return GetJson(fixture + "/3" + route, cancelled);
 
-  std::string token = ReadState("special://xbmc/system/appliance-tmdb-token");
-  StringUtils::Trim(token);
-  if (!token.empty())
-    return GetJson("https://api.themoviedb.org/3" + route, cancelled, "Authorization: Bearer " + token);
-  // A development key can be supplied through the process environment.
-  const std::string key = CEnvironment::getenv("TMDB_API_KEY");
-  if (key.empty())
+  std::string credential = ReadState("special://xbmc/system/appliance-tmdb-token");
+  StringUtils::Trim(credential);
+  if (credential.empty())
+    credential = CEnvironment::getenv("TMDB_API_KEY");
+  if (credential.empty())
+  {
+    configured = false;
     return {};
-  return GetJson("https://api.themoviedb.org/3" + route +
-                     (route.find('?') == std::string::npos ? "?" : "&") + "api_key=" +
-                     CURL::Encode(key),
-                 cancelled);
+  }
+  const std::string endpoint = "https://api.themoviedb.org/3" + route;
+  if (credential.size() == 32 &&
+      credential.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos)
+    return GetJson(endpoint + (route.find('?') == std::string::npos ? "?" : "&") +
+                       "api_key=" + credential,
+                   cancelled);
+  return GetJson(endpoint, cancelled, "Authorization: Bearer " + credential);
 }
 
 std::string CatalogImage(const CVariant& path)
@@ -1734,9 +1771,16 @@ int PollDeviceCode(CGUIDialogProgress& dialog, const std::string& base, std::str
     if (response->status == 200 && response->body["success"].asBoolean())
     {
       const auto& credentials = response->body["data"];
-      token = credentials.isObject() ? credentials["token"].asString() : credentials.asString();
-      if (token.empty() && credentials.isObject())
-        token = credentials["api_key"].asString();
+      if (credentials.isObject())
+      {
+        token = credentials["access_token"].asString();
+        if (token.empty())
+          token = credentials["token"].asString();
+        if (token.empty())
+          token = credentials["api_key"].asString();
+      }
+      else
+        token = credentials.asString();
       return TokenValid(token) ? 0 : 42040;
     }
     const std::string error = response->body["error"].asString();

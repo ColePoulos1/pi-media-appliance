@@ -1,5 +1,31 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<include name="ApplianceTitleRow">
+		<control type="image">
+			<left>20</left>
+			<top>6</top>
+			<width>68</width>
+			<height>68</height>
+			<aspectratio>keep</aspectratio>
+			<texture fallback="DefaultVideo.png">$INFO[ListItem.Icon]</texture>
+		</control>
+		<control type="label">
+			<left>106</left>
+			<width>916</width>
+			<height>80</height>
+			<aligny>center</aligny>
+			<label>$INFO[ListItem.Label]</label>
+		</control>
+		<control type="image">
+			<left>1036</left>
+			<top>18</top>
+			<width>44</width>
+			<height>44</height>
+			<aspectratio>keep</aspectratio>
+			<texture>DefaultHardDisk.png</texture>
+			<visible>String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
+		</control>
+	</include>
 	<include name="WidgetGroupListCommon">
 		<orientation>vertical</orientation>
 		<height>100%</height>

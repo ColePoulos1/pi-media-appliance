@@ -251,6 +251,8 @@ bool HasKnownLanguage(const std::vector<RankedFile>& files,
 
 Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
+bool HasDownloadedCopy(const Title& title);
+std::set<int> DownloadedSeasons(int64_t showId);
 std::set<std::string> ImportMediaFolder(const std::string& folder, const std::string& root);
 CVariant MediaFolders();
 bool RemoveMediaFolder(const std::string& folder);
@@ -281,7 +283,7 @@ bool IsLocalOnly();
 bool IsSetupComplete();
 bool ConfigureTorBox();
 void ConfigureProwlarr();
-CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled);
+CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
 std::string CatalogImage(const CVariant& path);
 std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVariant& series);
 std::vector<FileCandidate> LocalFiles(const CVariant& entry, const Title& title);

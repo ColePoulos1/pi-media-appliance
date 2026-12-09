@@ -1,7 +1,6 @@
 """Exercise appliance playback against a running Kodi fork with disposable userdata."""
 
 import argparse
-import base64
 import json
 import os
 import shutil
@@ -902,6 +901,12 @@ def home_check(userdata, port, phase):
                 kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceEmpty)"))
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: not kodi.label("Window.Property(ApplianceEmpty)"))
+                kodi.navigate("Down", lambda: kodi.focused(14))
+                press(14, 12000)
+                kodi.navigate("Down", lambda: kodi.label() == "Power Options")
+                press(window=10111)
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.focused(14))
             else:
                 kodi.wait_until(lambda: kodi.focused(11))
                 saved, = movies()
@@ -930,6 +935,7 @@ def home_check(userdata, port, phase):
                 kodi.navigate("Right", lambda: kodi.focused(300))
                 press(300, 10000)
                 kodi.wait_until(result_focused)
+                assert kodi.label("Container(20).ListItem.Property(ApplianceDownloaded)") == "true"
                 press(20, 12003)
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.window() == 10000 and kodi.focused(20))
@@ -1188,8 +1194,8 @@ def account_check(userdata, port, phase):
             if path == "/v1/api/user/auth/device/start":
                 self.server.calls["start"] += 1
                 self.answer(200, success=True, data={
-                    "device_code": "fixture-private-code", "code": "ABC-DEF",
-                    "verification_url": "https://torbox.app/device",
+                    "device_code": "fixture-private-code", "code": "123456",
+                    "verification_url": "https://torbox.app/oauth/device?app=PiMediaAppliance",
                     "friendly_verification_url": "https://tor.box/link",
                     "interval": 1, "expires_in": 20,
                 })
@@ -1264,7 +1270,8 @@ def account_check(userdata, port, phase):
             write_json(path, initial)
             pending = (400, {"success": False, "error": "DEVICE_CODE_NOT_USED"})
             expired = (404, {"success": False, "error": "ITEM_NOT_FOUND"})
-            success = (200, {"success": True, "data": {"token": "fixture-token"}})
+            success = (200, {"success": True,
+                             "data": {"access_token": "fixture-token", "token_type": "Bearer"}})
 
             open_account(setup=True)
             provider.replies = [pending, expired]
@@ -1281,6 +1288,7 @@ def account_check(userdata, port, phase):
             provider.polled.clear()
             select(10101)
             assert provider.polled.wait(5)
+            assert kodi.label("Window(progressdialog).Property(ApplianceTorBoxQr)") == "true"
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.window() == 10000)
             provider.release.set()
@@ -1315,14 +1323,11 @@ def account_check(userdata, port, phase):
 def remote_settings_check(userdata, port, host):
     web_port = 19125
 
-    def ping(password=None):
+    def ping():
         request = Request(
             f"http://{host}:{web_port}/jsonrpc",
             data=b'{"jsonrpc":"2.0","method":"JSONRPC.Ping","id":1}',
             headers={"Content-Type": "application/json"})
-        if password:
-            authorization = base64.b64encode(f"kodi:{password}".encode()).decode()
-            request.add_header("Authorization", f"Basic {authorization}")
         try:
             with urlopen(request, timeout=2) as response:
                 return json.load(response).get("result")
@@ -1353,10 +1358,6 @@ def remote_settings_check(userdata, port, host):
             kodi.navigate("Down", lambda: kodi.label() == "Official Kodi Remote for iOS")
             kodi.request("Input.Select")
 
-        def password():
-            settings = ElementTree.parse(userdata / "guisettings.xml")
-            return settings.findtext(".//setting[@id='services.webserverpassword']")
-
         kodi.wait_until(lambda: kodi.focused(10))
         select(10000)
         assert kodi.call("Settings.SetSettingValue", setting="services.webserverport", value=web_port)
@@ -1367,29 +1368,19 @@ def remote_settings_check(userdata, port, host):
         select(10100)
         kodi.navigate("Right", lambda: kodi.focused(11))
         select(12002)
-        original = password()
-        assert original and len(original) == 20
-        assert ping() == 401 and ping("wrong-fixture-password") == 401
-        assert ping(original) == "pong"
+        assert ping() == "pong"
+        settings = ElementTree.parse(userdata / "guisettings.xml")
+        assert settings.findtext(".//setting[@id='services.webserverauthentication']") == "false"
         assert_lan_tcp_closed()
-        kodi.call("Input.Back")
-        kodi.wait_until(lambda: kodi.window() == 10000)
-
-        open_remote()
-        kodi.navigate("Down", lambda: kodi.label() == "Replace remote password")
-        select(12002)
-        replacement = password()
-        assert replacement and replacement != original
-        assert ping(original) == 401 and ping(replacement) == "pong"
         kodi.call("Input.Back")
         kodi.wait_until(lambda: kodi.window() == 10000)
 
         open_remote()
         kodi.navigate("Down", lambda: kodi.label() == "Disable iOS remote")
         select(10000)
-        kodi.wait_until(lambda: ping(replacement) == "closed")
+        kodi.wait_until(lambda: ping() == "closed")
         assert_lan_tcp_closed()
-        print("iOS settings: HTTP control closed by default, authenticated after enable and revocable")
+        print("iOS settings: HTTP control closed by default, password-free after enable and closed after disable")
 
 
 def catalog_check(userdata, port):
@@ -1404,7 +1395,9 @@ def catalog_check(userdata, port):
     class CatalogProvider(Provider):
         def do_GET(self):
             url = urlsplit(self.path)
-            if url.path == "/3/search/multi":
+            if url.path == "/3/trending/all/day":
+                response = {"results": [movie, show, {"media_type": "person"}]}
+            elif url.path == "/3/search/multi":
                 query, = parse_qs(url.query)["query"]
                 if query == "stale":
                     self.server.started.set()
@@ -1412,7 +1405,12 @@ def catalog_check(userdata, port):
                     response = {"results": [dict(movie, title="Stale Catalog Movie")]}
                 else:
                     assert query == "catalog", query
-                    response = {"results": [movie, movie, show, {"media_type": "person"}]}
+                    if parse_qs(url.query).get("page") == ["2"]:
+                        response = {"page": 2, "total_pages": 2, "results": [
+                            movie, dict(movie, id=900000099, title="Another Catalog Movie")]}
+                    else:
+                        response = {"page": 1, "total_pages": 2,
+                                    "results": [movie, movie, show, {"media_type": "person"}]}
             else:
                 response = {"/3/movie/900000010": movie, "/3/tv/900000011": show,
                             "/3/tv/900000011/season/1": {"episodes": episodes}}[url.path]
@@ -1450,12 +1448,20 @@ def catalog_check(userdata, port):
             search("stale")
             assert provider.started.wait(5)
             kodi.call("Input.Back")
-            kodi.wait_until(lambda: not kodi.label("Window.Property(ApplianceSection)"))
+            kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceSection)") ==
+                            "Trending movies and shows")
             provider.release.set()
+            kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "2")
+            assert kodi.focused(11)
+
             search("catalog")
             kodi.wait_until(lambda: kodi.focused(20))
-            assert kodi.label("Container(20).NumItems") == "2"
-            focus_title("Catalog Movie")
+            assert kodi.label("Container(20).NumItems") == "3"
+            focus_title("More search results")
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Another Catalog Movie")
+            assert kodi.label("Container(20).NumItems") == "3"
+            kodi.navigate("Up", lambda: kodi.label("Container(20).ListItem.Label") == "Catalog Movie")
             select(12003)
             saved, = records("Movies")
             assert saved["uniqueid"]["tmdb"] == "900000010", saved

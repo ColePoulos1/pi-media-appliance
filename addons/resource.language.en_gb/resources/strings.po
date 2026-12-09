@@ -23958,7 +23958,7 @@ msgid "Add folder"
 msgstr ""
 
 msgctxt "#42028"
-msgid "No matching titles. Add a media folder in Settings."
+msgid "No matching titles."
 msgstr ""
 
 msgctxt "#42029"
@@ -24149,10 +24149,6 @@ msgctxt "#42075"
 msgid "Enable iOS remote"
 msgstr ""
 
-msgctxt "#42076"
-msgid "Replace remote password"
-msgstr ""
-
 msgctxt "#42077"
 msgid "Disable iOS remote"
 msgstr ""
@@ -24161,13 +24157,29 @@ msgctxt "#42078"
 msgid "Connect to the household network before enabling the remote."
 msgstr ""
 
-#. Host, port, username and password for manual setup in Official Kodi Remote
+#. Connection details for manual setup in Official Kodi Remote
 msgctxt "#42079"
-msgid "Host {}\nPort {}\nUsername {}\nPassword {}"
+msgid "Host {}\nPort {}"
 msgstr ""
 
 msgctxt "#42080"
 msgid "Skip for now"
+msgstr ""
+
+msgctxt "#42085"
+msgid "Trending movies and shows"
+msgstr ""
+
+msgctxt "#42086"
+msgid "This image is missing its TMDB catalog credential."
+msgstr ""
+
+msgctxt "#42087"
+msgid "TMDB is unavailable. Try searching again."
+msgstr ""
+
+msgctxt "#42088"
+msgid "More search results"
 msgstr ""
 
 #. Generic video versions label (plural)

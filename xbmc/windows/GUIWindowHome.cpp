@@ -54,8 +54,6 @@
 
 #include <algorithm>
 #include <mutex>
-#include <random>
-#include <string_view>
 
 namespace
 {
@@ -66,6 +64,7 @@ constexpr int APPLIANCE_SETTINGS = 14;
 constexpr int TORBOX_ACCOUNT = 16;
 constexpr int NETWORK_SETTINGS = 17;
 constexpr int TITLE_LIST = 20;
+constexpr int TRENDING = 21;
 constexpr int IMPORT_FINISHED = GUI_MSG_USER + 1;
 constexpr int CATALOG_FINISHED = GUI_MSG_USER + 2;
 constexpr char LOCAL_ONLY[] = "appliance.localonly";
@@ -87,24 +86,16 @@ void OpenRemoteSettings()
   auto* dialog = windows.GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   const bool enabled = settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVER);
-  const bool authenticated =
-      enabled && settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION) &&
-      !settings->GetBool(CSettings::SETTING_SERVICES_ESALLINTERFACES) &&
-      !settings->GetString(CSettings::SETTING_SERVICES_WEBSERVERPASSWORD).empty();
   dialog->Reset();
   dialog->SetHeading(CVariant{42073});
-  dialog->Add(g_localizeStrings.Get(authenticated ? 42074 : 42075));
+  dialog->Add(g_localizeStrings.Get(enabled ? 42074 : 42075));
   if (enabled)
-  {
-    dialog->Add(g_localizeStrings.Get(42076));
     dialog->Add(g_localizeStrings.Get(42077));
-  }
   dialog->Open();
   if (!dialog->IsConfirmed())
     return;
 
-  const int action = dialog->GetSelectedItem();
-  if (action == 2)
+  if (dialog->GetSelectedItem() == 1)
   {
     if (!settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, false) || !settings->Save())
       CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
@@ -119,43 +110,26 @@ void OpenRemoteSettings()
     return;
   }
 
-  if (!authenticated || action == 1)
+  if (settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION) &&
+      !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION, false))
+    return;
+  if (!enabled)
   {
-    constexpr std::string_view alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-    std::random_device random;
-    std::uniform_int_distribution<size_t> symbol(0, alphabet.size() - 1);
-    std::string password(20, '\0');
-    std::generate(password.begin(), password.end(), [&] { return alphabet[symbol(random)]; });
-    if (!authenticated &&
-        (!settings->SetBool(CSettings::SETTING_SERVICES_ESALLINTERFACES, false) ||
-         !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, false) ||
-         !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION, true)))
-    {
-      CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
+    if (!settings->SetBool(CSettings::SETTING_SERVICES_ESALLINTERFACES, false) ||
+        !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, true))
       return;
-    }
-    if (!settings->SetString(CSettings::SETTING_SERVICES_WEBSERVERPASSWORD, password))
-    {
-      CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
-      return;
-    }
-    // Kodi asks for confirmation when its HTTP listener is enabled.
-    if (!authenticated && !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, true))
-      return;
-    if (!settings->Save())
-    {
-      settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, false);
-      CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
-      return;
-    }
+  }
+  if (!settings->Save())
+  {
+    settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, false);
+    CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
+    return;
   }
 
   CGUIDialogOK::ShowAndGetInput(
       CVariant{42073}, CVariant{StringUtils::Format(
                            g_localizeStrings.Get(42079), address,
-                           settings->GetInt(CSettings::SETTING_SERVICES_WEBSERVERPORT),
-                           settings->GetString(CSettings::SETTING_SERVICES_WEBSERVERUSERNAME),
-                           settings->GetString(CSettings::SETTING_SERVICES_WEBSERVERPASSWORD))});
+                           settings->GetInt(CSettings::SETTING_SERVICES_WEBSERVERPORT))});
 }
 
 void OfferRemoteSetup()
@@ -237,6 +211,7 @@ struct FolderImport : public CGUIListItem
 struct CatalogResult : public CGUIListItem
 {
   CVariant response;
+  bool configured{true};
   std::shared_ptr<std::atomic_bool> cancelled;
 };
 } // namespace
@@ -272,9 +247,9 @@ bool CGUIWindowHome::OnAction(const CAction &action)
   }
   if ((action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU) && m_titleView)
   {
-    CancelCatalog();
-    if (m_catalogShow.isObject() && m_titleView == SEARCH)
+    if (m_catalogShow.isObject())
     {
+      CancelCatalog();
       if (m_catalogSeason.isObject())
         m_catalogSeason = {};
       else
@@ -282,11 +257,15 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       ShowTitles();
       return true;
     }
+    if (m_titleView == TRENDING)
+    {
+      if (GetFocusedControlID() != TITLE_LIST)
+        return CGUIWindow::OnAction(action);
+      SET_CONTROL_FOCUS(SEARCH, 0);
+      return true;
+    }
     SET_CONTROL_FOCUS(m_titleView, 0);
-    SET_CONTROL_HIDDEN(TITLE_LIST);
-    m_titleView = 0;
-    SetProperty("ApplianceSection", std::string{});
-    SetProperty("ApplianceEmpty", std::string{});
+    ShowHomeFeed();
     return true;
   }
   return CGUIWindow::OnAction(action);
@@ -307,12 +286,14 @@ void CGUIWindowHome::OnInitWindow()
   CGUIWindow::OnInitWindow();
   if (!setupComplete)
   {
-    const int step = HasNetworkSettings() && !CServiceBroker::GetNetwork().IsConnected()
-                         ? NETWORK_SETTINGS
-                         : USE_LOCAL_MEDIA;
+    int step = USE_LOCAL_MEDIA;
+    if (HasNetworkSettings())
+      step = CServiceBroker::GetNetwork().IsConnected() ? TORBOX_ACCOUNT : NETWORK_SETTINGS;
     SET_CONTROL_FOCUS(step, 0);
   }
-  if (m_titleView)
+  if (setupComplete && (!m_titleView || (m_titleView == TRENDING && !m_catalogShow.isObject())))
+    ShowHomeFeed();
+  else if (m_titleView)
     ShowTitles();
   else
   {
@@ -326,6 +307,27 @@ void CGUIWindowHome::OnDeinitWindow(int nextWindowID)
   CGUIWindow::OnDeinitWindow(nextWindowID);
 }
 
+void CGUIWindowHome::ShowHomeFeed()
+{
+  CancelCatalog();
+  m_catalogShow = {};
+  m_catalogSeason = {};
+  m_catalogSearch = {};
+  m_catalogError = 0;
+  if (KODI::APPLIANCE::IsLocalOnly())
+  {
+    m_titleView = 0;
+    m_titles.Clear();
+    SET_CONTROL_HIDDEN(TITLE_LIST);
+    SetProperty("ApplianceSection", std::string{});
+    SetProperty("ApplianceEmpty", std::string{});
+    return;
+  }
+  m_titleView = TRENDING;
+  RequestCatalog(CatalogRequest::Search, "/trending/all/day");
+  ShowTitles();
+}
+
 void CGUIWindowHome::ShowTitles()
 {
   CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), TITLE_LIST);
@@ -334,10 +336,11 @@ void CGUIWindowHome::ShowTitles()
   const auto current = index >= 0 && index < m_titles.Size() ? m_titles.Get(index) : nullptr;
 
   m_titles.Clear();
-  const bool browsing = m_titleView == SEARCH && m_catalogShow.isObject();
+  const bool catalog = m_titleView == SEARCH || m_titleView == TRENDING;
+  const bool browsing = catalog && m_catalogShow.isObject();
   std::set<std::string> titleKeys;
   CVideoDatabase database;
-  if (!browsing && database.Open())
+  if (!browsing && m_titleView != TRENDING && database.Open())
   {
     CFileItemList movies;
     CFileItemList episodes;
@@ -347,26 +350,32 @@ void CGUIWindowHome::ShowTitles()
     {
       for (const auto& item : *items)
       {
-        const auto key = KODI::APPLIANCE::GetTitle(*item).key;
-        if (key.empty())
+        const auto title = KODI::APPLIANCE::GetTitle(*item);
+        if (title.key.empty())
           continue;
         if (m_titleView == CONTINUE_WATCHING
                 ? item->GetVideoInfoTag()->GetResumePoint().IsPartWay()
                 : StringUtils::FindWords(item->GetLabel().c_str(), m_search.c_str()) !=
                       std::string::npos)
         {
-          if (titleKeys.insert(key).second)
+          if (titleKeys.insert(title.key).second)
+          {
+            item->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy(title));
             m_titles.Add(item);
+          }
         }
       }
     }
   }
-  if (m_titleView == SEARCH)
+  if (catalog)
   {
     const bool episodes = m_catalogSeason.isObject();
     const CVariant& rows = episodes ? m_catalogSeason["episodes"]
                           : browsing ? m_catalogShow["seasons"]
                                      : m_catalogSearch["results"];
+    const auto downloadedSeasons = browsing && !episodes
+                                       ? KODI::APPLIANCE::DownloadedSeasons(m_catalogShow["id"].asInteger())
+                                       : std::set<int>{};
     for (unsigned int i = 0; i < rows.size() && rows.isArray(); ++i)
     {
       const auto& row = rows[i];
@@ -387,27 +396,53 @@ void CGUIWindowHome::ShowTitles()
         item->SetArt("thumb", image);
       item->SetProperty("ApplianceCatalogType", type);
       item->SetProperty("ApplianceCatalogRow", i);
+      if (type == "tv")
+        item->SetProperty("ApplianceDownloaded", !KODI::APPLIANCE::DownloadedSeasons(id).empty());
+      else if (type == "season")
+        item->SetProperty("ApplianceDownloaded", downloadedSeasons.count(row["season_number"].asInteger()) != 0);
+      else
+      {
+        const auto marker = episodes ? StringUtils::Format("s{:02}e{:02}", row["season_number"].asInteger(),
+                                                            row["episode_number"].asInteger()) : "";
+        item->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy({{}, key, marker}));
+      }
       m_titles.Add(item);
     }
   }
-  int restore = 0;
+  const auto page = m_catalogSearch["page"].asInteger();
+  if (m_titleView == SEARCH && !browsing && page > 0 && page < 500 &&
+      page < m_catalogSearch["total_pages"].asInteger())
+  {
+    auto more = std::make_shared<CFileItem>("appliance://catalog/page/" + std::to_string(page + 1), false);
+    more->SetLabel(g_localizeStrings.Get(42088));
+    more->SetProperty("ApplianceCatalogType", "more");
+    m_titles.Add(more);
+  }
+  int restore = current && current->GetProperty("ApplianceCatalogType").asString() == "more"
+                    ? std::min(index, std::max(0, m_titles.Size() - 1))
+                    : 0;
   for (int i = 0; current && i < m_titles.Size(); ++i)
   {
     if (m_titles.Get(i)->IsPath(current->GetPath()))
       restore = i;
   }
-  SetProperty("ApplianceSection", browsing ? m_catalogShow["name"].asString()
-                                          : g_localizeStrings.Get(m_titleView == SEARCH ? 137 : 42025));
-  SetProperty("ApplianceEmpty", m_titles.IsEmpty()
-                                    ? g_localizeStrings.Get(m_catalogRequest ? 42062
-                                                           : m_titleView == SEARCH ? 42028 : 42029)
-                                    : std::string{});
+  const int heading = m_titleView == TRENDING ? 42085 : (m_titleView == SEARCH ? 137 : 42025);
+  auto section = browsing ? m_catalogShow["name"].asString() : g_localizeStrings.Get(heading);
+  if (!m_titles.IsEmpty() && m_catalogError && catalog)
+    section += " · " + g_localizeStrings.Get(m_catalogError);
+  SetProperty("ApplianceSection", section);
+  int empty = catalog ? 42028 : 42029;
+  if (m_catalogRequest)
+    empty = 42062;
+  else if (catalog && m_catalogError)
+    empty = m_catalogError;
+  SetProperty("ApplianceEmpty", m_titles.IsEmpty() ? g_localizeStrings.Get(empty) : std::string{});
   CGUIMessage bind(GUI_MSG_LABEL_BIND, GetID(), TITLE_LIST, restore);
   bind.SetPointer(&m_titles);
   OnMessage(bind);
   if (m_titles.IsEmpty() && GetFocusedControlID() == TITLE_LIST)
   {
-    SET_CONTROL_FOCUS(m_titleView, 0);
+    SET_CONTROL_FOCUS(m_titleView == TRENDING ? SEARCH : m_titleView, 0);
   }
   CGUIMessage visibility(m_titles.IsEmpty() ? GUI_MSG_HIDDEN : GUI_MSG_VISIBLE, GetID(), TITLE_LIST);
   OnMessage(visibility);
@@ -434,7 +469,7 @@ void CGUIWindowHome::RequestCatalog(CatalogRequest request, const std::string& r
       [request, route, profile, cancelled = m_catalogRequest]
       {
         auto result = std::make_shared<CatalogResult>();
-        result->response = KODI::APPLIANCE::QueryCatalog(route, *cancelled);
+        result->response = KODI::APPLIANCE::QueryCatalog(route, *cancelled, result->configured);
         if (*cancelled)
           return;
         result->cancelled = cancelled;
@@ -448,7 +483,12 @@ void CGUIWindowHome::OpenCatalogItem(const CFileItem& item)
 {
   const auto type = item.GetProperty("ApplianceCatalogType").asString();
   const auto i = item.GetProperty("ApplianceCatalogRow").asUnsignedInteger();
-  if (type == "movie" || type == "tv")
+  if (type == "more")
+  {
+    RequestCatalog(CatalogRequest::More, StringUtils::Format("/search/multi?query={}&page={}",
+                   CURL::Encode(m_search), m_catalogSearch["page"].asInteger() + 1));
+  }
+  else if (type == "movie" || type == "tv")
   {
     const auto id = m_catalogSearch["results"][static_cast<unsigned int>(i)]["id"].asInteger();
     RequestCatalog(type == "movie" ? CatalogRequest::Movie : CatalogRequest::Show,
@@ -485,21 +525,15 @@ void CGUIWindowHome::OpenApplianceSettings()
   dialog->Add(g_localizeStrings.Get(42073));
   if (HasNetworkSettings())
     dialog->Add(g_localizeStrings.Get(42039));
+  const int powerOptions = dialog->Add(g_localizeStrings.Get(31072));
   dialog->Open();
   if (!dialog->IsConfirmed())
     return;
 
   if (dialog->GetSelectedItem() == 1)
   {
-    if (KODI::APPLIANCE::ConfigureTorBox() && KODI::APPLIANCE::IsLocalOnly())
-    {
-      CancelCatalog();
-      m_catalogSearch = {};
-      m_catalogShow = {};
-      m_catalogSeason = {};
-      if (m_titleView)
-        ShowTitles();
-    }
+    if (KODI::APPLIANCE::ConfigureTorBox())
+      ShowHomeFeed();
     return;
   }
   if (dialog->GetSelectedItem() == 2)
@@ -523,6 +557,11 @@ void CGUIWindowHome::OpenApplianceSettings()
   if (dialog->GetSelectedItem() == 4)
   {
     OpenRemoteSettings();
+    return;
+  }
+  if (dialog->GetSelectedItem() == powerOptions)
+  {
+    CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
     return;
   }
   if (dialog->GetSelectedItem() == 5)
@@ -792,6 +831,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           SetProperty("ApplianceSetupComplete", true);
           OfferRemoteSetup();
           SET_CONTROL_FOCUS(SEARCH, 0);
+          ShowHomeFeed();
         }
         return true;
       case NETWORK_SETTINGS:
@@ -809,13 +849,18 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         m_catalogSearch = {};
         m_catalogShow = {};
         m_catalogSeason = {};
+        m_catalogError = 0;
         if (!m_search.empty())
           RequestCatalog(CatalogRequest::Search, "/search/multi?query=" + CURL::Encode(m_search));
         [[fallthrough]];
       }
       case CONTINUE_WATCHING:
         if (message.GetSenderId() == CONTINUE_WATCHING)
+        {
           CancelCatalog();
+          m_catalogShow = {};
+          m_catalogSeason = {};
+        }
         m_titleView = message.GetSenderId();
         ShowTitles();
         if (!m_titles.IsEmpty())
@@ -889,7 +934,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
   case CATALOG_FINISHED:
   {
     const auto result = std::static_pointer_cast<CatalogResult>(message.GetItem());
-    if (!IsActive() || m_titleView != SEARCH || result->cancelled != m_catalogRequest ||
+    if (!IsActive() || (m_titleView != SEARCH && m_titleView != TRENDING) ||
+        result->cancelled != m_catalogRequest ||
         message.GetParam1() !=
             CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId())
       return true;
@@ -916,12 +962,29 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         else
           CGUIDialogOK::ShowAndGetInput(CVariant{137}, CVariant{42063});
         break;
+      case CatalogRequest::More:
+        if (result->response["page"].asInteger() == m_catalogSearch["page"].asInteger() + 1 &&
+            result->response["results"].isArray())
+        {
+          const auto& rows = result->response["results"];
+          for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+            m_catalogSearch["results"].push_back(*it);
+          m_catalogSearch["page"] = result->response["page"];
+          m_catalogSearch["total_pages"] = result->response["total_pages"];
+          m_catalogError = 0;
+        }
+        else
+          CGUIDialogOK::ShowAndGetInput(CVariant{137}, CVariant{42087});
+        break;
       case CatalogRequest::Search:
         m_catalogSearch = result->response;
+        m_catalogError = 0;
+        if (!m_catalogSearch["results"].isArray())
+          m_catalogError = result->configured ? 42087 : 42086;
         break;
     }
     ShowTitles();
-    if (GetFocusedControlID() == SEARCH && !m_titles.IsEmpty())
+    if (m_titleView == SEARCH && GetFocusedControlID() == SEARCH && !m_titles.IsEmpty())
     {
       SET_CONTROL_FOCUS(TITLE_LIST, 0);
     }
@@ -944,6 +1007,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         m_catalogShow = {};
         m_catalogSeason = {};
         m_titleView = 0;
+        m_catalogError = 0;
         m_search.clear();
         m_titles.Clear();
         SetProperty("ApplianceSection", std::string{});
