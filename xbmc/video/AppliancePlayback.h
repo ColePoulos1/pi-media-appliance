@@ -285,16 +285,44 @@ bool ConfigureTorBox();
 void ConfigureProwlarr();
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
 std::string CatalogImage(const CVariant& path);
+//! The Home directory target used for a whole-series Kodi favorite.
+std::shared_ptr<CFileItem> SeriesFavorite(int id, const std::string& name, const std::string& poster);
+int SeriesFavoriteId(const std::string& path);
+std::shared_ptr<CFileItem> FavoriteTarget(const CFileItem& title);
+int FavoriteActionLabel(const CFileItem& target, bool fromEpisode = false);
 std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVariant& series);
 std::vector<FileCandidate> LocalFiles(const CVariant& entry, const Title& title);
 CVariant SelectFile(const CVariant& files, const CVariant& entry);
+enum class ProviderIssue
+{
+  NoIssue,
+  Account,
+  NoDiscovery,
+  SearchFailed,
+  NoReleases,
+  NoHashes,
+  TorBoxUnavailable,
+  Uncached,
+  Member,
+  Filtered,
+  Link,
+  Throttled,
+  TimedOut,
+  ProwlarrAuth,
+  Playback,
+};
+
+int ProviderMessage(ProviderIssue issue);
+
 std::vector<FileCandidate> Discover(const CVariant& entry,
                                     const CVariant& providers,
                                     const std::string& titleKey,
-                                    const std::atomic_bool& cancelled);
+                                    const std::atomic_bool& cancelled,
+                                    ProviderIssue& issue);
 std::string Resolve(const CVariant& providers,
                     const ResolverRoute& route,
                     const FileIdentity& identity,
                     const CVariant& entry,
-                    const std::atomic_bool& cancelled);
+                    const std::atomic_bool& cancelled,
+                    ProviderIssue& issue);
 } // namespace KODI::APPLIANCE

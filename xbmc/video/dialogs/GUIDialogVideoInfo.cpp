@@ -50,6 +50,7 @@
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 #include "video/AppliancePlayback.h"
+#include "favourites/FavouritesService.h"
 #include "video/VideoDbUrl.h"
 #include "video/VideoInfoScanner.h"
 #include "video/VideoInfoTag.h"
@@ -85,6 +86,8 @@ using namespace KODI::MESSAGING;
 #define CONTROL_BTN_DIRECTOR        13
 #define CONTROL_BTN_MANAGE_VIDEO_VERSIONS 14
 #define CONTROL_BTN_MANAGE_VIDEO_EXTRAS 15
+
+#define CONTROL_BTN_APPLIANCE_FAVORITE 16
 
 #define CONTROL_LIST                50
 
@@ -131,6 +134,18 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
       int iControl = message.GetSenderId();
+      if (iControl == CONTROL_BTN_APPLIANCE_FAVORITE)
+      {
+        if (const auto favorite = KODI::APPLIANCE::FavoriteTarget(*m_movieItem))
+        {
+          auto& service = CServiceBroker::GetFavouritesService();
+          service.AddOrRemove(*favorite, WINDOW_HOME);
+          const bool episode = !KODI::APPLIANCE::GetTitle(*m_movieItem).episode.empty();
+          SetProperty("ApplianceFavoriteLabel", g_localizeStrings.Get(
+              KODI::APPLIANCE::FavoriteActionLabel(*favorite, episode)));
+        }
+        return true;
+      }
       if (iControl == CONTROL_BTN_REFRESH)
       {
         if (m_movieItem->GetVideoInfoTag()->m_type == MediaTypeTvShow)
@@ -262,6 +277,12 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
 
 void CGUIDialogVideoInfo::OnInitWindow()
 {
+  const auto favorite = KODI::APPLIANCE::FavoriteTarget(*m_movieItem);
+  const auto title = KODI::APPLIANCE::GetTitle(*m_movieItem);
+  SetProperty("ApplianceTitle", !title.key.empty());
+  SetProperty("ApplianceFavoriteLabel",
+              favorite ? g_localizeStrings.Get(KODI::APPLIANCE::FavoriteActionLabel(
+                             *favorite, !title.episode.empty())) : std::string{});
   m_bRefresh = false;
   m_bRefreshAll = true;
   m_hasUpdatedThumb = false;

@@ -8,6 +8,7 @@
 
 #include "utils/JSONVariantParser.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceTorrent.h"
 
 #include <algorithm>
 #include <array>
@@ -496,6 +497,45 @@ TEST(TestAppliancePlayback, MovieIdentityDoesNotDependOnMemberBytes)
   duplicate["size"] = uint64_t{7200000123};
   files.push_back(duplicate);
   EXPECT_TRUE(SelectFile(files, movie).isNull());
+}
+
+TEST(TestAppliancePlayback, ResolvesHashesFromTorrentMetadataAndMagnets)
+{
+  const std::string info = "d6:lengthi4e4:name5:a.mkv12:piece lengthi4e6:pieces20:ABCDEFGHIJKLMNOPQRSTe";
+  const auto expected = "71013138af21f905df2fa7e3dd0a250c2cd31025";
+  EXPECT_EQ(TorrentInfoHash("d4:info" + info + "e"), expected);
+  EXPECT_EQ(TorrentInfoHash("d7:comment6:4:info4:info" + info + "e"), expected);
+  EXPECT_TRUE(TorrentInfoHash("d4:info" + info + "4:info" + info + "e").empty());
+  EXPECT_TRUE(TorrentInfoHash("d4:infod4:name5:a.mkvee").empty());
+  EXPECT_TRUE(TorrentInfoHash("d4:info" + info).empty());
+  EXPECT_TRUE(TorrentInfoHash("d4:info" + std::string(100, 'l')).empty());
+  const auto hex = "0123456789abcdef0123456789abcdef01234567";
+  EXPECT_EQ(MagnetInfoHash("magnet:?dn=fixture&xt=urn%3Abtih%3AAERUKZ4JVPG66AJDIVTYTK6N54ASGRLH"), hex);
+  EXPECT_EQ(MagnetInfoHash(std::string("magnet:?xt=urn:btih:") + hex), hex);
+  EXPECT_TRUE(MagnetInfoHash("https://example.invalid/file").empty());
+  EXPECT_TRUE(MagnetInfoHash("magnet:?xt=urn:btih:bad").empty());
+}
+
+TEST(TestAppliancePlayback, ConfirmsMembersWithDirectoryEvidenceAndReleasePunctuation)
+{
+  CVariant episode;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({"query":"Pilot: Show","title":"The Return","episode":"s01e02"})", episode));
+  CVariant files;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"id":0,"name":"Pilot.Show/Season 02/02.The.Return.mkv"},
+    {"id":1,"name":"Pilot.Show/Season 01/03.The.Return.mkv"},
+    {"id":2,"name":"Pilot.Show/Season 01/02.Arrival.mkv"},
+    {"id":3,"name":"Other.Show/Season 01/02.The.Return.mkv"},
+    {"id":4,"name":"Pilot.Show/Season 01/02.The.Return.[1080p].mkv"}
+  ])", files));
+  EXPECT_EQ(SelectFile(files, episode)["id"].asInteger(-1), 4);
+  CVariant movie;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"json({"query":"Pilot: Return (2026)","title":"Pilot: Return"})json", movie));
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"id":0,"name":"Pilot.Return.1996-GROUP.mkv"},
+    {"id":1,"name":"Pilot.Return.2026-GROUP.mkv"}
+  ])", files));
+  EXPECT_EQ(SelectFile(files, movie)["id"].asInteger(-1), 1);
 }
 
 TEST(TestAppliancePlayback, KeepsDistinctLocalFilesInIndexOrder)

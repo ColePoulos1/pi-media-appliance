@@ -1,5 +1,11 @@
 # M4 point 2 provider evaluation
 
+## December Pi field follow-up
+
+The RarBg's developer guide explicitly offers its read-only API to third-party apps and media servers without an account. The Torznab endpoint supports TMDB IDs for movies and series, season filtering, and distinct torrent hashes. The appliance submits catalog IDs and season numbers where available, with a name search when an ID lookup returns no releases. TorBox receives the hashes from the Pi and the viewer's credentials stay with TorBox. The built-in adapter queries a season so that pack candidates can go through the same member verification as standalone releases. [Developer guide](https://therarbg.com/developers/)
+
+The Debian builder received HTTP 500 for a BitSearch API probe and timed out on another. It received HTTP 200 and five items on a bounded The RarBg movie lookup and a bounded season lookup. These are workstation discovery checks. Matched coverage against Fen Light+, cached availability and first frame on Pi 5 remain pending. Test the default with Prowlarr unset and the household server offline before qualifying it for distribution.
+
 **21 November 2026, appliance HEAD `bbc6136a7f25e96d44dd65e8d67bc01282e247e5`.** BitSearch is the first candidate for the coverage comparison because it publishes a keyless programmatic API. The default remains open. Confirm that BitSearch's terms cover shipping a direct client in the friends image and measure playback against the owner's working setup. [Milestone exit criteria](milestone-4.md#2-settle-the-two-external-dependencies-early)
 
 ## Release discovery

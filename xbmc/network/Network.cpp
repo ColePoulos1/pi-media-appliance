@@ -222,6 +222,10 @@ void CNetworkBase::NetworkMessage(EMESSAGE message, int param)
       CLog::Log(LOGDEBUG, "{} - Waiting for network services to stop", __FUNCTION__);
       m_services->Stop(true); // wait for network services to stop
       break;
+
+    case REFRESH_JSONRPC:
+      m_services->RefreshJSONRPCServer();
+      break;
   }
 }
 

@@ -66,7 +66,7 @@ public:
   bool IsAirTunesServerRunning();
   bool StopAirTunesServer(bool bWait);
 
-  bool StartJSONRPCServer();
+  bool RefreshJSONRPCServer();
   bool IsJSONRPCServerRunning();
   bool StopJSONRPCServer(bool bWait);
 
@@ -110,6 +110,7 @@ private:
 
   // Construction parameters
   std::shared_ptr<CSettings> m_settings;
+  bool m_jsonrpcLan{false};
 
   // Network services
 #ifdef HAS_WEB_SERVER

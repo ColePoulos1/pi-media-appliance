@@ -1,5 +1,19 @@
 # Engineering handoff
 
+## December Pi 5 follow-up
+
+The owner retested the appliance and saw **Unlink TorBox** in Settings. That indicates a saved credential. Prowlarr history showed a search with results, and playback still reported no source. The tested image's revision and the provider stage that stopped that attempt remain open.
+
+The follow-up is based on `6df46b2a74a84e3da4612a222ec2871c8a29ba69`. It adds Home poster rows and poster grids, movie and whole-show favorites, LAN notifications for the Official Kodi Remote, and playback failure reasons. The normal image has a keyless release-discovery candidate. Optional Prowlarr remains available. [Provider evaluation](m4-provider-evaluation.md)
+
+**12 December 2026 desktop verification.** The follow-up worktree built `kodi-test` and `kodi-x11` on Ubuntu 24.04 x86-64 in Docker with Xvfb and a null ALSA sink. All 17 enabled tests in `TestAppliancePlayback.*:TestFile.Read` passed. The loopback driver passed the baseline playback run and the `--home-phase`, `--catalog`, `--library-phase`, `--account-phase`, `--remote-settings`, `--cached-discovery`, `--public-discovery` and `--prowlarr-playback` scenarios. Restart phases used the same disposable profiles. Remote control used the container's non-loopback address.
+
+The catalog fixture saved and removed movie and whole-show favorites from cards and details. The library fixture resumed movie and episode bookmarks from Home after restart. The remote fixture delivered keyboard open and close events over TCP, submitted and canceled text over HTTP, and closed LAN access after disabling control. The provider fixtures confirmed a playable movie and exact cached episode, recovery from a lost add reply and expired link, and no acquisition for uncached or ambiguous results. Prowlarr accepted a reply after 5.25 seconds with more than 2 MiB of response data. It exercised torrent metadata and magnet redirects and reported seven distinct provider failure outcomes. One desktop process aborted during forced fixture teardown in Kodi's add-on callback cleanup. The library restart scenario subsequently passed.
+
+The next Pi run starts with the existing linked profile. Retest the reported Prowlarr Play and record the first failing stage with a redacted log. Then test the normal image with a fresh profile, no media folders or Prowlarr, and the household server offline. Confirm phone authorization and restart persistence, followed by first frame for a known cached movie and exact episode. Test the Official Kodi Remote's green connection and automatic keyboard with the actual iPhone. Verify TV navigation with CEC and check favorites and resume across upgrade.
+
+The owner authorized a normal private online image build on the Debian host with the existing project credential. The build uses the default discovery candidate. Physical acceptance remains open.
+
 ## Pi 5 field test and next acceptance run
 
 **8 December 2026.** The owner built the appliance and reached setup on a physical Raspberry Pi 5. On the first Wi-Fi connection attempt the appliance restarted. Joining worked on the second attempt. The TorBox phone link failed. After entering an API key, the owner could not find movies without adding media. Home appeared unstyled, the remote screen exposed an unwanted password, and the owner could not find shutdown or reboot. The field report did not include the image digest, crash log, TV model or account responses. The linked Debian build and flash record identifies its M4.1 rebuild as Kodi `934bef05dc0c80fcf6f41deb4a09d52beabf2b19`, flash SHA-256 `571e6eb724a4529aee86a8b3b0eebdd10ed4192912d8628d065f8462d483f6c2`. That build intentionally omitted the TMDB credential.

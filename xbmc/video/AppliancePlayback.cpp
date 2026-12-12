@@ -8,6 +8,8 @@
 
 #include "AppliancePlayback.h"
 
+#include "ApplianceTorrent.h"
+
 #include "FileItem.h"
 #include "LangInfo.h"
 #include "ServiceBroker.h"
@@ -16,9 +18,11 @@
 #include "application/ApplicationPlayer.h"
 #include "cores/IPlayer.h"
 #include "cores/VideoPlayer/Interface/StreamInfo.h"
+#include "dialogs/GUIDialogKaiToast.h"
 #include "dialogs/GUIDialogOK.h"
 #include "dialogs/GUIDialogProgress.h"
 #include "dialogs/GUIDialogSelect.h"
+#include "favourites/FavouritesService.h"
 #include "filesystem/Directory.h"
 #include "filesystem/DllLibCurl.h"
 #include "filesystem/File.h"
@@ -59,6 +63,8 @@
 #include <tuple>
 #include <utility>
 
+#include <tinyxml2.h>
+
 #ifndef TARGET_WINDOWS
 #include <unistd.h>
 #endif
@@ -73,6 +79,7 @@ constexpr char TORBOX_TORRENTS[] = "/v1/api/torrents/";
 constexpr char TORBOX_PROVIDER[] = "torbox";
 constexpr char TORBOX_CACHE_ROUTE[] = "torbox-cache";
 constexpr char BITSEARCH[] = "https://bitsearch.eu";
+constexpr char PUBLIC_DISCOVERY[] = "https://therarbg.com";
 constexpr char TORBOX_VERIFICATION[] = "https://tor.box/link";
 constexpr char VIDEO_EXTENSIONS[] = ".mkv|.mp4|.m4v|.avi|.webm|.mov|.ts|.m2ts";
 constexpr size_t MAX_RESPONSE = 2 * 1024 * 1024;
@@ -232,12 +239,23 @@ bool IsHttp(const CURL& url)
          url.GetUserName().empty() && url.GetPassWord().empty() && url.GetProtocolOptions().empty();
 }
 
-CVariant GetJson(const std::string& url,
-                 const std::atomic_bool& cancelled,
-                 const std::string& header = {},
-                 const std::string& post = {},
-                 long* status = nullptr,
-                 const char* contentType = nullptr)
+struct HttpReply
+{
+  long status{0};
+  std::string body;
+  std::string redirect;
+  size_t limit{MAX_RESPONSE};
+  bool overflow{false};
+  bool timedOut{false};
+};
+
+HttpReply Request(const std::string& url,
+                  const std::atomic_bool& cancelled,
+                  const std::string& header,
+                  const std::string& post,
+                  const char* contentType,
+                  long timeoutMs,
+                  size_t limit)
 {
   if (cancelled || !IsHttp(CURL(url)) || header.find_first_of("\r\n") != std::string::npos)
     return {};
@@ -262,25 +280,28 @@ CVariant GetJson(const std::string& url,
   if (!curl)
     return {};
 
-  std::string response;
+  HttpReply response;
+  response.limit = limit;
   const auto receive = +[](char* data, size_t size, size_t count, void* output) -> size_t
   {
-    auto& body = *static_cast<std::string*>(output);
+    auto& reply = *static_cast<HttpReply*>(output);
     const size_t bytes = size * count;
-    if (bytes > MAX_RESPONSE - body.size())
+    if (bytes > reply.limit - reply.body.size())
+    {
+      reply.overflow = true;
       return 0;
-    body.append(data, bytes);
+    }
+    reply.body.append(data, bytes);
     return bytes;
   };
 
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_HTTPHEADER, headers.get());
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
-  g_curlInterface.easy_setopt(curl.get(), CURLOPT_FAILONERROR, status ? 0L : 1L);
   if (!post.empty())
     g_curlInterface.easy_setopt(curl.get(), CURLOPT_POSTFIELDS, post.c_str());
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 2500L);
-  g_curlInterface.easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, 5000L);
+  g_curlInterface.easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, timeoutMs);
   const auto progress = +[](void* state, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int
   { return *static_cast<const std::atomic_bool*>(state) ? 1 : 0; };
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_NOPROGRESS, 0L);
@@ -289,14 +310,40 @@ CVariant GetJson(const std::string& url,
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, receive);
 
-  CVariant json;
-  if (g_curlInterface.easy_perform(curl.get()) != CURLE_OK || cancelled)
-    return {};
+  const auto result = g_curlInterface.easy_perform(curl.get());
+  if (result == CURLE_OK && !cancelled)
+  {
+    g_curlInterface.easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &response.status);
+    if (response.status >= 300 && response.status < 400)
+    {
+      char* location = nullptr;
+      g_curlInterface.easy_getinfo(curl.get(), CURLINFO_REDIRECT_URL, &location);
+      if (location)
+        response.redirect = location;
+    }
+  }
+  else
+  {
+    response.timedOut = result == CURLE_OPERATION_TIMEDOUT;
+    response.body.clear();
+  }
+  return response;
+}
+
+CVariant GetJson(const std::string& url,
+                 const std::atomic_bool& cancelled,
+                 const std::string& header = {},
+                 const std::string& post = {},
+                 long* status = nullptr,
+                 const char* contentType = nullptr)
+{
+  const auto reply = Request(url, cancelled, header, post, contentType, 5000, MAX_RESPONSE);
   if (status)
-    g_curlInterface.easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, status);
-  if (!CJSONVariantParser::Parse(response, json))
+    *status = reply.status;
+  else if (reply.status != 200)
     return {};
-  return json;
+  CVariant json;
+  return CJSONVariantParser::Parse(reply.body, json) ? json : CVariant{};
 }
 
 std::string Words(std::string value)
@@ -321,38 +368,70 @@ std::string NormalizeInfoHash(std::string hash)
   return hash;
 }
 
-std::string InfoHash(const CVariant& release)
+std::string ProwlarrHash(const CVariant& release)
 {
-  std::string hash = release["infoHash"].asString();
-  if (hash.empty())
+  if (StringUtils::EqualsNoCase(release["protocol"].asString(), "usenet"))
+    return {};
+  if (auto hash = NormalizeInfoHash(release["infoHash"].asString()); !hash.empty())
+    return hash;
+  for (const char* field : {"magnetUrl", "downloadUrl", "guid"})
   {
-    static const std::regex magnet(R"((?:\?|&)xt=urn:btih:([0-9a-f]{40})(?:&|$))",
-                                   std::regex::icase);
-    const std::string url = release["magnetUrl"].asString();
-    std::smatch match;
-    if (StringUtils::StartsWithNoCase(url, "magnet:?") && std::regex_search(url, match, magnet))
-      hash = match[1].str();
+    auto hash = MagnetInfoHash(release[field].asString());
+    if (!hash.empty())
+      return hash;
   }
+  return {};
+}
 
-  return NormalizeInfoHash(std::move(hash));
+// Only fetch Prowlarr's own per-indexer download endpoint. Indexer URLs can
+// contain credentials and curl must never forward these to a redirect target.
+std::string ProwlarrProxy(const CVariant& release, const std::string& base)
+{
+  const auto id = release["indexerId"].asInteger(-1);
+  if (id < 1 || StringUtils::EqualsNoCase(release["protocol"].asString(), "usenet"))
+    return {};
+  const auto expected = base + "/" + std::to_string(id) + "/download?";
+  for (const char* field : {"magnetUrl", "downloadUrl"})
+  {
+    const auto url = release[field].asString();
+    if (StringUtils::StartsWith(url, expected) && url.find_first_of("\r\n#|") == std::string::npos)
+      return url;
+  }
+  return {};
 }
 
 size_t ReleaseSuffix(const std::string& stem)
 {
   static const std::regex suffix(
-      R"( (?:2160p|1080p|720p|480p|web dl|webrip|bluray|hdtv|remux|x264|x265|hevc)(?: |$))");
+      R"( (?:2160p|1080[pi]|720p|576p|480p|web dl|webdl|web rip|webrip|blu ray|bluray|bdrip|brrip|dvdrip|hdtv|remux|x264|x265|hevc)(?: |$))");
   std::smatch match;
   return std::regex_search(stem, match, suffix) ? match.position() : std::string::npos;
 }
 
 bool MatchesFile(const CVariant& file, const CVariant& entry)
 {
-  const std::string name = URIUtils::GetFileName(file["name"].asString());
+  std::string path = file["name"].asString();
+  if (path.size() > 4096)
+    return false;
+  StringUtils::Replace(path, '\\', '/');
+  const std::string name = URIUtils::GetFileName(path);
   if (name.size() > 255 || !URIUtils::HasExtension(name, VIDEO_EXTENSIONS))
     return false;
 
-  std::string stem = Words(name.substr(0, name.rfind('.')));
-  const std::string title = Words(entry["title"].asString());
+  const auto titleWords = [](std::string text)
+  {
+    // Catalog punctuation is often replaced with separators in a release name.
+    for (char& ch : text)
+    {
+      if (ch == ':' || ch == ',' || ch == '!' || ch == '?' || ch == '[' || ch == ']' ||
+          ch == '(' || ch == ')')
+        ch = ' ';
+    }
+    StringUtils::Replace(text, "'", "");
+    return Words(std::move(text));
+  };
+  std::string stem = titleWords(name.substr(0, name.rfind('.')));
+  const std::string title = titleWords(entry["title"].asString());
   const std::string episode = Words(entry["episode"].asString());
   if (title.empty())
     return false;
@@ -363,28 +442,56 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
 
   if (episode.empty())
   {
-    static const std::regex parenthesizedYear(R"( \(([0-9]{4})\)$)");
     static const std::regex year(R"( [0-9]{4}$)");
-    const auto normalizeYear = [&](const std::string& value)
-    { return std::regex_replace(value, parenthesizedYear, " $1"); };
-    const std::string movie = normalizeYear(title);
-    const std::string query = normalizeYear(Words(entry["query"].asString()));
+    const auto& movie = title;
+    const std::string query = titleWords(entry["query"].asString());
     const bool queryAddsYear = query.size() == movie.size() + 5 &&
                                query.compare(0, movie.size(), movie) == 0 &&
                                std::regex_search(query, year);
-    return normalizeYear(stem) == (queryAddsYear ? query : movie);
+    const auto& expected = queryAddsYear ? query : movie;
+    if (stem == expected)
+      return true;
+    // A trailing group tag after the verified title and year is common.
+    const auto dash = name.rfind('-');
+    const auto dot = name.rfind('.');
+    return std::regex_search(expected, year) && dash != std::string::npos && dash < dot &&
+           dot - dash <= 25 && dot > dash + 1 &&
+           name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", dash + 1) == dot &&
+           titleWords(name.substr(0, dash)) == expected;
   }
 
   static const std::regex episodeNumber("s[0-9]{2}e[0-9]{2,3}");
   if (!std::regex_match(episode, episodeNumber))
     return false;
 
-  // shortcut: require both the number and the catalog episode name until file identification has stronger evidence.
-  stem.insert(stem.begin(), ' ');
-  const size_t mark = stem.find(" " + episode + " ");
-  return mark != std::string::npos &&
-         stem.substr(1, mark - 1) == Words(entry["query"].asString()) &&
-         stem.substr(mark + episode.size() + 2) == title;
+  const auto series = titleWords(entry["query"].asString());
+  if (series.empty())
+    return false;
+  if (stem == series + " " + episode + " " + title)
+    return true;
+
+  // Packs often put the show and season in directories instead of repeating
+  // them in each file. Require the catalog episode title and explicit season.
+  const auto components = StringUtils::Split(path, '/');
+  if (components.size() < 2)
+    return false;
+  const auto parent = titleWords(components[components.size() - 2]);
+  const auto season = episode.substr(1, 2);
+  const auto number = episode.substr(4);
+  const auto seasonLabel = "season " + std::to_string(std::stoi(season));
+  const auto seasonPadded = "season " + season;
+  const auto seasonCode = "s" + season;
+  const bool underSeries =
+      components.size() >= 3 && titleWords(components[components.size() - 3]) == series;
+  const bool seasonFolder =
+      (underSeries && (parent == seasonCode || parent == seasonLabel || parent == seasonPadded)) ||
+      parent == series + " " + seasonCode || parent == series + " " + seasonLabel ||
+      parent == series + " " + seasonPadded;
+  const bool showFolder = parent == series || seasonFolder;
+  if (showFolder && stem == episode + " " + title)
+    return true;
+  return seasonFolder && (stem == number + " " + title || stem == "e" + number + " " + title ||
+                          stem == std::to_string(std::stoi(number)) + " " + title);
 }
 
 int64_t ReadId(const CVariant& value)
@@ -1524,6 +1631,61 @@ std::string CatalogImage(const CVariant& path)
                                            : std::string{};
 }
 
+int SeriesFavoriteId(const std::string& path)
+{
+  constexpr std::string_view prefix = "appliance://catalog/tv:tmdb:";
+  if (path.compare(0, prefix.size(), prefix) != 0)
+    return 0;
+  auto value = path.substr(prefix.size());
+  if (!value.empty() && value.back() == '/')
+    value.pop_back();
+  if (!StringUtils::IsNaturalNumber(value) || value.size() > 9)
+    return 0;
+  return std::stoi(value);
+}
+
+std::shared_ptr<CFileItem> SeriesFavorite(int id, const std::string& name, const std::string& poster)
+{
+  if (id <= 0 || name.empty())
+    return {};
+  auto item = std::make_shared<CFileItem>("appliance://catalog/tv:tmdb:" + std::to_string(id), true);
+  item->SetLabel(name);
+  item->SetArt("thumb", poster);
+  return item;
+}
+
+int FavoriteActionLabel(const CFileItem& target, bool fromEpisode)
+{
+  const bool saved = CServiceBroker::GetFavouritesService().IsFavourited(target, WINDOW_HOME);
+  if (fromEpisode)
+    return saved ? 42117 : 42116;
+  return saved ? 42113 : 42112;
+}
+
+std::shared_ptr<CFileItem> FavoriteTarget(const CFileItem& item)
+{
+  const Title title = GetTitle(item);
+  if (title.key.empty())
+    return {};
+  if (title.episode.empty())
+  {
+    auto movie = std::make_shared<CFileItem>(item);
+    movie->SetPath(title.path);
+    return movie;
+  }
+  const auto* tag = item.GetVideoInfoTag();
+  CVideoDatabase database;
+  CVideoInfoTag show;
+  if (!tag || tag->m_iIdShow < 0 || !database.Open() ||
+      !database.GetTvShowInfo("", show, tag->m_iIdShow))
+    return {};
+  const auto id = show.GetUniqueID("tmdb");
+  if (!StringUtils::IsNaturalNumber(id) || id.size() > 9)
+    return {};
+  return SeriesFavorite(std::stoi(id), show.m_strTitle,
+                        database.GetArtForItem(tag->m_iIdShow, MediaTypeTvShow, "poster"));
+}
+
 std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVariant& series)
 {
   const bool episode = series.isObject();
@@ -1863,10 +2025,10 @@ bool ConfigureTorBox()
   auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
   auto* choices = windows.GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
   choices->Reset();
-  choices->SetHeading(CVariant{42033});
+  const bool linked = !LoadProviders()["torboxKey"].asString().empty();
+  choices->SetHeading(CVariant{linked ? 42144 : 42033});
   choices->Add(g_localizeStrings.Get(42034));
   choices->Add(g_localizeStrings.Get(42035));
-  const bool linked = !LoadProviders()["torboxKey"].asString().empty();
   if (linked)
     choices->Add(g_localizeStrings.Get(42036));
   choices->Open();
@@ -1912,7 +2074,8 @@ bool ConfigureTorBox()
     {
       validated = check->status == 200 && check->body["success"].asBoolean();
       if (!validated)
-        error = check->status == 429 ? 42044 : 42038;
+        error = check->status == 429 ? 42044 :
+                (check->status == 401 || check->status == 403) ? 42130 : 42038;
     }
   }
   progress->Close(true);
@@ -1921,7 +2084,11 @@ bool ConfigureTorBox()
   if (validated)
   {
     if (SaveAccount(token))
+    {
+      CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Info, g_localizeStrings.Get(42033),
+                                            g_localizeStrings.Get(42145));
       return true;
+    }
     error = 42032;
   }
   if (error)
@@ -1958,7 +2125,7 @@ std::vector<FileCandidate> LocalFiles(const CVariant& entry, const Title& title)
   return files;
 }
 
-CVariant SelectFile(const CVariant& files, const CVariant& entry)
+static CVariant MatchingMember(const CVariant& files, const CVariant& entry)
 {
   CVariant selected;
   if (!files.isArray())
@@ -1966,7 +2133,7 @@ CVariant SelectFile(const CVariant& files, const CVariant& entry)
 
   for (auto it = files.begin_array(); it != files.end_array(); ++it)
   {
-    if (ReadId((*it)["id"]) < 0 || !MatchesFile(*it, entry))
+    if (!MatchesFile(*it, entry))
       continue;
     if (!selected.isNull())
       return {};
@@ -1975,12 +2142,24 @@ CVariant SelectFile(const CVariant& files, const CVariant& entry)
   return selected;
 }
 
+CVariant SelectFile(const CVariant& files, const CVariant& entry)
+{
+  const auto selected = MatchingMember(files, entry);
+  return ReadId(selected["id"]) >= 0 ? selected : CVariant{};
+}
+
 namespace
 {
-std::string MemberPath(const CVariant& file)
+std::string MemberPath(const CVariant& file, const CVariant& torrent)
 {
   std::string name = file["name"].asString();
   StringUtils::Replace(name, '\\', '/');
+  // Account and cache listings can differ only in whether they include the
+  // torrent's own root directory. Retain every directory below that root.
+  const auto root = torrent["name"].asString();
+  if (!root.empty() && root.find_first_of("/\\") == std::string::npos &&
+      StringUtils::StartsWith(name, root + "/"))
+    name.erase(0, root.size() + 1);
   return name;
 }
 
@@ -1997,10 +2176,143 @@ std::string PlaybackFixture(const CVariant& providers)
   return url.IsProtocol("http") && url.GetHostName() == "127.0.0.1" && IsHttp(url) ? base : "";
 }
 
+CVariant ProviderJson(const std::string& url,
+                      const std::atomic_bool& cancelled,
+                      const std::string& header,
+                      const char* stage,
+                      ProviderIssue failure,
+                      ProviderIssue& issue,
+                      long timeoutMs = 5000,
+                      const std::string& post = {},
+                      const char* contentType = nullptr)
+{
+  const auto start = PlaybackClock::now();
+  const auto reply = Request(url, cancelled, header, post, contentType, timeoutMs, 8 * MAX_RESPONSE);
+  CVariant body;
+  const bool parsed = CJSONVariantParser::Parse(reply.body, body);
+  const auto elapsed =
+      std::chrono::duration_cast<std::chrono::milliseconds>(PlaybackClock::now() - start).count();
+  CLog::Log(LOGDEBUG, "Appliance: provider stage {} HTTP {} in {} ms (response limit exceeded: {})",
+            stage, reply.status, elapsed, reply.overflow);
+  if (reply.status >= 200 && reply.status < 300 && parsed &&
+      (body.isArray() || (body.isObject() && body["success"].asBoolean())))
+    return body;
+  issue = failure;
+  if (reply.status == 429)
+    issue = ProviderIssue::Throttled;
+  else if (reply.timedOut)
+    issue = ProviderIssue::TimedOut;
+  else if (reply.status == 401 || reply.status == 403)
+  {
+    if (std::string_view(stage) == "prowlarr")
+      issue = ProviderIssue::ProwlarrAuth;
+    else if (failure != ProviderIssue::SearchFailed)
+      issue = ProviderIssue::Account;
+  }
+  else if (body["error"].asString() == "DOWNLOAD_NOT_CACHED")
+    issue = ProviderIssue::Uncached;
+  return {};
+}
+
+CVariant SearchPublicReleases(const std::string& base,
+                             const std::string& titleKey,
+                             const CVariant& entry,
+                             const std::atomic_bool& cancelled,
+                             ProviderIssue& issue)
+{
+  const std::string episode = entry["episode"].asString();
+  const std::string series = entry["seriesId"].asString();
+  static const std::regex movieId(R"(movie:tmdb:([1-9][0-9]{0,9}))");
+  static const std::regex seriesId(R"(tmdb:([1-9][0-9]{0,9}))");
+  static const std::regex episodeNumber(R"(s([0-9]{2,3})e([0-9]{2,3}))");
+  std::smatch id;
+  std::smatch number;
+  const std::string route = base + "/api/torznab?limit=" + std::to_string(RELEASE_LIMIT);
+  std::string request;
+  if (episode.empty() && std::regex_match(titleKey, id, movieId))
+    request = "&t=movie&tmdbid=" + id[1].str();
+  else if (std::regex_match(series, id, seriesId) && std::regex_match(episode, number, episodeNumber))
+    request = "&t=tvsearch&tmdbid=" + id[1].str() + "&season=" +
+              std::to_string(std::stoi(number[1].str()));
+
+  const auto search = [&](const std::string& parameters) -> CVariant
+  {
+    const auto start = PlaybackClock::now();
+    const auto reply = Request(route + parameters, cancelled, {}, {}, nullptr, 5000, MAX_RESPONSE);
+    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                             PlaybackClock::now() - start).count();
+    CLog::Log(LOGDEBUG, "Appliance: public discovery HTTP {} in {} ms", reply.status, elapsed);
+    tinyxml2::XMLDocument document;
+    const tinyxml2::XMLElement* channel = nullptr;
+    if (reply.status == 200 &&
+        document.Parse(reply.body.data(), reply.body.size()) == tinyxml2::XML_SUCCESS)
+    {
+      const auto* rss = document.FirstChildElement("rss");
+      if (rss)
+        channel = rss->FirstChildElement("channel");
+    }
+    if (!channel || channel->FirstChildElement("error"))
+    {
+      issue = reply.status == 429 ? ProviderIssue::Throttled
+              : reply.timedOut    ? ProviderIssue::TimedOut
+                                  : ProviderIssue::SearchFailed;
+      return {};
+    }
+
+    CVariant releases(CVariant::VariantTypeArray);
+    for (auto* row = channel->FirstChildElement("item"); row && releases.size() < RELEASE_LIMIT;
+         row = row->NextSiblingElement("item"))
+    {
+      const auto* name = row->FirstChildElement("title");
+      if (!name || !name->GetText())
+        continue;
+      CVariant release(CVariant::VariantTypeObject);
+      release["title"] = name->GetText();
+      if (const auto* size = row->FirstChildElement("size"))
+        release["size"] = size->Unsigned64Text();
+      for (auto* attribute = row->FirstChildElement("torznab:attr"); attribute;
+           attribute = attribute->NextSiblingElement("torznab:attr"))
+      {
+        if (attribute->Attribute("name", "infohash") && attribute->Attribute("value"))
+          release["infoHash"] = attribute->Attribute("value");
+      }
+      releases.push_back(std::move(release));
+    }
+    return releases;
+  };
+  if (!request.empty())
+  {
+    if (!episode.empty())
+    {
+      CVariant standalone = search(request + "&ep=" + std::to_string(std::stoi(number[2].str())));
+      if (cancelled || standalone.size() >= RELEASE_LIMIT || issue == ProviderIssue::Throttled)
+        return standalone;
+      const CVariant season = search(request);
+      if (!standalone.isArray())
+        return season;
+      for (auto it = season.begin_array();
+           it != season.end_array() && standalone.size() < RELEASE_LIMIT; ++it)
+        standalone.push_back(*it);
+      if (!standalone.empty() || !season.isArray())
+        return standalone;
+    }
+    else
+    {
+      CVariant releases = search(request);
+      if (!releases.isArray() || !releases.empty())
+        return releases;
+    }
+  }
+  const std::string query = entry["query"].asString() + (episode.empty() ? "" : " " + episode);
+  return search((episode.empty() ? "&t=movie" : "&t=tvsearch") + std::string("&q=") +
+                CURL::Encode(query));
+}
+
 int64_t AcquireCached(const std::string& base,
                       const std::string& auth,
                       const FileIdentity& identity,
-                      const std::atomic_bool& cancelled)
+                      const std::atomic_bool& cancelled,
+                      ProviderIssue& issue)
 {
   const auto findAccountTorrent = [&]() -> std::pair<bool, int64_t>
   {
@@ -2008,9 +2320,9 @@ int64_t AcquireCached(const std::string& base,
     for (unsigned int offset = 0; !cancelled; offset += pageSize)
     {
       const CVariant listing =
-          GetJson(base + "mylist?bypass_cache=true&files=false&limit=" +
+          ProviderJson(base + "mylist?bypass_cache=true&files=false&limit=" +
                       std::to_string(pageSize) + "&offset=" + std::to_string(offset),
-                  cancelled, auth);
+                  cancelled, auth, "account-lookup", ProviderIssue::TorBoxUnavailable, issue);
       const CVariant& torrents = listing["data"];
       if (!listing["success"].asBoolean() || !torrents.isArray())
         break;
@@ -2037,7 +2349,8 @@ int64_t AcquireCached(const std::string& base,
       identity.torrentHash +
       "\r\n--KodiAppliance\r\nContent-Disposition: form-data; name=\"add_only_if_cached\"\r\n\r\n"
       "true\r\n--KodiAppliance--\r\n";
-  const CVariant added = GetJson(base + "createtorrent", cancelled, auth, post, nullptr, contentType);
+  const CVariant added = ProviderJson(base + "createtorrent", cancelled, auth, "cache-acquisition",
+                                      ProviderIssue::Link, issue, 5000, post, contentType);
   const CVariant& data = added["data"];
   if (added["success"].asBoolean() &&
       NormalizeInfoHash(data["hash"].asString()) == identity.torrentHash &&
@@ -2049,77 +2362,159 @@ int64_t AcquireCached(const std::string& base,
 }
 } // namespace
 
+int ProviderMessage(ProviderIssue issue)
+{
+  switch (issue)
+  {
+    case ProviderIssue::Account:
+      return 42130;
+    case ProviderIssue::NoDiscovery:
+      return 42131;
+    case ProviderIssue::SearchFailed:
+      return 42132;
+    case ProviderIssue::NoReleases:
+      return 42133;
+    case ProviderIssue::NoHashes:
+      return 42134;
+    case ProviderIssue::TorBoxUnavailable:
+      return 42135;
+    case ProviderIssue::Uncached:
+      return 42136;
+    case ProviderIssue::Member:
+      return 42137;
+    case ProviderIssue::Filtered:
+      return 42138;
+    case ProviderIssue::Link:
+      return 42139;
+    case ProviderIssue::Throttled:
+      return 42140;
+    case ProviderIssue::TimedOut:
+      return 42141;
+    case ProviderIssue::ProwlarrAuth:
+      return 42142;
+    case ProviderIssue::Playback:
+      return 42143;
+    case ProviderIssue::NoIssue:
+      break;
+  }
+  return 0;
+}
+
 std::vector<FileCandidate> Discover(const CVariant& entry,
                                     const CVariant& providers,
                                     const std::string& titleKey,
-                                    const std::atomic_bool& cancelled)
+                                    const std::atomic_bool& cancelled,
+                                    ProviderIssue& issue)
 {
   const std::string fixture = PlaybackFixture(providers);
+  issue = ProviderIssue::NoDiscovery;
   const std::string query = entry["query"].asString();
   if (query.empty())
     return {};
 
   const bool cacheFixture = !fixture.empty() && providers["cacheFixture"].asBoolean();
-  const std::string prowlarr =
-      !fixture.empty() && !cacheFixture ? fixture : providers["prowlarr"].asString();
+  const bool publicFixture = !fixture.empty() && providers["publicDiscoveryFixture"].asBoolean();
+  const bool legacyFixture = !fixture.empty() && !cacheFixture && !publicFixture;
+  const std::string prowlarr = legacyFixture ? fixture : providers["prowlarr"].asString();
   const std::string apiKey = providers["prowlarrKey"].asString();
   const std::string torboxKey = providers["torboxKey"].asString();
   if (fixture.empty() && !TokenValid(torboxKey))
+  {
+    issue = ProviderIssue::Account;
     return {};
+  }
 
   std::map<std::string, std::vector<FileEvidence>> releaseEvidence;
-  const auto addReleases = [&](const CVariant& releases, bool bitsearch)
+  unsigned int releasesSeen = 0;
+  const auto addReleases = [&](const CVariant& releases, const std::string& provider)
   {
     if (!releases.isArray())
       return;
-    for (unsigned int i = 0; i < std::min(releases.size(), RELEASE_LIMIT); ++i)
+    if (issue == ProviderIssue::NoDiscovery)
+      issue = ProviderIssue::NoReleases;
+    const unsigned int count = std::min(releases.size(), RELEASE_LIMIT);
+    releasesSeen += count;
+    unsigned int proxyRequests = 0;
+    const auto proxyDeadline = PlaybackClock::now() + std::chrono::seconds{4};
+    for (unsigned int i = 0; i < count && !cancelled; ++i)
     {
       const auto& release = releases[i];
-      const auto hash =
-          bitsearch ? NormalizeInfoHash(release["infohash"].asString()) : InfoHash(release);
+      auto hash = provider == "bitsearch" ? NormalizeInfoHash(release["infohash"].asString())
+                                           : ProwlarrHash(release);
+      if (hash.empty() && provider == "prowlarr" && proxyRequests < 6)
+      {
+        const auto proxy = ProwlarrProxy(release, prowlarr);
+        const auto remaining = std::chrono::duration_cast<std::chrono::milliseconds>(
+                                   proxyDeadline - PlaybackClock::now()).count();
+        if (!proxy.empty() && remaining > 0)
+        {
+          ++proxyRequests;
+          const auto reply = Request(proxy, cancelled, {}, {}, nullptr,
+                                     static_cast<long>(std::min<int64_t>(remaining, 1500)),
+                                     MAX_RESPONSE);
+          if (reply.status == 200)
+            hash = TorrentInfoHash(reply.body);
+          else if (!reply.redirect.empty())
+            hash = MagnetInfoHash(reply.redirect);
+        }
+      }
       if (hash.empty())
         continue;
       FileEvidence evidence = NameEvidence(release["title"].asString(), true);
-      evidence.reportedBy = bitsearch ? "bitsearch" : "prowlarr";
+      evidence.reportedBy = provider;
       evidence.size = FileSize::FromMemberBytes(release["size"]);
       if (evidence.size.bytes)
         evidence.size.kind = SizeKind::PackTotal;
       releaseEvidence[hash].push_back(std::move(evidence));
     }
+    CLog::Log(LOGDEBUG, "Appliance: {} returned {} releases, {} proxy requests, {} distinct hashes so far",
+              provider, count, proxyRequests, releaseEvidence.size());
   };
-  if (cacheFixture || (fixture.empty() && CEnvironment::getenv("APPLIANCE_BITSEARCH_EVALUATION") == "1"))
+  const bool bitsearch = CEnvironment::getenv("APPLIANCE_BITSEARCH_EVALUATION") == "1";
+  if ((fixture.empty() && !bitsearch) || publicFixture)
+    addReleases(SearchPublicReleases(fixture.empty() ? PUBLIC_DISCOVERY : fixture, titleKey, entry,
+                                    cancelled, issue),
+                "therarbg");
+  if (cacheFixture || (fixture.empty() && bitsearch))
   {
     const auto search = [&](const std::string& terms)
     {
-      return GetJson((cacheFixture ? fixture : BITSEARCH) + "/api/v1/search?limit=" +
+      return ProviderJson((cacheFixture ? fixture : BITSEARCH) + "/api/v1/search?limit=" +
                          std::to_string(RELEASE_LIMIT) + "&q=" + CURL::Encode(terms),
-                     cancelled);
+                     cancelled, {}, "bitsearch", ProviderIssue::SearchFailed, issue);
     };
     const std::string episode = entry["episode"].asString();
     const CVariant standalone = search(episode.empty() ? query : query + " " + episode);
     if (standalone["success"].asBoolean())
-      addReleases(standalone["results"], true);
+      addReleases(standalone["results"], "bitsearch");
     if (!episode.empty())
     {
       const CVariant season = search(query + " " + episode.substr(0, 3));
       if (season["success"].asBoolean())
-        addReleases(season["results"], true);
+        addReleases(season["results"], "bitsearch");
     }
   }
-  if (!prowlarr.empty() && ((!fixture.empty() && !cacheFixture) || !apiKey.empty()))
-    addReleases(GetJson(prowlarr + "/api/v1/search?type=search&limit=" +
+  if (!prowlarr.empty() && (legacyFixture || !apiKey.empty()))
+    addReleases(ProviderJson(prowlarr + "/api/v1/search?type=search&limit=" +
                             std::to_string(RELEASE_LIMIT) + "&query=" + CURL::Encode(query),
-                        cancelled, apiKey.empty() ? "" : "X-Api-Key: " + apiKey),
-                false);
+                        cancelled, apiKey.empty() ? "" : "X-Api-Key: " + apiKey,
+                        "prowlarr", ProviderIssue::SearchFailed, issue, 15000),
+                "prowlarr");
   if (releaseEvidence.empty())
+  {
+    if (releasesSeen && issue == ProviderIssue::NoReleases)
+      issue = ProviderIssue::NoHashes;
     return {};
+  }
+  issue = ProviderIssue::Uncached;
 
   const std::string base = (fixture.empty() ? TORBOX : fixture) + std::string(TORBOX_TORRENTS);
   const std::string auth = fixture.empty() ? "Authorization: Bearer " + torboxKey : "";
   std::vector<FileCandidate> candidates;
-  const auto addCandidate = [&](const std::string& hash, const CVariant& selected, int64_t torrentId)
+  const auto addCandidate = [&](const std::string& hash, const CVariant& selected,
+                                const CVariant& torrent, int64_t torrentId)
   {
-    std::string member = MemberPath(selected);
+    std::string member = MemberPath(selected, torrent);
     FileEvidence file = NameEvidence(URIUtils::GetFileName(member), true);
     file.reportedBy = TORBOX_PROVIDER;
     file.titleKey = titleKey;
@@ -2148,7 +2543,8 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
   };
 
   const CVariant listing =
-      GetJson(base + "mylist?limit=" + std::to_string(TORRENT_LIMIT), cancelled, auth);
+      ProviderJson(base + "mylist?files=true&limit=" + std::to_string(TORRENT_LIMIT), cancelled, auth,
+                   "account-list", ProviderIssue::TorBoxUnavailable, issue);
   const CVariant& torrents = listing["data"];
   std::set<std::string> inAccount;
   if (listing["success"].asBoolean() && torrents.isArray())
@@ -2159,21 +2555,23 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
       const std::string hash = NormalizeInfoHash(torrent["hash"].asString());
       if (!releaseEvidence.count(hash))
         continue;
-      inAccount.insert(hash);
-      if (!TorrentReady(torrent))
+      if (!TorrentReady(torrent) || !torrent["files"].isArray() || torrent["files"].empty())
         continue;
+      inAccount.insert(hash);
       const CVariant selected = SelectFile(torrent["files"], entry);
+      if (issue == ProviderIssue::Uncached)
+        issue = ProviderIssue::Member;
       if (!selected.isNull())
-        addCandidate(hash, selected, ReadId(torrent["id"]));
+        addCandidate(hash, selected, torrent, ReadId(torrent["id"]));
     }
   }
 
-  if (cacheFixture || fixture.empty())
+  if (cacheFixture || publicFixture || fixture.empty())
   {
     const auto checkCached = [&](const std::string& hashes)
     {
-      const CVariant reply = GetJson(base + "checkcached?format=object&list_files=true" + hashes,
-                                     cancelled, auth);
+      const CVariant reply = ProviderJson(base + "checkcached?format=object&list_files=true" + hashes,
+                                          cancelled, auth, "cache-check", ProviderIssue::TorBoxUnavailable, issue);
       if (!reply["success"].asBoolean() || !reply["data"].isObject())
         return;
       for (auto it = reply["data"].begin_map(); it != reply["data"].end_map(); ++it)
@@ -2181,9 +2579,11 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
         const std::string hash = NormalizeInfoHash(it->first);
         if (!releaseEvidence.count(hash) || inAccount.count(hash))
           continue;
-        const CVariant selected = SelectFile(it->second["files"], entry);
+        if (issue == ProviderIssue::Uncached)
+          issue = ProviderIssue::Member;
+        const CVariant selected = MatchingMember(it->second["files"], entry);
         if (!selected.isNull())
-          addCandidate(hash, selected, -1);
+          addCandidate(hash, selected, it->second, -1);
       }
     };
     // Bound each cache reply independently of the number of discovery sources.
@@ -2203,6 +2603,10 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
     if (!hashes.empty())
       checkCached(hashes);
   }
+  CLog::Log(LOGDEBUG, "Appliance: {} releases, {} distinct hashes, {} matched account hashes, {} playable routes",
+            releasesSeen, releaseEvidence.size(), inAccount.size(), candidates.size());
+  if (!candidates.empty())
+    issue = ProviderIssue::NoIssue;
   return candidates;
 }
 
@@ -2210,15 +2614,20 @@ std::string Resolve(const CVariant& providers,
                     const ResolverRoute& route,
                     const FileIdentity& identity,
                     const CVariant& entry,
-                    const std::atomic_bool& cancelled)
+                    const std::atomic_bool& cancelled,
+                    ProviderIssue& issue)
 {
+  issue = ProviderIssue::Link;
   if (route.torrentId.empty() || route.fileId.empty())
     return {};
 
   const std::string fixture = PlaybackFixture(providers);
   const std::string key = providers["torboxKey"].asString();
   if (fixture.empty() && !TokenValid(key))
+  {
+    issue = ProviderIssue::Account;
     return {};
+  }
 
   const std::string base = (fixture.empty() ? TORBOX : fixture) + std::string(TORBOX_TORRENTS);
   std::string torrentId = route.torrentId;
@@ -2229,27 +2638,52 @@ std::string Resolve(const CVariant& providers,
         identity.member != fileId)
       return {};
     const std::string auth = fixture.empty() ? "Authorization: Bearer " + key : "";
-    const int64_t acquired = AcquireCached(base, auth, identity, cancelled);
+    const int64_t acquired = AcquireCached(base, auth, identity, cancelled, issue);
     if (acquired < 0)
       return {};
     torrentId = std::to_string(acquired);
-    const CVariant reply = GetJson(base + "mylist?bypass_cache=true&id=" + torrentId, cancelled, auth);
-    const CVariant& torrent = reply["data"];
-    if (!reply["success"].asBoolean() || !TorrentReady(torrent) || ReadId(torrent["id"]) != acquired ||
-        NormalizeInfoHash(torrent["hash"].asString()) != identity.torrentHash)
+    // A cache-only add can succeed before the account exposes the member IDs.
+    // Poll only the account entry, never submit another add.
+    CVariant selected;
+    std::string member;
+    for (unsigned int check = 0; check < 3 && !cancelled; ++check)
+    {
+      const CVariant reply = ProviderJson(base + "mylist?bypass_cache=true&files=true&id=" + torrentId,
+                                          cancelled, auth, "account-member",
+                                          ProviderIssue::TorBoxUnavailable, issue);
+      if (!reply["success"].asBoolean())
+        return {};
+      const auto& torrent = reply["data"];
+      if (ReadId(torrent["id"]) != acquired ||
+          NormalizeInfoHash(torrent["hash"].asString()) != identity.torrentHash)
+        return {};
+      if (TorrentReady(torrent) && torrent["files"].isArray() && !torrent["files"].empty())
+      {
+        selected = SelectFile(torrent["files"], entry);
+        member = MemberPath(selected, torrent);
+        break;
+      }
+      if (check < 2)
+      {
+        const auto next = PlaybackClock::now() + std::chrono::milliseconds{250 * (check + 1)};
+        while (!cancelled && PlaybackClock::now() < next)
+          std::this_thread::sleep_for(std::chrono::milliseconds{20});
+      }
+    }
+    if (member != identity.member)
+    {
+      issue = ProviderIssue::Member;
       return {};
-    const CVariant selected = SelectFile(torrent["files"], entry);
-    if (MemberPath(selected) != identity.member)
-      return {};
+    }
     fileId = std::to_string(ReadId(selected["id"]));
   }
   else if (route.provider != TORBOX_PROVIDER)
     return {};
 
   const CVariant response =
-      GetJson(base + "requestdl?" + (fixture.empty() ? "token=" + CURL::Encode(key) + "&" : "") +
+      ProviderJson(base + "requestdl?" + (fixture.empty() ? "token=" + CURL::Encode(key) + "&" : "") +
                   "torrent_id=" + CURL::Encode(torrentId) + "&file_id=" + CURL::Encode(fileId),
-              cancelled);
+              cancelled, {}, "file-link", ProviderIssue::Link, issue);
   if (!response["success"].asBoolean())
     return {};
 

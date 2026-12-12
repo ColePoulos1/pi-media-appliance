@@ -241,6 +241,9 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
         return false;
       }
     }
+    if (settingId == CSettings::SETTING_SERVICES_WEBSERVER ||
+        settingId == CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION)
+      return RefreshJSONRPCServer();
   }
   else if (settingId == CSettings::SETTING_SERVICES_ESPORT ||
            settingId == CSettings::SETTING_SERVICES_WEBSERVERPORT)
@@ -405,7 +408,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
         result = false;
       }
 
-      if (!StartJSONRPCServer())
+      if (!RefreshJSONRPCServer())
       {
         HELPERS::ShowOKDialogText(CVariant{33103}, CVariant{33100});
         result = false;
@@ -416,7 +419,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
     {
       bool result = true;
       result = StopEventServer(true, true);
-      result &= StopJSONRPCServer(false);
+      result &= RefreshJSONRPCServer();
       return result;
     }
   }
@@ -460,10 +463,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
 
     if (m_settings->GetBool(CSettings::SETTING_SERVICES_ESENABLED))
     {
-      if (!StopJSONRPCServer(true))
-        return false;
-
-      if (!StartJSONRPCServer())
+      if (!RefreshJSONRPCServer())
       {
         HELPERS::ShowOKDialogText(CVariant{33103}, CVariant{33100});
         return false;
@@ -550,12 +550,8 @@ void CNetworkServices::Start()
     StartUPnP();
   if (m_settings->GetBool(CSettings::SETTING_SERVICES_ESENABLED) && !StartEventServer())
     CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Warning, g_localizeStrings.Get(33102), g_localizeStrings.Get(33100));
-  if (m_settings->GetBool(CSettings::SETTING_SERVICES_ESENABLED) && !StartJSONRPCServer())
-    CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Warning, g_localizeStrings.Get(33103), g_localizeStrings.Get(33100));
 
 #ifdef HAS_WEB_SERVER
-  // Start web server after eventserver and JSON-RPC server, so users can use these interfaces
-  // to confirm the warning message below if it is shown
   if (m_settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVER))
   {
     // services.webserverauthentication setting was added in Kodi v18 and requires a valid password
@@ -564,6 +560,8 @@ void CNetworkServices::Start()
     if (m_settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION) &&
         m_settings->GetString(CSettings::SETTING_SERVICES_WEBSERVERPASSWORD).empty())
     {
+      // Leave the other remote interfaces available for dismissing the warning.
+      RefreshJSONRPCServer();
       // Alert user to new default security settings in new Kodi version
       HELPERS::ShowOKDialogText(33101, 33104);
       // Fix settings: Disable web server
@@ -578,6 +576,9 @@ void CNetworkServices::Start()
           CGUIDialogKaiToast::Warning, g_localizeStrings.Get(33101), g_localizeStrings.Get(33100));
   }
 #endif // HAS_WEB_SERVER
+  if (!RefreshJSONRPCServer())
+    CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Warning, g_localizeStrings.Get(33103),
+                                          g_localizeStrings.Get(33100));
 
   // note - airtunesserver has to start before airplay server (ios7 client detection bug)
   StartAirTunesServer();
@@ -860,18 +861,36 @@ bool CNetworkServices::StopAirTunesServer(bool bWait)
   return false;
 }
 
-bool CNetworkServices::StartJSONRPCServer()
+bool CNetworkServices::RefreshJSONRPCServer()
 {
-  if (!m_settings->GetBool(CSettings::SETTING_SERVICES_ESENABLED))
-    return false;
+  // A TCP client changing a setting cannot join its own listener thread.
+  const auto messenger = CServiceBroker::GetAppMessenger();
+  if (!messenger->IsProcessThread())
+  {
+    messenger->PostMsg(TMSG_NETWORKMESSAGE, CNetworkBase::REFRESH_JSONRPC, 0);
+    return true;
+  }
 
+  // The appliance's saved password-free HTTP opt-in also supplies iOS notifications.
+  // The EventServer's LAN setting independently controls Kodi's other remote clients.
+  const bool iosRemote = IsWebserverRunning() &&
+                         !m_settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION);
+  const bool appControl = m_settings->GetBool(CSettings::SETTING_SERVICES_ESENABLED);
+  const bool lan = iosRemote ||
+                   (appControl && m_settings->GetBool(CSettings::SETTING_SERVICES_ESALLINTERFACES));
   if (IsJSONRPCServerRunning())
+  {
+    if ((appControl || iosRemote) && m_jsonrpcLan == lan)
+      return true;
+    StopJSONRPCServer(true);
+  }
+  if (!appControl && !iosRemote)
     return true;
 
-  const bool lan = m_settings->GetBool(CSettings::SETTING_SERVICES_ESALLINTERFACES);
   const int port = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_jsonTcpPort;
   if (!CTCPServer::StartServer(port, lan))
     return false;
+  m_jsonrpcLan = lan;
 
 #ifdef HAS_ZEROCONF
   // A LAN client cannot connect to the loopback-only listener.

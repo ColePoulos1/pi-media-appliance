@@ -2382,6 +2382,7 @@ struct CApplication::AppliancePlayback
   struct Discovery : CGUIListItem
   {
     CVariant providers;
+    KODI::APPLIANCE::ProviderIssue issue{};
     std::vector<KODI::APPLIANCE::FileCandidate> files;
   };
   static constexpr unsigned int MAX_RESOLUTIONS_PER_ROUTE = 2;
@@ -2402,6 +2403,7 @@ struct CApplication::AppliancePlayback
   CVariant providers;
   std::vector<KODI::APPLIANCE::RankedFile> remote;
   bool discovered{false};
+  KODI::APPLIANCE::ProviderIssue providerIssue{};
   size_t nextRemote{0};
   size_t nextRoute{0};
   unsigned int routeResolutions{0};
@@ -2589,7 +2591,7 @@ void CApplication::TryApplianceSource()
             return;
           auto result = std::make_shared<AppliancePlayback::Discovery>();
           result->providers = LoadProviders();
-          result->files = Discover(entry, result->providers, key, *lookup);
+          result->files = Discover(entry, result->providers, key, *lookup, result->issue);
           if (*lookup)
             return;
           CGUIMessage message(GUI_MSG_APPLIANCE_SOURCE_READY, 0, 0, token, 0, result);
@@ -2626,10 +2628,11 @@ void CApplication::TryApplianceSource()
         {
           if (*lookup)
             return;
-          const std::string path = Resolve(providers, route, identity, entry, *lookup);
+          ProviderIssue issue{};
+          const std::string path = Resolve(providers, route, identity, entry, *lookup, issue);
           if (*lookup)
             return;
-          CGUIMessage message(GUI_MSG_APPLIANCE_SOURCE_READY, 0, 0, token);
+          CGUIMessage message(GUI_MSG_APPLIANCE_SOURCE_READY, 0, 0, token, static_cast<int>(issue));
           message.SetStringParam(path);
           CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(message);
         },
@@ -2708,6 +2711,8 @@ void CApplication::FailApplianceSource(bool refreshLink)
   attempt->recovering |= attempt->avStarted;
   if (attempt->opening.tier == Tier::Remote)
   {
+    if (refreshLink || attempt->avStarted)
+      attempt->providerIssue = ProviderIssue::Playback;
     if (!refreshLink || attempt->routeResolutions == AppliancePlayback::MAX_RESOLUTIONS_PER_ROUTE)
     {
       const auto& route = attempt->remote[attempt->nextRemote].file.routes[attempt->nextRoute];
@@ -2756,8 +2761,14 @@ void CApplication::ShowApplianceExhaustion()
   }
   attempt->ResetQueue();
   dialog->Reset();
-  dialog->SetHeading(CVariant{!attempt->budget.CanTry(PlaybackClock::now()) ? 42022 :
-                             attempt->choice == LanguageChoice::Ordinary ? 42021 : 42019});
+  int heading = ProviderMessage(attempt->providerIssue);
+  if (!attempt->trackMismatches.empty())
+    heading = 42019;
+  else if (!heading && !attempt->budget.CanTry(PlaybackClock::now()))
+    heading = 42022;
+  else if (!heading)
+    heading = attempt->choice == LanguageChoice::Ordinary ? 42021 : 42019;
+  dialog->SetHeading(CVariant{heading});
   dialog->Add(g_localizeStrings.Get(42023));
   std::vector<std::pair<Tier, size_t>> choices;
   auto addFiles = [&](const auto& files, Tier tier)
@@ -2801,6 +2812,7 @@ void CApplication::ShowApplianceExhaustion()
   {
     // An intentional retry may rediscover sources while keeping explicit skips.
     attempt->discovered = false;
+    attempt->providerIssue = ProviderIssue::NoIssue;
   }
   else
   {
@@ -2874,6 +2886,7 @@ void CApplication::CheckApplianceTracks()
     return;
   if (attempt->lookup && PlaybackClock::now() >= attempt->lookupUntil)
   {
+    attempt->providerIssue = ProviderIssue::TimedOut;
     attempt->budget.Start(attempt->lookupUntil - RETRY_TIME);
     ShowApplianceExhaustion();
     return;
@@ -3322,12 +3335,19 @@ bool CApplication::OnMessage(CGUIMessage& message)
         attempt->providers = std::move(result->providers);
         attempt->remoteFiles = std::move(result->files);
         attempt->remote = attempt->Rank(attempt->remoteFiles);
+        attempt->providerIssue = result->issue;
+        if (attempt->remote.empty() && !attempt->remoteFiles.empty())
+          attempt->providerIssue = KODI::APPLIANCE::ProviderIssue::Filtered;
         TryApplianceSource();
       }
       else if (message.GetStringParam().empty())
+      {
+        attempt->providerIssue = static_cast<KODI::APPLIANCE::ProviderIssue>(message.GetParam2());
         FailApplianceSource(false);
+      }
       else
       {
+        attempt->providerIssue = KODI::APPLIANCE::ProviderIssue::NoIssue;
         uint64_t exactBytes = 0;
         const auto& file = attempt->remote[attempt->nextRemote].file;
         for (const auto& report : file.evidence)

@@ -43,7 +43,8 @@ public:
   enum EMESSAGE
   {
     SERVICES_UP,
-    SERVICES_DOWN
+    SERVICES_DOWN,
+    REFRESH_JSONRPC
   };
 
   static std::unique_ptr<CNetworkBase> GetNetwork();

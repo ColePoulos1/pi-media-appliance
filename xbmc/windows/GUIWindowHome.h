@@ -10,6 +10,7 @@
 
 #include "FileItem.h"
 #include "guilib/GUIWindow.h"
+#include "favourites/FavouritesService.h"
 #include "interfaces/IAnnouncer.h"
 #include "utils/Job.h"
 #include "utils/Variant.h"
@@ -37,17 +38,23 @@ public:
 private:
   enum class CatalogRequest
   {
+    Trending,
     Search,
     More,
     Show,
     Season,
-    Movie
+    Movie,
+    FavoriteMovie
   };
 
   void OnDeinitWindow(int nextWindowID) override;
   void ShowHomeFeed();
   void ShowTitles();
-  void OpenCatalogItem(const CFileItem& item);
+  void OpenCatalogItem(const CFileItem& item, bool favorite);
+  void BrowseShow(int id);
+  void OnFavoritesUpdated(const CFavouritesService::FavouritesUpdated&);
+  void BindCards(int control, CFileItemList& current, const CFileItemList& cards,
+                 const std::string& restore = {});
   void RequestCatalog(CatalogRequest request, const std::string& route);
   void CancelCatalog();
   void OpenApplianceSettings();
@@ -56,10 +63,20 @@ private:
   void ScanMediaFolder(std::string folder);
 
   CFileItemList m_titles;
+  CFileItemList m_favorites;
+  CFileItemList m_continue;
+  CFileItemList m_trending;
+  CVariant m_catalogTrending;
   CVariant m_catalogSearch;
   CVariant m_catalogShow;
   CVariant m_catalogSeason;
   std::shared_ptr<std::atomic_bool> m_catalogRequest;
+  std::shared_ptr<std::atomic_bool> m_trendingRequest;
+  std::string m_restoreCard;
+  std::string m_showCard;
+  std::string m_seasonCard;
+  int m_originShelf{11};
+  int m_trendingError{0};
   std::string m_search;
   int m_titleView{0};
   int m_catalogError{0};

@@ -1,6 +1,7 @@
 """Exercise appliance playback against a running Kodi fork with disposable userdata."""
 
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -687,10 +688,6 @@ def library_check(userdata, port, phase):
             kodi.call("GUI.ActivateWindow", window="videos", parameters=[path])
             kodi.wait_until(lambda: kodi.window() == 10025)
 
-        def control_focused(control):
-            condition = f"Control.HasFocus({control})"
-            return kodi.call("XBMC.GetInfoBooleans", booleans=[condition])[condition]
-
         def open_home_control(control):
             kodi.call("Input.Home")
             kodi.wait_until(lambda: kodi.window() == 10000)
@@ -698,8 +695,15 @@ def library_check(userdata, port, phase):
                 kodi.call("Input.Select")
                 kodi.wait_until(lambda: kodi.focused(11))
             if kodi.focused(20):
-                kodi.call("Input.Left")
+                kodi.call("Input.Back")
+            if not kodi.focused(control):
+                kodi.navigate("Up", lambda: kodi.focused(11))
             kodi.navigate("Down", lambda: kodi.focused(control))
+            kodi.navigate("Left", lambda: kodi.label(f"Container({control}).CurrentItem") == "1")
+            focus(lambda: title in (
+                kodi.label(f"Container({control}).ListItem.Label"),
+                kodi.label(f"Container({control}).ListItem.Title"),
+            ), "Right")
 
         def bookmark(anchor):
             with sqlite3.connect(database) as db:
@@ -774,15 +778,11 @@ def library_check(userdata, port, phase):
                     detail()
                 elif route == "favorite":
                     open_home_control(12)
-                    kodi.call("Input.Select")
-                    kodi.wait_until(lambda: kodi.window() == 10060)
-                    focus(lambda: label() == title, "Right")
+                    kodi.request("Input.Select")
+                    kodi.wait_until(lambda: kodi.window() == 12003)
                     kodi.request("Input.Select")
                 else:
                     open_home_control(13)
-                    kodi.call("Input.Select")
-                    kodi.wait_until(lambda: kodi.focused(20))
-                    kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Title") == title)
                     kodi.call("Input.Select")
                     kodi.wait_until(lambda: kodi.window() == 12003)
                     kodi.request("Input.Select")
@@ -848,8 +848,14 @@ def home_check(userdata, port, phase):
         def result_focused():
             return kodi.focused(20) and kodi.label("Container(20).ListItem.Label") == title
 
+        def focus_settings():
+            if kodi.focused(14):
+                return
+            kodi.navigate("Up", lambda: kodi.focused(11))
+            kodi.navigate("Right", lambda: kodi.focused(14))
+
         def media_folders():
-            kodi.navigate("Down", lambda: kodi.focused(14))
+            focus_settings()
             press(14, 12000)
             assert kodi.label() == "Media folders"
             press()
@@ -883,7 +889,7 @@ def home_check(userdata, port, phase):
             kodi.wait_until(lambda: str(unmatched) in row.read_text(encoding="utf-8"))
 
         def set_stream_cap(label):
-            kodi.navigate("Down", lambda: kodi.focused(14))
+            focus_settings()
             press(14, 12000)
             kodi.navigate("Down", lambda: kodi.label() == "Advanced playback settings")
             press()
@@ -896,12 +902,10 @@ def home_check(userdata, port, phase):
             kodi.wait_until(lambda: kodi.window() == 10000)
             if phase == "first":
                 press(10, 10000)
-                kodi.navigate("Down", lambda: kodi.focused(13))
-                press(13, 10000)
-                kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceEmpty)"))
-                kodi.call("Input.Back")
-                kodi.wait_until(lambda: not kodi.label("Window.Property(ApplianceEmpty)"))
-                kodi.navigate("Down", lambda: kodi.focused(14))
+                kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
+                assert kodi.label("Container(12).NumItems") in ("", "0")
+                assert kodi.label("Container(13).NumItems") in ("", "0")
+                focus_settings()
                 press(14, 12000)
                 kodi.navigate("Down", lambda: kodi.label() == "Power Options")
                 press(window=10111)
@@ -927,7 +931,7 @@ def home_check(userdata, port, phase):
 
             if phase == "first":
                 match_file()
-                kodi.navigate("Down", lambda: kodi.focused(11))
+                kodi.navigate("Left", lambda: kodi.focused(11))
                 press(11, 10103)
                 kodi.call("Input.Right")
                 assert kodi.label("Control.GetLabel(140)").lower() == "a"
@@ -950,9 +954,8 @@ def home_check(userdata, port, phase):
             else:
                 assert movie["movieid"] == saved["movieid"] and movie["resume"] == saved["resume"]
                 kodi.navigate("Down", lambda: kodi.focused(13))
-                press(13, 10000)
-                kodi.wait_until(result_focused)
-                press(20, 12003)
+                assert kodi.label("Container(13).ListItem.Label") == title
+                press(13, 12003)
                 press(8)
                 player = kodi.start()
                 assert abs(kodi.position(player) - saved["resume"]["position"]) <= 2
@@ -975,8 +978,6 @@ def home_check(userdata, port, phase):
                 kodi.stop(kodi.play(media))
                 kodi.call("Input.Home")
                 kodi.wait_until(lambda: kodi.window() == 10000)
-                if kodi.focused(20):
-                    kodi.call("Input.Left")
                 set_stream_cap("2 GB")
 
                 episode = next(item for item in episodes() if item["uniqueid"]["tmdb"] == "900000007")
@@ -1049,9 +1050,9 @@ def home_check(userdata, port, phase):
                 for setting in ("myvideos.selectaction", "myvideos.playaction"):
                     assert kodi.call("Settings.SetSettingValue", setting=setting, value=2)
                 kodi.navigate("Down", lambda: kodi.focused(12))
-                press(12)
-                kodi.wait_until(lambda: kodi.label() == "Second")
-                press()
+                assert kodi.label("Container(12).ListItem.Label") == "Second"
+                press(12, 12003)
+                press(8)
                 player = kodi.start()
                 assert abs(kodi.position(player) - 24) <= 2
                 kodi.stop(player)
@@ -1130,7 +1131,9 @@ def smb_folder_check(userdata, port):
                 kodi.wait_until(lambda: kodi.window() == window)
 
         def folders():
-            kodi.navigate("Down", lambda: kodi.focused(14))
+            if not kodi.focused(14):
+                kodi.navigate("Up", lambda: kodi.focused(11))
+                kodi.navigate("Right", lambda: kodi.focused(14))
             select(12000)
             select()
             kodi.wait_until(lambda: kodi.label() == "Add folder")
@@ -1243,7 +1246,9 @@ def account_check(userdata, port, phase):
                 kodi.navigate("Down", lambda: kodi.focused(16))
                 select(12000)
             else:
-                kodi.navigate("Down", lambda: kodi.focused(14))
+                if not kodi.focused(14):
+                    kodi.navigate("Up", lambda: kodi.focused(11))
+                    kodi.navigate("Right", lambda: kodi.focused(14))
                 select(12000)
                 kodi.navigate("Down", lambda: kodi.label() == "TorBox account")
                 kodi.request("Input.Select")
@@ -1320,67 +1325,108 @@ def account_check(userdata, port, phase):
             provider.shutdown()
 
 
-def remote_settings_check(userdata, port, host):
+def remote_settings_check(userdata, port, host, phase):
     web_port = 19125
+    host = host or socket.gethostbyname(socket.gethostname())
+    assert not host.startswith("127."), "Pass the non-loopback IPv4 address with --remote-host"
 
-    def ping():
-        request = Request(
-            f"http://{host}:{web_port}/jsonrpc",
-            data=b'{"jsonrpc":"2.0","method":"JSONRPC.Ping","id":1}',
-            headers={"Content-Type": "application/json"})
+    def http(method, **params):
+        body = {"jsonrpc": "2.0", "method": method, "params": params, "id": 1}
+        request = Request(f"http://{host}:{web_port}/jsonrpc", data=json.dumps(body).encode(),
+                          headers={"Content-Type": "application/json"})
+        with urlopen(request, timeout=3) as response:
+            reply = json.load(response)
+        assert "result" in reply, reply
+        return reply["result"]
+
+    def assert_closed():
         try:
-            with urlopen(request, timeout=2) as response:
-                return json.load(response).get("result")
-        except HTTPError as error:
-            return error.code
+            http("JSONRPC.Ping")
+        except HTTPError:
+            raise AssertionError("Disabled remote still accepts HTTP")
         except URLError:
-            return "closed"
-
-    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
-        kodi = Kodi(connection)
-
-        def assert_lan_tcp_closed():
-            if host == "127.0.0.1":
-                return
+            pass
+        else:
+            raise AssertionError("Disabled remote still accepts HTTP")
+        deadline = monotonic() + 3
+        while True:
             try:
                 with socket.create_connection((host, port), timeout=2):
-                    raise AssertionError("Unauthenticated TCP JSON-RPC is reachable on the LAN address")
+                    pass
             except ConnectionRefusedError:
-                pass
+                return
+            assert monotonic() < deadline, "Disabled remote still accepts LAN TCP"
+            sleep(0.05)
 
-        def select(window):
+    def open_remote(kodi):
+        kodi.navigate("Right", lambda: kodi.focused(14))
+        kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.window() == 12000)
+        kodi.navigate("Down", lambda: kodi.label() == "Official Kodi Remote for iOS")
+        kodi.request("Input.Select")
+
+    if phase != "restart":
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+            kodi = Kodi(connection)
+            kodi.wait_until(lambda: kodi.focused(10))
             kodi.request("Input.Select")
-            kodi.wait_until(lambda: kodi.window() == window)
-
-        def open_remote():
-            kodi.navigate("Down", lambda: kodi.focused(14))
-            select(12000)
-            kodi.navigate("Down", lambda: kodi.label() == "Official Kodi Remote for iOS")
+            kodi.wait_until(lambda: kodi.focused(11))
+            assert kodi.call("Settings.SetSettingValue", setting="services.webserverport", value=web_port)
+            assert_closed()
+            open_remote(kodi)
+            kodi.wait_until(lambda: kodi.label() == "Enable iOS remote")
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.window() == 10100)
+            kodi.navigate("Right", lambda: kodi.focused(11))
+            # The running loopback connection closes when Kodi rebinds to the LAN.
             kodi.request("Input.Select")
 
-        kodi.wait_until(lambda: kodi.focused(10))
-        select(10000)
-        assert kodi.call("Settings.SetSettingValue", setting="services.webserverport", value=web_port)
-        assert ping() == "closed"
-        assert_lan_tcp_closed()
-        open_remote()
-        kodi.wait_until(lambda: kodi.label() == "Enable iOS remote")
-        select(10100)
-        kodi.navigate("Right", lambda: kodi.focused(11))
-        select(12002)
-        assert ping() == "pong"
-        settings = ElementTree.parse(userdata / "guisettings.xml")
-        assert settings.findtext(".//setting[@id='services.webserverauthentication']") == "false"
-        assert_lan_tcp_closed()
-        kodi.call("Input.Back")
+    deadline = monotonic() + 10
+    while True:
+        try:
+            connection = socket.create_connection((host, port), timeout=2)
+            break
+        except ConnectionRefusedError:
+            if monotonic() >= deadline:
+                raise
+            sleep(0.1)
+    with connection:
+        kodi = Kodi(connection)
+        assert http("JSONRPC.Ping") == "pong"
+        if phase != "restart":
+            kodi.wait_until(lambda: kodi.window() == 12002)
+            settings = ElementTree.parse(userdata / "guisettings.xml")
+            assert settings.findtext(".//setting[@id='services.webserverauthentication']") == "false"
+            assert settings.findtext(".//setting[@id='services.esallinterfaces']") in (None, "false")
+            http("Input.Back")
+            kodi.wait_until(lambda: kodi.window() == 10000)
+        kodi.navigate("Left", lambda: kodi.focused(11))
+
+        # The remote receives keyboard announcements on TCP and sends keys over HTTP.
+        http("Input.Select")
+        assert kodi.wait_for("Input.OnInputRequested")["type"] == "keyboard"
+        http("Input.SendText", text="phone fixture", done=True)
+        kodi.wait_for("Input.OnInputFinished")
         kodi.wait_until(lambda: kodi.window() == 10000)
+        http("Input.Back")
+        kodi.wait_until(lambda: kodi.focused(11))
+        http("Input.Select")
+        assert kodi.wait_for("Input.OnInputRequested")["value"] == "phone fixture"
+        http("Input.Back")
+        kodi.wait_for("Input.OnInputFinished")
+        kodi.wait_until(lambda: kodi.window() == 10000)
+        if phase == "first":
+            print("iOS HTTP and TCP keyboard checks passed; remote remains enabled for restart")
+            return
 
-        open_remote()
+        open_remote(kodi)
         kodi.navigate("Down", lambda: kodi.label() == "Disable iOS remote")
-        select(10000)
-        kodi.wait_until(lambda: ping() == "closed")
-        assert_lan_tcp_closed()
-        print("iOS settings: HTTP control closed by default, password-free after enable and closed after disable")
+        kodi.request("Input.Select")
+        connection.settimeout(8)
+        while connection.recv(4096):
+            pass
+    assert_closed()
+    print("iOS remote: password-free HTTP, TCP keyboard submit/cancel, and LAN revocation verified")
 
 
 def catalog_check(userdata, port):
@@ -1438,7 +1484,13 @@ def catalog_check(userdata, port):
             kodi.wait_until(lambda: kodi.window() == 10000)
 
         def focus_title(label):
-            kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Label") == label)
+            kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == label)
+
+        def card_action(label):
+            kodi.request("Input.ContextMenu")
+            kodi.wait_until(lambda: kodi.window() == 10106)
+            assert kodi.label("Control.GetLabel(1001)") == label
+            select(10000)
 
         def records(kind):
             return kodi.call(f"VideoLibrary.Get{kind}", properties=["file", "uniqueid"]).get(
@@ -1448,11 +1500,23 @@ def catalog_check(userdata, port):
             search("stale")
             assert provider.started.wait(5)
             kodi.call("Input.Back")
-            kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceSection)") ==
-                            "Trending movies and shows")
+            kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             provider.release.set()
-            kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "2")
+            kodi.wait_until(lambda: kodi.label("Container(21).NumItems") == "3")
             assert kodi.focused(11)
+            assert kodi.label("Container(12).NumItems") in ("", "0")
+            kodi.navigate("Down", lambda: kodi.focused(21))
+            kodi.navigate("Right", lambda: kodi.label("Container(21).ListItem.Label") == "Catalog Show")
+            card_action("Add to Favorites")
+            kodi.wait_until(lambda: kodi.label("Container(12).NumItems") == "2")
+            kodi.navigate("Up", lambda: kodi.focused(12))
+            kodi.navigate("Right", lambda: kodi.label("Container(12).ListItem.Label") == "See all")
+            select(10000)
+            kodi.wait_until(lambda: kodi.focused(20))
+            assert kodi.label("Container(20).ListItem.Label") == "Catalog Show"
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.focused(12))
+            kodi.navigate("Up", lambda: kodi.focused(11))
 
             search("catalog")
             kodi.wait_until(lambda: kodi.focused(20))
@@ -1461,8 +1525,14 @@ def catalog_check(userdata, port):
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Another Catalog Movie")
             assert kodi.label("Container(20).NumItems") == "3"
-            kodi.navigate("Up", lambda: kodi.label("Container(20).ListItem.Label") == "Catalog Movie")
+            kodi.navigate("Left", lambda: kodi.label("Container(20).ListItem.Label") == "Catalog Movie")
+            card_action("Add to Favorites")
             select(12003)
+            assert kodi.label("Window.Property(ApplianceTitle)") == "true"
+            kodi.navigate("Right", lambda: kodi.focused(16))
+            assert kodi.label("Control.GetLabel(16)").startswith("Remove from Favorites")
+            select(12003)
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Add to Favorites"))
             saved, = records("Movies")
             assert saved["uniqueid"]["tmdb"] == "900000010", saved
             kodi.call("Input.Back")
@@ -1471,13 +1541,32 @@ def catalog_check(userdata, port):
             focus_title("Catalog Show")
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
+            kodi.navigate("Up", lambda: kodi.focused(22))
+            assert kodi.label("Control.GetLabel(22)") == "Remove from Favorites"
+            select(10000)
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(22)") == "Add to Favorites")
+            kodi.navigate("Down", lambda: kodi.focused(20))
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Arrival")
-            for episode in episodes:
+            for index, episode in enumerate(episodes):
                 focus_title(episode["name"])
                 select(12003)
+                kodi.navigate("Right", lambda: kodi.focused(16))
+                if index == 0:
+                    assert kodi.label("Control.GetLabel(16)").startswith("Add show to Favorites")
+                    select(12003)
+                kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Remove show from Favorites"))
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.window() == 10000)
+
+            for _ in range(3):
+                kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
+            assert kodi.label("Container(12).NumItems") == "2"
+            kodi.navigate("Down", lambda: kodi.focused(12))
+            kodi.navigate("Left", lambda: kodi.label("Container(12).ListItem.Label") == "Catalog Show")
+            select(10000)
+            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
 
             assert len(records("TVShows")) == 1
             indexed = records("Episodes")
@@ -1729,7 +1818,118 @@ def run(userdata, port, measure_frames=False):
                 provider.shutdown()
 
 
-def cached_discovery_check(userdata, port):
+def prowlarr_playback_check(userdata, port):
+    root = userdata / "appliance"
+    library = root / "library"
+    library.mkdir(parents=True)
+    scenarios = {
+        "metadata": None,
+        "redirect": None,
+        "search-denied": "Prowlarr rejected the API key. Check Prowlarr in Settings.",
+        "no-hash": "The search returned releases without usable torrent identities.",
+        "account-denied": "TorBox needs a valid account link. Open TorBox account in Settings.",
+        "throttled": "A provider is limiting requests. Wait and try again.",
+        "uncached": "TorBox has no ready copy of the releases found.",
+        "member": "TorBox could not confirm the exact movie or episode file.",
+        "link": "TorBox could not provide a playable file link. Try again.",
+    }
+    entries = {}
+    anchors = {}
+    for i, scenario in enumerate(scenarios, 900000080):
+        anchor = library / f"movie-tmdb-{i}.mkv"
+        anchor.touch()
+        entries[f"movie:tmdb:{i}"] = {"title": "Index Movie", "query": "Index Movie (2026)"}
+        anchors[scenario] = anchor
+    write_json(root / "index.json", entries)
+    video = root / "synthetic.mkv"
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "color=size=160x90:rate=10", "-t", "40", "-c:v", "mpeg4", str(video)],
+                   check=True)
+    info = b"d6:lengthi4e4:name5:a.mkv12:piece lengthi4e6:pieces20:ABCDEFGHIJKLMNOPQRSTe"
+    release_hash = hashlib.sha1(info).hexdigest()
+
+    class ProwlarrProvider(Provider):
+        def json(self, data, status=200):
+            self.reply(status, json.dumps(data).encode(), "application/json")
+
+        def do_GET(self):
+            mode = self.server.mode
+            url = urlsplit(self.path)
+            if url.path == "/api/v1/search":
+                assert self.headers["X-Api-Key"] == "synthetic-prowlarr"
+                if mode == "search-denied":
+                    self.json({}, 401)
+                    return
+                release = {"title": "Index.Movie.2026.1080p", "indexerId": 7, "protocol": "torrent"}
+                if mode == "metadata":
+                    sleep(5.25)
+                    release["description"] = "x" * (2 * 1024 * 1024)
+                if mode == "no-hash":
+                    release["downloadUrl"] = "http://example.invalid/7/download?ignored=1"
+                else:
+                    release["magnetUrl"] = base + "/7/download?link=fixture"
+                self.json([release])
+            elif url.path == "/7/download":
+                assert self.headers.get("X-Api-Key") is None
+                if mode == "redirect":
+                    self.reply(302, b"", "text/plain",
+                               [("Location", "magnet:?xt=urn:btih:" + release_hash)])
+                else:
+                    self.reply(200, b"d4:info" + info + b"e", "application/x-bittorrent")
+            elif url.path.endswith("/mylist"):
+                if mode in {"account-denied", "throttled"}:
+                    self.json({"success": False}, 403 if mode == "account-denied" else 429)
+                    return
+                listed = {"hash": release_hash, "id": 7, "download_finished": True,
+                          "download_present": True, "files": [
+                              {"id": 6, "name": "Index.Movie.1996.1080p.mkv" if mode == "member"
+                               else "Index.Movie.2026-GROUP.mkv", "size": len(self.server.media)}]}
+                self.json({"success": True, "data": [] if mode == "uncached" else [listed]})
+            elif url.path.endswith("/requestdl"):
+                assert parse_qs(url.query) == {"torrent_id": ["7"], "file_id": ["6"]}
+                self.server.calls["link"] += 1
+                if mode == "link":
+                    self.json({"success": False}, 404)
+                else:
+                    self.json({"success": True, "data": base + "/playing.mkv"})
+            else:
+                super().do_GET()
+
+        do_HEAD = do_GET
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), ProwlarrProvider) as server:
+        server.media = video.read_bytes()
+        server.calls = Counter()
+        base = f"http://127.0.0.1:{server.server_port}"
+        write_json(root / "providers.json", {"fixture": base, "prowlarrKey": "synthetic-prowlarr"})
+        Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+                kodi = Kodi(connection)
+                for mode, reason in scenarios.items():
+                    server.mode = mode
+                    anchor = anchors[mode]
+                    if reason is None:
+                        player = kodi.play(anchor, timeout=25)
+                        kodi.seek(player, 38)
+                        assert kodi.wait_for("Player.OnStop")["end"] is True
+                    else:
+                        kodi.call("Player.Open", item={"file": str(anchor)})
+                        kodi.wait_until(lambda: kodi.window() == 12000)
+                        assert kodi.label("Control.GetLabel(1)") == reason, mode
+                        kodi.call("Input.Back")
+                        kodi.wait_until(lambda: kodi.window() != 12000)
+                assert server.calls["link"] == 3
+                print("Delayed and large Prowlarr results, proxy torrent and magnet playback, "
+                      "and seven distinct source failures passed.")
+                kodi.call("Application.Quit")
+        finally:
+            server.shutdown()
+
+
+def cached_discovery_check(userdata, port, public=False):
+    from xml.etree import ElementTree
+
     root = userdata / "appliance"
     library = root / "library"
     library.mkdir(parents=True)
@@ -1742,9 +1942,10 @@ def cached_discovery_check(userdata, port):
     write_json(root / "index.json", {
         "movie:tmdb:900000051": {"query": "Cache Movie (2026)", "title": "Cache Movie"},
         "episode:tmdb:900000052": {"query": "Cache Show", "title": "Return", "episode": "s01e02",
-                                  "runtimeSeconds": 2700},
+                                  "runtimeSeconds": 2700, "seriesId": "tmdb:900000055"},
         "movie:tmdb:900000053": {"query": "Cold Movie", "title": "Cold Movie"},
-        "episode:tmdb:900000054": {"query": "Double Show", "title": "Return", "episode": "s01e02"},
+        "episode:tmdb:900000054": {"query": "Double Show", "title": "Return", "episode": "s01e02",
+                                  "seriesId": "tmdb:900000056"},
     })
     source = root / "synthetic.mkv"
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
@@ -1761,12 +1962,12 @@ def cached_discovery_check(userdata, port):
     }
     cache = {
         hash_: {"hash": hash_, "files": [
-            {"id": i, "name": name, "size": len(media)}
-            for i, name in enumerate(names)]}
+            {"name": name, "size": len(media)} for name in names]}
         for hash_, names in releases.items() if hash_ != "c" * 40
     }
     cache["e" * 40]["files"][0]["size"] = 2_000_000_000
     account = {}
+    member_lookups = Counter()
     additions = []
     resolutions = []
     queries = []
@@ -1780,7 +1981,27 @@ def cached_discovery_check(userdata, port):
         def do_GET(self):
             url = urlsplit(self.path)
             query = parse_qs(url.query)
-            if url.path == "/api/v1/search" and "q" in query:
+            if url.path == "/api/torznab":
+                assert public and "Authorization" not in self.headers and "X-Api-Key" not in self.headers
+                assert query["limit"] == ["50"]
+                title_id, = query["tmdbid"]
+                episode = query.get("ep", [""])[0]
+                queries.append((title_id, episode))
+                if title_id in ("900000055", "900000056"):
+                    assert query["t"] == ["tvsearch"] and query["season"] == ["1"]
+                else:
+                    assert query["t"] == ["movie"]
+                digits = {"900000051": "a", "900000055": "e" if episode == "2" else "b", "900000053": "c",
+                          "900000056": "d"}[title_id]
+                rss = ElementTree.Element("rss", {"xmlns:torznab": "http://torznab.com/schemas/2015/feed"})
+                channel = ElementTree.SubElement(rss, "channel")
+                for digit in digits:
+                    item = ElementTree.SubElement(channel, "item")
+                    ElementTree.SubElement(item, "title").text = releases[digit * 40][-1]
+                    ElementTree.SubElement(item, "size").text = "40000000000"
+                    ElementTree.SubElement(item, "torznab:attr", name="infohash", value=digit * 40)
+                self.reply(200, ElementTree.tostring(rss), "application/rss+xml")
+            elif url.path == "/api/v1/search" and "q" in query:
                 terms, = query["q"]
                 queries.append(terms)
                 assert "Authorization" not in self.headers and "X-Api-Key" not in self.headers
@@ -1805,7 +2026,13 @@ def cached_discovery_check(userdata, port):
                 self.json_reply({hash_: cache[hash_] for hash_ in query["hash"] if hash_ in cache})
             elif url.path.endswith("/mylist"):
                 if "id" in query:
-                    self.json_reply(account[int(query["id"][0])])
+                    torrent_id = int(query["id"][0])
+                    member_lookups[torrent_id] += 1
+                    assert query["files"] == ["true"]
+                    if torrent_id == 1 and member_lookups[torrent_id] == 1:
+                        self.json_reply(dict(account[torrent_id], files=None, download_present=False))
+                    else:
+                        self.json_reply(account[torrent_id])
                 else:
                     self.json_reply(list(account.values()))
             elif url.path.endswith("/requestdl"):
@@ -1836,7 +2063,9 @@ def cached_discovery_check(userdata, port):
             torrent_id = len(additions)
             account[torrent_id] = dict(
                 cache[hash_], id=torrent_id, download_finished=True, download_present=True,
-                files=[dict(member, id=member["id"] + 20) for member in cache[hash_]["files"]])
+                name="Synthetic.Root",
+                files=[dict(member, id=i + 20, name="Synthetic.Root/" + member["name"])
+                       for i, member in enumerate(cache[hash_]["files"])])
             if hash_ == "a" * 40:
                 self.close_connection = True
                 return
@@ -1849,7 +2078,8 @@ def cached_discovery_check(userdata, port):
         provider.calls = Counter()
         Thread(target=provider.serve_forever, daemon=True).start()
         base = f"http://127.0.0.1:{provider.server_port}"
-        config = {"fixture": base, "cacheFixture": True}
+        mode = "publicDiscoveryFixture" if public else "cacheFixture"
+        config = {"fixture": base, mode: True}
         write_json(root / "providers.json", config)
         try:
             with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
@@ -1858,6 +2088,7 @@ def cached_discovery_check(userdata, port):
                 kodi.seek(player, 38)
                 assert kodi.wait_for("Player.OnStop")["end"] is True
                 assert additions == ["a" * 40] and resolutions == [(1, 20), (1, 20)]
+                assert member_lookups[1] >= 3
                 assert provider.calls["expired"] > 0 and not optional
                 print("Empty account played a movie, recovered a lost add reply and refreshed its expired link.")
 
@@ -1866,7 +2097,10 @@ def cached_discovery_check(userdata, port):
                 assert kodi.wait_for("Player.OnStop")["end"] is True
                 assert additions == [digit * 40 for digit in "aeb"], additions
                 assert resolutions == [(1, 20), (1, 20), (3, 22)], resolutions
-                assert queries[:3] == ["Cache Movie (2026)", "Cache Show s01e02", "Cache Show s01"]
+                if public:
+                    assert queries == [("900000051", ""), ("900000055", "2"), ("900000055", "")]
+                else:
+                    assert queries[:3] == ["Cache Movie (2026)", "Cache Show s01e02", "Cache Show s01"]
                 print("With Prowlarr absent, eviction advanced to the exact member of the cached pack.")
 
                 write_json(root / "providers.json",
@@ -1902,10 +2136,13 @@ if __name__ == "__main__":
     parser.add_argument("--account-phase", choices=["first", "online-restart", "local-restart"])
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--smb-folder", action="store_true")
-    parser.add_argument("--remote-settings", action="store_true")
-    parser.add_argument("--remote-host", default="127.0.0.1",
+    parser.add_argument("--remote-settings", nargs="?", const="full", choices=["full", "first", "restart"],
+                        help="Use first and restart across Kodi launches to verify persistence")
+    parser.add_argument("--remote-host",
                         help="IPv4 address to probe for HTTP and LAN TCP during remote settings checks")
+    parser.add_argument("--prowlarr-playback", action="store_true")
     parser.add_argument("--cached-discovery", action="store_true")
+    parser.add_argument("--public-discovery", action="store_true")
     parser.add_argument("--measure-frames", action="store_true",
                         help="sample first visible frames on a 1280x720x24 Linux Xvfb display")
     args = parser.parse_args()
@@ -1925,7 +2162,11 @@ if __name__ == "__main__":
     elif args.smb_folder:
         smb_folder_check(userdata, args.port)
     elif args.remote_settings:
-        remote_settings_check(userdata, args.port, args.remote_host)
+        remote_settings_check(userdata, args.port, args.remote_host, args.remote_settings)
+    elif args.public_discovery:
+        cached_discovery_check(userdata, args.port, public=True)
+    elif args.prowlarr_playback:
+        prowlarr_playback_check(userdata, args.port)
     elif args.cached_discovery:
         cached_discovery_check(userdata, args.port)
     else:

@@ -23845,6 +23845,70 @@ msgstr ""
 
 # 42000 and above are used by the Pi media appliance fork.
 
+msgctxt "#42130"
+msgid "TorBox needs a valid account link. Open TorBox account in Settings."
+msgstr ""
+
+msgctxt "#42131"
+msgid "Release search is unavailable. Check your source settings."
+msgstr ""
+
+msgctxt "#42132"
+msgid "Release search failed. Check the provider connection and retry."
+msgstr ""
+
+msgctxt "#42133"
+msgid "The release search found no results for this title."
+msgstr ""
+
+msgctxt "#42134"
+msgid "The search returned releases without usable torrent identities."
+msgstr ""
+
+msgctxt "#42135"
+msgid "TorBox could not check file availability. Try again."
+msgstr ""
+
+msgctxt "#42136"
+msgid "TorBox has no ready copy of the releases found."
+msgstr ""
+
+msgctxt "#42137"
+msgid "TorBox could not confirm the exact movie or episode file."
+msgstr ""
+
+msgctxt "#42138"
+msgid "The available files do not meet your playback settings."
+msgstr ""
+
+msgctxt "#42139"
+msgid "TorBox could not provide a playable file link. Try again."
+msgstr ""
+
+msgctxt "#42140"
+msgid "A provider is limiting requests. Wait and try again."
+msgstr ""
+
+msgctxt "#42141"
+msgid "The provider request timed out. Try again."
+msgstr ""
+
+msgctxt "#42142"
+msgid "Prowlarr rejected the API key. Check Prowlarr in Settings."
+msgstr ""
+
+msgctxt "#42143"
+msgid "The player could not play the available stream."
+msgstr ""
+
+msgctxt "#42145"
+msgid "Account verified and saved."
+msgstr ""
+
+msgctxt "#42144"
+msgid "TorBox account • Linked"
+msgstr ""
+
 msgctxt "#42000"
 msgid "Appliance playback"
 msgstr ""
@@ -24159,7 +24223,7 @@ msgstr ""
 
 #. Connection details for manual setup in Official Kodi Remote
 msgctxt "#42079"
-msgid "Host {}\nPort {}"
+msgid "Host {}\nHTTP port {}\nTCP port {}"
 msgstr ""
 
 msgctxt "#42080"
@@ -24180,6 +24244,38 @@ msgstr ""
 
 msgctxt "#42088"
 msgid "More search results"
+msgstr ""
+
+msgctxt "#42110"
+msgid "Favorites"
+msgstr ""
+
+msgctxt "#42111"
+msgid "No favorites yet"
+msgstr ""
+
+msgctxt "#42112"
+msgid "Add to Favorites"
+msgstr ""
+
+msgctxt "#42113"
+msgid "Remove from Favorites"
+msgstr ""
+
+msgctxt "#42114"
+msgid "See all"
+msgstr ""
+
+msgctxt "#42115"
+msgid "No episodes from this show are available offline."
+msgstr ""
+
+msgctxt "#42116"
+msgid "Add show to Favorites"
+msgstr ""
+
+msgctxt "#42117"
+msgid "Remove show from Favorites"
 msgstr ""
 
 #. Generic video versions label (plural)

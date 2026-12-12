@@ -10,7 +10,7 @@
 		</include>
 		<control type="group">
 			<left>80</left>
-			<top>138</top>
+			<top>112</top>
 			<control type="grouplist" id="18">
 				<top>64</top>
 				<width>424</width>
@@ -40,71 +40,111 @@
 					<onclick>ActivateWindow(shutdownmenu)</onclick>
 				</control>
 			</control>
-			<control type="grouplist" id="15">
-				<top>64</top>
-				<width>424</width>
-				<height>460</height>
-				<itemgap>6</itemgap>
+			<control type="group">
 				<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
-				<onright>20</onright>
 				<control type="button" id="11">
-					<width>424</width>
+					<width>1050</width>
+					<height>65</height>
 					<include>SettingsItemCommon</include>
 					<label>$LOCALIZE[137]</label>
-				</control>
-				<control type="button" id="12">
-					<width>424</width>
-					<include>SettingsItemCommon</include>
-					<label>$LOCALIZE[1036]</label>
-					<onclick>ActivateWindow(favouritesbrowser)</onclick>
-				</control>
-				<control type="button" id="13">
-					<width>424</width>
-					<include>SettingsItemCommon</include>
-					<label>$LOCALIZE[42025]</label>
+					<onright>14</onright>
+					<ondown>20</ondown>
 				</control>
 				<control type="button" id="14">
-					<width>424</width>
-					<include>SettingsItemCommon</include>
+					<left>1670</left>
+					<width>70</width>
+					<height>65</height>
 					<label>$LOCALIZE[5]</label>
+					<textcolor>00FFFFFF</textcolor>
+					<focusedcolor>00FFFFFF</focusedcolor>
+					<texturefocus border="16" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
+					<texturenofocus border="16">buttons/button-nofo.png</texturenofocus>
+					<onleft>11</onleft>
+					<ondown>20</ondown>
+				</control>
+				<control type="image">
+					<left>1685</left>
+					<top>12</top>
+					<width>40</width>
+					<height>40</height>
+					<texture>icons/settings.png</texture>
+				</control>
+				<control type="group">
+					<visible>String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
+					<include content="ApplianceShelf">
+						<param name="id" value="12" />
+						<param name="top" value="78" />
+						<param name="label" value="42110" />
+						<param name="empty" value="$LOCALIZE[42111]" />
+						<param name="visible" value="true" />
+					</include>
+					<include content="ApplianceShelf">
+						<param name="id" value="13" />
+						<param name="top" value="348" />
+						<param name="label" value="42025" />
+						<param name="empty" value="$LOCALIZE[42029]" />
+						<param name="visible" value="true" />
+					</include>
+					<include content="ApplianceShelf">
+						<param name="id" value="21" />
+						<param name="top" value="618" />
+						<param name="label" value="42085" />
+						<param name="empty" value="$INFO[Window.Property(ApplianceTrendingEmpty)]" />
+						<param name="visible" value="!String.IsEqual(Window.Property(ApplianceLocalOnly),true)" />
+					</include>
+				</control>
+				<control type="group">
+					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
+					<control type="label">
+						<top>78</top>
+						<height>65</height>
+						<font>font30_title</font>
+						<label>$INFO[Window.Property(ApplianceSection)]</label>
+					</control>
+					<control type="button" id="22">
+						<left>1270</left>
+						<top>78</top>
+						<width>470</width>
+						<height>65</height>
+						<include>SettingsItemCommon</include>
+						<label>$INFO[Window.Property(ApplianceShowFavorite)]</label>
+						<visible>!String.IsEmpty(Window.Property(ApplianceShowFavorite))</visible>
+						<onup>14</onup>
+						<onleft>11</onleft>
+						<ondown>20</ondown>
+					</control>
+					<control type="label">
+						<top>155</top>
+						<height>65</height>
+						<label>$INFO[Window.Property(ApplianceEmpty)]</label>
+					</control>
+					<control type="panel" id="20">
+						<top>150</top>
+						<width>1750</width>
+						<height>745</height>
+						<orientation>vertical</orientation>
+						<onup condition="!String.IsEmpty(Window.Property(ApplianceShowFavorite))">22</onup>
+						<onup condition="String.IsEmpty(Window.Property(ApplianceShowFavorite))">11</onup>
+						<onleft>noop</onleft>
+						<onright>noop</onright>
+						<itemlayout width="250" height="335">
+							<include content="ApplianceTitleCard">
+								<param name="width" value="235" />
+								<param name="height" value="285" />
+							</include>
+						</itemlayout>
+						<focusedlayout width="250" height="335">
+							<include content="ApplianceTitleCard">
+								<param name="width" value="235" />
+								<param name="height" value="285" />
+								<param name="focused" value="Control.HasFocus(20)" />
+							</include>
+						</focusedlayout>
+					</control>
 				</control>
 			</control>
 			<control type="label">
-				<left>500</left>
-				<top>0</top>
-				<width>1100</width>
-				<height>55</height>
-				<font>font30_title</font>
-				<label>$INFO[Window.Property(ApplianceSection)]</label>
-			</control>
-			<control type="label">
-				<left>500</left>
-				<top>64</top>
-				<width>1100</width>
-				<height>70</height>
-				<label>$INFO[Window.Property(ApplianceEmpty)]</label>
-			</control>
-			<control type="list" id="20">
-				<left>500</left>
-				<top>64</top>
-				<width>1100</width>
-				<height>720</height>
-				<onleft>15</onleft>
-				<itemlayout width="1100" height="80">
-					<include>ApplianceTitleRow</include>
-				</itemlayout>
-				<focusedlayout width="1100" height="80">
-					<control type="image">
-						<width>1100</width>
-						<height>80</height>
-						<texture colordiffuse="button_focus">lists/focus.png</texture>
-						<visible>Control.HasFocus(20)</visible>
-					</control>
-					<include>ApplianceTitleRow</include>
-				</focusedlayout>
-			</control>
-			<control type="label">
-				<top>800</top>
+				<top>890</top>
 				<width>1600</width>
 				<height>60</height>
 				<label>$INFO[Window.Property(ApplianceImport)]</label>
