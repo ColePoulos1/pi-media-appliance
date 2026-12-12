@@ -12,7 +12,7 @@ The catalog fixture saved and removed movie and whole-show favorites from cards 
 
 The next Pi run starts with the existing linked profile. Retest the reported Prowlarr Play and record the first failing stage with a redacted log. Then test the normal image with a fresh profile, no media folders or Prowlarr, and the household server offline. Confirm phone authorization and restart persistence, followed by first frame for a known cached movie and exact episode. Test the Official Kodi Remote's green connection and automatic keyboard with the actual iPhone. Verify TV navigation with CEC and check favorites and resume across upgrade.
 
-The owner authorized a normal private online image build on the Debian host with the existing project credential. The build uses the default discovery candidate. Physical acceptance remains open.
+**12 December 2026 Pi build started.** The Debian host launched the private online build for appliance revision `dbf478e305bc5e1cc94b1163258343bcbda749cc` and LibreELEC `6209f5a3b067c45fbf527286dd84ee483294b46a`. The launcher verified catalog access with the existing project credential and started the worker in `~/pi-builds/field-dbf478e`. It uses the normal discovery candidate with BitSearch evaluation disabled. The worker was running after the LibreELEC configuration stage. Image and update checksums and physical acceptance remain pending.
 
 ## Pi 5 field test and next acceptance run
 
