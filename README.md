@@ -1,15 +1,16 @@
 # Pi media appliance
 
-A Raspberry Pi 5 image for people who want to plug in a TV remote–controlled player, connect to Wi-Fi, link TorBox, and press Play. A single search covers movies and episodes in local folders, on SMB shares, and in the online catalog. Eligible downloaded copies play first. Bookmarks and favorites follow the title across sources.
+This Kodi fork runs on a Raspberry Pi 5 with LibreELEC. Use your TV remote to join Wi-Fi, link TorBox or choose local-only playback. Search across TMDb, USB and SMB media. Save a movie or show to find it on Home. A playable downloaded copy takes priority, and your resume point follows the title across sources.
 
-**Phase:** design and upstream baseline. The `appliance` branch starts at Kodi 21.3-Omega, the version packaged by LibreELEC 12.2.1. The fork currently runs upstream Kodi behavior. The intended first result is a movie and an episode playing end to end on a Pi 5.
+The `appliance` branch is in Pi field testing. Private online images include a project TMDb credential. Keep both the flash image and the matching update private. Each viewer links their own TorBox account on the Pi.
 
-| Start here | What it answers |
+| Start here | What it covers |
 | --- | --- |
-| [Requirements](docs/appliance/requirements.md) | Who the appliance serves, what ships, and what the viewer configures |
-| [Engineering handoff](docs/appliance/handoff.md) | Exact revisions, build steps, source entry points, milestones, current status and hardware checks |
-| [Automatic source selection](docs/appliance/stream-selection.md) | Local priority, ranking, language, retries, resume and worked examples |
-| [AGENTS.md](AGENTS.md) | Instructions for the next contributor or coding agent |
+| [Build a Pi 5 image](docs/appliance/build-image.md) | Prepare a Linux builder, launch a job and verify both artifacts |
+| [Engineering handoff](docs/appliance/handoff.md) | Source map, upstream pins, focused tests, latest evidence and hardware checks |
+| [Requirements](docs/appliance/requirements.md) | Viewer experience and release criteria |
+| [Automatic source selection](docs/appliance/stream-selection.md) | Local priority, ranking, language, retries and resume |
+| [AGENTS.md](AGENTS.md) | Contributor instructions |
 
 ## Upstream Kodi documentation
 

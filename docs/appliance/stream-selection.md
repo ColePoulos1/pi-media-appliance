@@ -2,18 +2,14 @@
 
 When the viewer presses **Play** on a movie or episode, the player chooses a suitable file and starts playback. A playable copy already downloaded to a configured media directory comes first. Otherwise, the player ranks candidates from the configured scrapers and providers, tries the best one, and advances through the list when a candidate fails. The viewer can also request another source without choosing from a list of release names.
 
-This is a feature specification for any media player. The same selection behavior could live in a Kodi add-on, a player fork, a LibreELEC-based system, or a standalone app. The implementation platform is open. The first target is a Raspberry Pi or a similarly constrained device.
-
 ## Candidate sources and priority
 
 | Priority | Candidate source | Required behavior |
 | --- | --- | --- |
 | 1 | Downloaded media in a configured directory or library, including a mounted share | Try every eligible, distinct downloaded copy before remote candidates. A matching and playable downloaded file wins even when a remote release scores higher or is marked as a preferred provider. Start it without waiting for remote search or resolution. |
-| 2 | Remote sources from configured integrations | Accept candidates from adapters for sources such as CoCoScrapers, Prowlarr, or another scraper. A resolver such as TorBox can report availability and turn a remote candidate into a playable URL. A remote cloud copy still belongs in this tier. |
+| 2 | Remote sources from configured integrations | Combine results from the built-in adapter and optional Prowlarr. Use TorBox to check availability and resolve a confirmed file to a playable URL. A remote cloud copy still belongs in this tier. |
 
 **Local-first is an ordering rule, independent of the ranker's weights.** Match the exact movie or episode. A missing, unreadable, corrupt, incompatible, or explicitly skipped local file leaves the next eligible local copy at the head of the queue. If the local tier is exhausted, continue with remote sources. Audio and subtitle requirements and applicable device exclusions still apply to local files. Streaming size and internet bandwidth limits are for remote playback. When several local files qualify, use the viewer's format and track preferences to order them.
-
-Fen Light+ inspired this rule through its option to put configured media folders at the top of the results. The prior integration map records that behavior and other reusable patterns. [Pinned Fen Light+ reference and code map](handoff.md#reproducible-starting-point)
 
 ## Candidate data and eligibility
 
@@ -66,15 +62,6 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 
 Keep attempt state per viewer and title or episode. Tie player callbacks to the attempt that started them so a stale error or repeated click cannot advance a newer queue. Keep transient failures on a short cooldown and scope ordinary skips to the current session. A brief exit can signal a request for another file without becoming a permanent blacklist or a training label.
 
-## First milestone and eventual learning
-
-1. **Trace one movie and one episode through an existing setup.** Record the device, player version, active scraper and resolver, runtime, release name, displayed size, and which source plays. Prefer an episode with standalone and pack candidates. Start with source-list screenshots, match the same release across the scraper and resolver where available, and compare aggregate and individual-file sizes. Use a targeted diagnostic only if needed to see the candidate fields before filtering and at playback.
-2. **Ship a baseline with hand-tuned ranking.** Connect a library or media directory, one remote discovery adapter, and one resolver. Demonstrate local-first playback, remote fallback, and the three profiles on the first movie and episode. Then verify language choices, retry, skip, and resume. Keep manual source selection available for troubleshooting.
-3. **Measure on the target device.** Separate ranking time from discovery, resolution, and time to first frame. Measure ranking latency and incremental memory. An initial target is under 50 ms p95 for 200 already-parsed candidates on the test Pi. Record actual results before treating that as a supported performance claim.
-4. **Personalize with explicit comparisons.** Capture optional local candidate sets. A small desktop chooser presents two plausible releases and accepts **A**, **B**, **either**, or **neither**. Train a small pairwise ranker off-device and deploy only versioned weights. Split evaluation by movie or series. Adopt learned weights if they improve held-out choices and first-click playback without overriding policy. TorBox history supplies representative releases and Prowlarr queries supply candidates. Neither establishes what the viewer preferred by itself.
-
-Keep candidate captures and watch data local by default. Export only on request and omit credentials, signed URLs, and magnet links. Keep technical failures distinct from preference labels. The main success measure is how often the first click starts a source the viewer keeps watching.
-
 ## Acceptance examples
 
 | Scenario | Expected result |
@@ -88,4 +75,4 @@ Keep candidate captures and watch data local by default. Export only on request 
 | A file is listed by two scrapers and the viewer skips it | Both entries are treated as the same file. The next distinct eligible file plays. |
 | The viewer stops, clicks the same title shortly afterward, and later comes back to continue | Stop leaves playback stopped. The quick reclick advances to another file. The later return honors the bookmark and local-first priority. |
 
-For this Kodi fork, follow the [engineering handoff and milestones](handoff.md#milestones-and-exit-checks).
+See the [engineering handoff](handoff.md) for test commands and hardware checks.
