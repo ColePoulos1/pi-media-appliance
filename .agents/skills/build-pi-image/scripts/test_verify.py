@@ -33,6 +33,10 @@ class ImageVerification(unittest.TestCase):
             settings = "usr/share/kodi/system/"
             addons = "usr/share/kodi/addons/"
             for path, data in {
+                "usr/share/connman/settings":
+                    b"[global]\nTimeservers=time.google.com;time1.google.com;time2.google.com;\n",
+                "usr/lib/systemd/system/tz-data.service":
+                    b"[Service]\nEnvironment=TIMEZONE=America/Phoenix\n",
                 settings + "appliance-revision": revision.encode(),
                 settings + "appliance-tmdb-token": credential.read_bytes(),
                 "usr/lib/kodi/kodi.bin": b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00/trending/all/day",

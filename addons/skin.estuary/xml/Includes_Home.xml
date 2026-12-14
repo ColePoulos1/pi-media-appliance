@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<variable name="ApplianceHeading">
+		<value condition="String.IsEqual(Window.Property(ApplianceSetupComplete),true)">$LOCALIZE[10000]</value>
+		<value>$LOCALIZE[42159]</value>
+	</variable>
 	<variable name="ApplianceSearchLabel">
 		<value condition="!String.IsEmpty(Window.Property(ApplianceQuery))">$INFO[Window.Property(ApplianceQuery)]</value>
 		<value>$LOCALIZE[137]</value>

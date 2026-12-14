@@ -68,7 +68,9 @@ constexpr int APPLIANCE_SETTINGS = 14;
 constexpr int TORBOX_ACCOUNT = 16;
 constexpr int NETWORK_SETTINGS = 17;
 constexpr int TITLE_LIST = 20;
-constexpr int TRENDING = 21;
+// Shelf IDs follow the vertical order in Home.xml for m_shelves navigation.
+constexpr int LOCAL_MEDIA = 26;
+constexpr int TRENDING = 27;
 constexpr int SHELF_PREVIEW_SIZE = 8;
 constexpr int SHOW_FAVORITE = 22;
 struct Feed
@@ -82,9 +84,9 @@ struct Feed
 // Single-media TMDB endpoints omit media_type. Keep their type with the route
 // so both the preview and subsequent pages use the same title identity.
 constexpr std::array FEEDS{
+    Feed{24, 42150, "/movie/popular", "movie"},
+    Feed{25, 42151, "/tv/popular", "tv"},
     Feed{TRENDING, 42085, "/trending/all/day", ""},
-    Feed{31, 42150, "/movie/popular", "movie"},
-    Feed{32, 42151, "/tv/popular", "tv"},
     Feed{33, 42152, "/discover/movie?with_genres=28", "movie"},
     Feed{34, 42153, "/discover/movie?with_genres=35", "movie"},
     Feed{35, 42154, "/discover/movie?with_genres=878", "movie"},
@@ -489,12 +491,14 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceQuery", m_titleView == SEARCH ? m_search : std::string{});
   auto query = m_search;
   StringUtils::ToLower(query);
-  CFileItemList favorites, watching, grid;
+  const bool listLocal = (home || m_titleView == LOCAL_MEDIA) &&
+                         !KODI::APPLIANCE::MediaFolders().empty();
+  CFileItemList favorites, watching, local, grid;
   std::map<std::string, CFileItemPtr> library;
   std::set<std::string> searchKeys;
   CVideoDatabase database;
   if ((home || m_titleView == FAVORITES || m_titleView == CONTINUE_WATCHING ||
-       m_titleView == SEARCH) && !browsing && database.Open())
+       m_titleView == LOCAL_MEDIA || m_titleView == SEARCH) && !browsing && database.Open())
   {
     CFileItemList movies, episodes;
     database.GetMoviesNav("videodb://movies/titles/", movies);
@@ -510,12 +514,18 @@ void CGUIWindowHome::ShowTitles()
         const bool inProgress = tag->GetResumePoint().IsPartWay();
         const bool match = m_titleView == SEARCH &&
             StringUtils::FindWords(item->GetLabel().c_str(), query.c_str()) != std::string::npos;
-        if (inProgress || match)
+        const bool needLocal = listLocal && (!home || local.Size() < SHELF_PREVIEW_SIZE);
+        if (inProgress || match || needLocal)
         {
+          const bool downloaded = KODI::APPLIANCE::HasDownloadedCopy(title);
+          if (needLocal && downloaded)
+            local.Add(item);
+          if (!inProgress && !match && !downloaded)
+            continue;
           std::map<std::string, std::string> art;
           if (database.GetArtForItem(tag->m_iDbId, tag->m_type, art))
             item->SetArt(art);
-          item->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy(title));
+          item->SetProperty("ApplianceDownloaded", downloaded);
         }
         if (inProgress)
           watching.Add(item);
@@ -568,6 +578,7 @@ void CGUIWindowHome::ShowTitles()
   {
     BindShelf(FAVORITES, favorites);
     BindShelf(CONTINUE_WATCHING, watching);
+    BindShelf(LOCAL_MEDIA, local);
     for (const auto& entry : FEEDS)
       BindCatalogShelf(entry.control);
     SetProperty("ApplianceShowFavorite", std::string{});
@@ -580,6 +591,8 @@ void CGUIWindowHome::ShowTitles()
   }
   if (!browsing && m_titleView == CONTINUE_WATCHING)
     grid.Assign(watching);
+  if (!browsing && m_titleView == LOCAL_MEDIA)
+    grid.Assign(local);
   if (!browsing && m_titleView == FAVORITES)
     grid.Assign(favorites);
   const auto page = m_catalogGrid["page"].asInteger();
@@ -591,7 +604,8 @@ void CGUIWindowHome::ShowTitles()
     grid.Add(more);
   }
   const int heading = m_titleView == FAVORITES ? 42110 : feed ? feed->label :
-                      m_titleView == CONTINUE_WATCHING ? 42025 : 283;
+                      m_titleView == CONTINUE_WATCHING ? 42025 :
+                      m_titleView == LOCAL_MEDIA ? 42160 : 283;
   auto section = browsing ? m_catalogShow["name"].asString() : g_localizeStrings.Get(heading);
   if (!grid.IsEmpty() && m_catalogError)
     section += " · " + g_localizeStrings.Get(m_catalogError);
@@ -640,7 +654,8 @@ void CGUIWindowHome::BindCatalogShelf(int control)
   }
   if (control == TRENDING)
     SetProperty("ApplianceTrendingEmpty", g_localizeStrings.Get(
-        m_shelfRequest && m_nextShelf == 0 ? 42062 : m_trendingError ? m_trendingError : 42028));
+        m_shelfRequest && m_nextShelf < FEEDS.size() && FEEDS[m_nextShelf].control <= TRENDING
+            ? 42062 : m_trendingError ? m_trendingError : 42028));
 }
 
 void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
@@ -926,8 +941,11 @@ void CGUIWindowHome::OpenMediaFolders()
     ScanMediaFolder(folder);
   else if (dialog->GetSelectedItem() == 1)
   {
-    if (CGUIDialogYesNo::ShowAndGetInput(CVariant{42065}, CVariant{folder}) &&
-        !KODI::APPLIANCE::RemoveMediaFolder(folder))
+    if (!CGUIDialogYesNo::ShowAndGetInput(CVariant{42065}, CVariant{folder}))
+      return;
+    if (KODI::APPLIANCE::RemoveMediaFolder(folder))
+      ShowTitles();
+    else
       CGUIDialogOK::ShowAndGetInput(CVariant{42026}, CVariant{42032});
   }
   else
@@ -993,8 +1011,11 @@ void CGUIWindowHome::BrowseUnmatched(const std::string& folder, const CVariant& 
     return;
   }
   dialog->Open();
-  if (dialog->IsConfirmed() &&
-      !KODI::APPLIANCE::MatchMediaFile(folder, path, titles.at(dialog->GetSelectedItem())))
+  if (!dialog->IsConfirmed())
+    return;
+  if (KODI::APPLIANCE::MatchMediaFile(folder, path, titles.at(dialog->GetSelectedItem())))
+    ShowTitles();
+  else
     CGUIDialogOK::ShowAndGetInput(CVariant{42067}, CVariant{42032});
 }
 

@@ -96,6 +96,11 @@ def verify_image(target, revision, version, online, evaluation, credential):
         service = content(addons + "service.libreelec.settings/service.py")
         require(b"openNetworkWindow" in service and b"window_thread.is_alive()" in service,
                 "Missing appliance first-run network overlay")
+        require(b"Timeservers=time.google.com;time1.google.com;time2.google.com;" in
+                content("usr/share/connman/settings").splitlines(), "Missing default NTP servers")
+        require(b"Environment=TIMEZONE=America/Phoenix" in
+                content("usr/lib/systemd/system/tz-data.service").splitlines(),
+                "Missing default Phoenix time zone")
         settings = "usr/share/kodi/system/"
         require(content(settings + "appliance-revision").decode().strip() == revision,
                 "Wrong appliance revision in SYSTEM")

@@ -24278,20 +24278,28 @@ msgctxt "#42158"
 msgid "Search your library or add a media folder in Settings."
 msgstr ""
 
+msgctxt "#42159"
+msgid "Initial Setup"
+msgstr ""
+
+msgctxt "#42160"
+msgid "Local Media"
+msgstr ""
+
 msgctxt "#42110"
-msgid "Favorites"
+msgid "Saved"
 msgstr ""
 
 msgctxt "#42111"
-msgid "No favorites yet"
+msgid "No saved titles yet"
 msgstr ""
 
 msgctxt "#42112"
-msgid "Add to Favorites"
+msgid "Save"
 msgstr ""
 
 msgctxt "#42113"
-msgid "Remove from Favorites"
+msgid "Unsave"
 msgstr ""
 
 msgctxt "#42114"
@@ -24303,11 +24311,11 @@ msgid "No episodes from this show are available offline."
 msgstr ""
 
 msgctxt "#42116"
-msgid "Add show to Favorites"
+msgid "Save show"
 msgstr ""
 
 msgctxt "#42117"
-msgid "Remove show from Favorites"
+msgid "Unsave show"
 msgstr ""
 
 #. Generic video versions label (plural)

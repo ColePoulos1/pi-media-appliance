@@ -20,3 +20,34 @@
  # Set mksquashfs options for each compression method
  if [ -z "${SQUASHFS_COMPRESSION_OPTION}" ]; then
    if [ "${SQUASHFS_COMPRESSION:-gzip}" = "gzip" ]; then
+--- a/packages/network/connman/config/settings
++++ b/packages/network/connman/config/settings
+@@ -1,4 +1,5 @@
+ [global]
++Timeservers=time.google.com;time1.google.com;time2.google.com;
+ OfflineMode=false
+
+ [Wired]
+--- a/packages/sysutils/tz/system.d/tz-data.service
++++ b/packages/sysutils/tz/system.d/tz-data.service
+@@ -7,6 +7,6 @@
+ [Service]
+ Type=oneshot
+-Environment=TIMEZONE=UTC
++Environment=TIMEZONE=America/Phoenix
+ EnvironmentFile=-/storage/.cache/timezone
+ ExecStart=/bin/ln -sf /usr/share/zoneinfo/${TIMEZONE} /var/run/localtime
+ RemainAfterExit=yes
+--- a/packages/network/connman/scripts/connman-setup
++++ b/packages/network/connman/scripts/connman-setup
+@@ -7,6 +7,10 @@
+   if [ ! -f /storage/.cache/connman/settings ]; then
+     mkdir -p /storage/.cache/connman
+       cp /usr/share/connman/settings /storage/.cache/connman
++  elif ! grep -q '^Timeservers[[:space:]]*=' /storage/.cache/connman/settings; then
++    # Older images did not seed NTP. Preserve even an explicitly cleared list.
++    defaults=$(grep '^Timeservers=' /usr/share/connman/settings)
++    sed -i "s/^\\[global\\]$/&\\n$defaults/" /storage/.cache/connman/settings
+   fi
+
+ # set variable for connman main.conf location

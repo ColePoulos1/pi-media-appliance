@@ -548,7 +548,7 @@
 					<include content="InfoDialogButton">
 						<param name="id" value="16" />
 						<param name="width" value="370" />
-						<param name="icon" value="icons/favourites.png" />
+						<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
 						<param name="label" value="$INFO[Window.Property(ApplianceFavoriteLabel)]" />
 						<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceFavoriteLabel))" />
 					</include>

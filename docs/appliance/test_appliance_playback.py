@@ -904,9 +904,12 @@ def home_check(userdata, port, phase):
         try:
             kodi.wait_until(lambda: kodi.window() == 10000)
             if phase == "first":
+                kodi.wait_until(lambda: kodi.label("Control.GetLabel(15)") == "Initial Setup")
                 assert not kodi.visible(19)  # Power Options only belongs in Settings.
                 press(10, 10000)
                 kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
+                kodi.wait_until(lambda: kodi.label("Control.GetLabel(15)") == "Home")
+                assert not kodi.visible(126)
                 assert kodi.label("Container(12).NumItems") in ("", "0")
                 assert kodi.label("Container(13).NumItems") in ("", "0")
                 kodi.wait_until(lambda: not kodi.visible(112) and not kodi.visible(113))
@@ -935,6 +938,17 @@ def home_check(userdata, port, phase):
             write_json(row, dict(entry, query="Pilot Show"))
 
             if phase == "first":
+                kodi.wait_until(lambda: kodi.visible(126))
+                kodi.navigate("Down", lambda: kodi.focused(26))
+                assert kodi.label("Container(26).NumItems") == "4"
+                assert kodi.label("Container(26).ListItem.Label") == title
+                kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "See more")
+                press(26)
+                kodi.wait_until(lambda: kodi.focused(20))
+                assert kodi.label("Window.Property(ApplianceSection)") == "Local Media"
+                assert kodi.label("Container(20).NumItems") == "3"
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.focused(26))
                 match_file()
                 kodi.navigate("Left", lambda: kodi.focused(11))
                 press(11, 10103)
@@ -1033,6 +1047,7 @@ def home_check(userdata, port, phase):
                 kodi.navigate("Right", lambda: kodi.focused(11))
                 press(11, 10000)
                 kodi.wait_until(lambda: not json.loads(row.read_text(encoding="utf-8"))["local"])
+                kodi.wait_until(lambda: not kodi.visible(126))
                 retained, = movies()
                 assert retained["movieid"] == saved["movieid"]
                 assert abs(retained["resume"]["position"] - saved["resume"]["position"]) <= 2
@@ -1063,7 +1078,7 @@ def home_check(userdata, port, phase):
                 assert abs(kodi.position(player) - 24) <= 2
                 kodi.stop(player)
                 assert provider.calls["resolve"] == 1, provider.calls
-                print("Home restart: added a local copy after remote playback and resumed from Favorites")
+                print("Home restart: added a local copy after remote playback and resumed from Saved")
             print(f"Home {phase}: indexed movie and episodes, detail, bookmark and local-first play")
         finally:
             provider.shutdown()
@@ -1437,7 +1452,7 @@ def remote_settings_check(userdata, port, host, phase):
 
 def catalog_check(userdata, port):
     # Unlike trending, TMDb's single-type lists omit media_type.
-    feeds = {("/3/movie/popular", ""): 31, ("/3/tv/popular", ""): 32,
+    feeds = {("/3/movie/popular", ""): 24, ("/3/tv/popular", ""): 25,
              ("/3/discover/movie", "28"): 33, ("/3/discover/movie", "35"): 34,
              ("/3/discover/movie", "878"): 35, ("/3/discover/movie", "99"): 36,
              ("/3/movie/top_rated", ""): 37, ("/3/tv/top_rated", ""): 38}
@@ -1458,10 +1473,10 @@ def catalog_check(userdata, port):
                 response = {"results": [movie, show, {"media_type": "person"}]}
             elif feed:
                 page = int(params.get("page", ["1"])[0])
-                field = "name" if feed in (32, 38) else "title"
+                field = "name" if feed in (25, 38) else "title"
                 card = {"id": 900001000 + 10 * feed + page, field: f"Shelf {feed} page {page}"}
                 cards = [card]
-                if feed == 31:
+                if feed == 24:
                     cards.extend({"id": 900002000 + i, "title": f"Popular {i}"} for i in range(1, 20))
                 if feed == 35:
                     cards.clear()
@@ -1533,32 +1548,38 @@ def catalog_check(userdata, port):
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             provider.release.set()
-            kodi.wait_until(lambda: kodi.label("Container(21).NumItems") == "3")
+            kodi.wait_until(lambda: kodi.label("Container(27).NumItems") == "3")
             assert kodi.focused(11)
             assert not kodi.label("Window.Property(ApplianceQuery)")
             assert kodi.label("Control.GetLabel(11)") == "Search"
             assert not kodi.visible(112) and not kodi.visible(113)
-            kodi.call("Input.Down")
-            kodi.wait_until(lambda: kodi.focused(21))
-            see_more(21)
-            kodi.wait_until(lambda: kodi.focused(20))
-            assert kodi.label("Container(20).NumItems") == "2"
-            kodi.call("Input.Back")
-            kodi.wait_until(lambda: kodi.focused(21))
-
-            # Scroll past an empty genre, open the final shelf and page within it.
-            for control in (31, 32, 33, 34, 36, 37, 38):
+            for control in (24, 25):
                 kodi.wait_until(lambda: kodi.visible(100 + control))
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(control))
                 assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
-                if control == 31:
-                    assert kodi.label("Container(31).NumItems") == "9"
-                    see_more(31)
+                if control == 24:
+                    assert kodi.label("Container(24).NumItems") == "9"
+                    see_more(24)
                     kodi.wait_until(lambda: kodi.focused(20))
                     assert kodi.label("Container(20).NumItems") == "20"
                     kodi.call("Input.Back")
-                    kodi.wait_until(lambda: kodi.focused(31))
+                    kodi.wait_until(lambda: kodi.focused(24))
+            assert not kodi.visible(126)
+            kodi.call("Input.Down")
+            kodi.wait_until(lambda: kodi.focused(27))
+            see_more(27)
+            kodi.wait_until(lambda: kodi.focused(20))
+            assert kodi.label("Container(20).NumItems") == "2"
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.focused(27))
+
+            # Scroll past an empty genre, open the final shelf and page within it.
+            for control in (33, 34, 36, 37, 38):
+                kodi.wait_until(lambda: kodi.visible(100 + control))
+                kodi.call("Input.Down")
+                kodi.wait_until(lambda: kodi.focused(control))
+                assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
             assert provider.empty_requested.is_set() and not kodi.visible(135)
             see_more(38)
             kodi.wait_until(lambda: kodi.focused(20))
@@ -1571,10 +1592,9 @@ def catalog_check(userdata, port):
             assert kodi.label("Container(38).ListItem.Label") == "See more"
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.focused(11))
-            kodi.call("Input.Down")
-            kodi.wait_until(lambda: kodi.focused(21))
-            kodi.navigate("Left", lambda: kodi.label("Container(21).ListItem.Label") == "Catalog Show")
-            card_action("Add to Favorites")
+            kodi.navigate("Down", lambda: kodi.focused(27))
+            kodi.navigate("Left", lambda: kodi.label("Container(27).ListItem.Label") == "Catalog Show")
+            card_action("Save")
             kodi.wait_until(lambda: kodi.visible(112) and kodi.label("Container(12).NumItems") == "2")
             kodi.navigate("Up", lambda: kodi.focused(12))
             see_more(12)
@@ -1593,13 +1613,13 @@ def catalog_check(userdata, port):
             assert kodi.label("Control.GetLabel(11)") == "Catalog"
             assert kodi.label("Container(20).NumItems") == "3"
             kodi.navigate("Left", lambda: kodi.label("Container(20).ListItem.Label") == "Catalog Movie")
-            card_action("Add to Favorites")
+            card_action("Save")
             select(12003)
             assert kodi.label("Window.Property(ApplianceTitle)") == "true"
             kodi.navigate("Right", lambda: kodi.focused(16))
-            assert kodi.label("Control.GetLabel(16)").startswith("Remove from Favorites")
+            assert kodi.label("Control.GetLabel(16)").startswith("Unsave")
             select(12003)
-            kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Add to Favorites"))
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Save"))
             saved, = records("Movies")
             assert saved["uniqueid"]["tmdb"] == "900000010", saved
             kodi.call("Input.Back")
@@ -1609,9 +1629,9 @@ def catalog_check(userdata, port):
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
             kodi.navigate("Up", lambda: kodi.focused(22))
-            assert kodi.label("Control.GetLabel(22)") == "Remove from Favorites"
+            assert kodi.label("Control.GetLabel(22)") == "Unsave"
             select(10000)
-            kodi.wait_until(lambda: kodi.label("Control.GetLabel(22)") == "Add to Favorites")
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(22)") == "Save")
             kodi.navigate("Down", lambda: kodi.focused(20))
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Arrival")
@@ -1620,9 +1640,9 @@ def catalog_check(userdata, port):
                 select(12003)
                 kodi.navigate("Right", lambda: kodi.focused(16))
                 if index == 0:
-                    assert kodi.label("Control.GetLabel(16)").startswith("Add show to Favorites")
+                    assert kodi.label("Control.GetLabel(16)").startswith("Save show")
                     select(12003)
-                kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Remove show from Favorites"))
+                kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Unsave show"))
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.window() == 10000)
 
@@ -1660,7 +1680,7 @@ def catalog_check(userdata, port):
                 player = kodi.start()
                 kodi.tracks(player, "jpn", 240, "eng")
                 kodi.stop(player)
-            print("Catalog: scrolling shelves, pagination, stale search, favorites and episode language")
+            print("Catalog: scrolling shelves, pagination, stale search, saved titles and episode language")
         finally:
             provider.release.set()
             provider.shutdown()

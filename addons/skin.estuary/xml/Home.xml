@@ -6,12 +6,12 @@
 		<control type="group">
 			<left>98</left>
 			<top>18</top>
-			<control type="label">
-				<width>360</width>
+			<control type="label" id="15">
+				<width>600</width>
 				<height>120</height>
 				<aligny>center</aligny>
 				<font>font40_title</font>
-				<label>$LOCALIZE[10000]</label>
+				<label>$VAR[ApplianceHeading]</label>
 			</control>
 			<control type="grouplist" id="18">
 				<top>150</top>
@@ -98,7 +98,7 @@
 						<align>center</align>
 						<aligny>center</aligny>
 						<label>$LOCALIZE[42158]</label>
-						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0)</visible>
+						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0) + Integer.IsEqual(Container(26).NumItems,0)</visible>
 					</control>
 					<control type="grouplist" id="23">
 						<width>1750</width>
@@ -116,23 +116,27 @@
 							<param name="label" value="42025" />
 						</include>
 						<include content="ApplianceShelf">
-							<param name="id" value="21" />
+							<param name="id" value="24" />
+							<param name="label" value="42150" />
+						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="25" />
+							<param name="label" value="42151" />
+						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="26" />
+							<param name="label" value="42160" />
+						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="27" />
 							<param name="label" value="42085" />
 						</include>
 						<control type="label">
 							<width>1724</width>
 							<height>88</height>
 							<label>$INFO[Window.Property(ApplianceTrendingEmpty)]</label>
-							<visible>!String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(21).NumItems,0)</visible>
+							<visible>!String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(27).NumItems,0)</visible>
 						</control>
-						<include content="ApplianceShelf">
-							<param name="id" value="31" />
-							<param name="label" value="42150" />
-						</include>
-						<include content="ApplianceShelf">
-							<param name="id" value="32" />
-							<param name="label" value="42151" />
-						</include>
 						<include content="ApplianceShelf">
 							<param name="id" value="33" />
 							<param name="label" value="42152" />
