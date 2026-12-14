@@ -1,5 +1,28 @@
 # Engineering handoff
 
+## 13 December 2026 · Home and first Wi-Fi connection
+
+Tested the working tree based on `126d2f87dd8ad088cd4471aa3b781f5241d5ba25`. The source and fixture diff from that base, excluding this handoff, has SHA-256 `600926e111614a7f39ed59ed7474e67f3de9058e19189ef702a7f2469c569cb5` using `git diff --binary 126d2f87 -- addons xbmc docs/appliance/{libreelec-settings-network.patch,test_appliance_playback.py,test_network_overlay.py} | sha256sum`.
+
+Home now collapses empty personal rows. Online discovery loads Trending first, then eight popular, genre and top-rated lists sequentially. Completed feeds are reused for 15 minutes on return to Home. Search and details have a separate request slot. See more opens a grid and supports further TMDb pages. Back restores the originating row, and a further Back from a row jumps to Search. Setup omits Power Options. Settings retains it. No history or favorites are sent for recommendations.
+
+**Desktop evidence.** Ubuntu 24.04 x86-64 Docker, Xvfb 1280×720, software GL, null ALSA, disposable profiles. Both binaries built, all 17 enabled focused tests passed, and the three driver runs below passed. Restart Kodi with the same Home profile between phases. Use a separate online profile for the loopback catalog.
+
+```sh
+cmake --build /build --target kodi-test kodi-x11 -j5
+(cd /build && ./kodi-test --gtest_filter='TestAppliancePlayback.*:TestFile.Read')
+python3 -B docs/appliance/test_appliance_playback.py "$home_userdata" --port 19333 --home-phase first
+python3 -B docs/appliance/test_appliance_playback.py "$home_userdata" --port 19333 --home-phase restart
+python3 -B docs/appliance/test_appliance_playback.py "$catalog_userdata" --port 19332 --catalog
+python3 -B docs/appliance/test_network_overlay.py "$patched_settings"
+```
+
+The synthetic catalog exercised an empty category, a 20-title list, a paged show list, stale search cancellation, mixed-case query display through pagination, favorites, seasons and episodes. Desktop render checks covered both ends of the scrolling list, gear focus and the See more control. A second render pass used bundled Kodi images and synthetic titles in a disposable skin copy to check two full seven-card rows, focused caption scrolling and the circular See more highlight. Search results showed separate missing-art icons for movies and shows. The final loopback runs used the unmodified worktree skin.
+
+The network patch applied without fuzz to LibreELEC settings `6ff1cf26381d7a29c95886cdd0b7b222978ebb1d`. The overlay test passed. With DBussy `691a8a8a1914416b7ea1545fb931d74f2e381f09` and a synthetic ConnMan service under `dbus-run-session`, a 27-second Connect failed with NoReply before the change and completed in 27.005 seconds after it. Only Connect receives the longer timeout. A late error now checks the selected service state before notification.
+
+**Next Pi run.** Does first join succeed without a spurious popup after more than 25 seconds entering the password with CEC? Check cancellation, one error for a wrong password, retry and reconnect after reboot. Record the image revision and TV model. Verify live TMDb artwork, scrolling responsiveness, Back from deep rows and power access after setup. No new image or hardware measurements in this run.
+
 ## December Pi 5 follow-up
 
 The owner retested the appliance and saw **Unlink TorBox** in Settings. That indicates a saved credential. Prowlarr history showed a search with results, and playback still reported no source. The tested image's revision and the provider stage that stopped that attempt remain open.

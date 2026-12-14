@@ -38,8 +38,39 @@ index 6be1c6e..7510477 100644
 +        break
 +else:
 +    xbmc.executebuiltin(f'Notification("LibreELEC", "{_(32390)}", 5000, "{__media__}/icon.png")')
+diff --git a/resources/lib/dbus_connman.py b/resources/lib/dbus_connman.py
+index a466949..96e9ab3 100644
+--- a/resources/lib/dbus_connman.py
++++ b/resources/lib/dbus_connman.py
+@@ -152,7 +152,9 @@ def manager_get_technologies():
+
+
+ def service_connect(path):
+-    return dbus_utils.run_method(BUS_NAME, path, INTERFACE_SERVICE, 'Connect')
++    # The 25s libdbus default can expire while the TV keyboard is still open.
++    # ConnMan allows 120s for agent input and another 120s for connection.
++    return dbus_utils.run_method(BUS_NAME, path, INTERFACE_SERVICE, 'Connect', timeout=245)
+
+
+ def service_disconnect(path):
+diff --git a/resources/lib/dbus_utils.py b/resources/lib/dbus_utils.py
+index bc21032..3aa52c9 100644
+--- a/resources/lib/dbus_utils.py
++++ b/resources/lib/dbus_utils.py
+@@ -114,8 +114,9 @@ def call_method(bus_name, path, interface, method_name, *args, **kwargs):
+     return convert_from_dbussy(first)
+
+
+-async def call_async_method(bus_name, path, interface, method_name, *args, **kwargs):
+-    interface = await BUS[bus_name][path].get_async_interface(interface)
++async def call_async_method(bus_name, path, interface, method_name, *args,
++                            timeout=dbussy.DBUS.TIMEOUT_USE_DEFAULT, **kwargs):
++    interface = await BUS[bus_name][path].get_async_interface(interface, timeout=timeout)
+     method = getattr(interface, method_name)
+     result = await method(*args, **kwargs)
+     first = next(iter(result or []), None)
 diff --git a/resources/lib/modules/connman.py b/resources/lib/modules/connman.py
-index 0b8d6f4..ab837ad 100644
+index 0b8d6f4..f64b02f 100644
 --- a/resources/lib/modules/connman.py
 +++ b/resources/lib/modules/connman.py
 @@ -378,10 +378,6 @@ class connman(modules.Module):
@@ -53,7 +84,7 @@ index 0b8d6f4..ab837ad 100644
      menu = {
          '3': {
              'name': 32101,
-@@ -861,64 +857,29 @@ class connman(modules.Module):
+@@ -861,64 +857,42 @@ class connman(modules.Module):
  
      @log.log_function()
      def connect_network(self, listItem=None):
@@ -63,12 +94,14 @@ index 0b8d6f4..ab837ad 100644
 +            return
 +        if listItem is None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
--        entry = listItem.getProperty('entry')
 +        if listItem is None:
 +            return
+         entry = listItem.getProperty('entry')
 +        self.busy = True
++        self.agent.connecting = entry
++        self.agent.connect_error = None
          try:
--            dbus_connman.service_connect(entry)
+             dbus_connman.service_connect(entry)
 -            self.menu_connections(None)
 -        except DBusError as e:
 -            self.dbus_error_handler(e)
@@ -116,12 +149,21 @@ index 0b8d6f4..ab837ad 100644
 -                log.log(repr(error), log.ERROR)
 -            else:
 -                self.log_error = 1
-+            dbus_connman.service_connect(listItem.getProperty('entry'))
 +        except DBusError as error:
-+            # ConnMan owns an in-progress connection. Leave retry to the viewer.
-+            if not oe.input_request and 'InProgress' not in error.name:
-+                ui_tools.notification(error.message, 'Network Error')
++            if oe.input_request or error.name in ('net.connman.Error.InProgress',
++                                                  'net.connman.Error.AlreadyConnected'):
++                return
++            # A late reply can race association or DHCP. Check this service,
++            # since another network (e.g. Ethernet) may already be online.
++            try:
++                state = dbus_connman.service_get_properties(entry).get('State')
++            except DBusError:
++                state = None
++            if state not in ('association', 'configuration', 'ready', 'online'):
++                ui_tools.notification(self.agent.connect_error or error.message, 'Network Error')
 +        finally:
++            self.agent.connecting = None
++            self.agent.connect_error = None
 +            oe.input_request = False
 +            try:
 +                if self.visible:
@@ -136,7 +178,7 @@ index 0b8d6f4..ab837ad 100644
          if listItem == None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
          entry = listItem.getProperty('entry')
-@@ -926,7 +887,6 @@ class connman(modules.Module):
+@@ -926,7 +900,6 @@ class connman(modules.Module):
  
      @log.log_function()
      def delete_network(self, listItem=None):
@@ -144,7 +186,22 @@ index 0b8d6f4..ab837ad 100644
          if listItem == None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
          service_path = listItem.getProperty('entry')
-@@ -1019,7 +979,7 @@ class Agent(dbus_connman.Agent):
+@@ -1003,8 +976,14 @@ class connman(modules.Module):
+
+
+ class Agent(dbus_connman.Agent):
++    connecting = None
+
+     def report_error(self, path, error):
++        # ConnMan reports the specific cause before failing Connect. Let
++        # the caller show it once, after reconciling the final state.
++        if path == self.connecting:
++            self.connect_error = error
++            return
+         oe.input_request = False
+         ui_tools.notification(error)
+
+@@ -1019,7 +998,7 @@ class Agent(dbus_connman.Agent):
          }
          for field, label in input_fields.items():
              if field in fields:
@@ -153,7 +210,7 @@ index 0b8d6f4..ab837ad 100644
                  xbmcKeyboard.doModal()
                  if xbmcKeyboard.isConfirmed() and xbmcKeyboard.getText():
                      response[field] = xbmcKeyboard.getText()
-@@ -1045,12 +1005,12 @@ class Listener(dbus_connman.Listener):
+@@ -1045,12 +1024,12 @@ class Listener(dbus_connman.Listener):
  
      @log.log_function()
      async def on_property_changed(self, name, value, path):
@@ -168,7 +225,7 @@ index 0b8d6f4..ab837ad 100644
              if oe.winOeMain.lastMenu == 1:
                  oe.winOeMain.lastMenu = -1
                  oe.winOeMain.onFocus(oe.winOeMain.guiMenList)
-@@ -1059,7 +1019,7 @@ class Listener(dbus_connman.Listener):
+@@ -1059,7 +1038,7 @@ class Listener(dbus_connman.Listener):
  
      @log.log_function()
      async def on_services_changed(self, services, removed):

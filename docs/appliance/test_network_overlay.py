@@ -1,17 +1,44 @@
 """Exercise the patched ConnMan connect callback without a Wi-Fi radio or a Kodi profile."""
 import ast
+import asyncio
 from pathlib import Path
 import sys
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock
+
+
+def load(path, name, env, cls=None):
+    # Importing the add-on would register a real D-Bus agent.
+    node = ast.parse(path.read_text(), filename=str(path))
+    if cls:
+        node = next(c for c in node.body if isinstance(c, ast.ClassDef) and c.name == cls)
+    method = next(f for f in node.body if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))
+                  and f.name == name)
+    method.decorator_list = []
+    exec(compile(ast.Module([method], []), str(path), "exec"), env)
+    return env[name]
+
+
+def check_timeout(lib):
+    interface = SimpleNamespace(Connect=AsyncMock(return_value=[]))
+    proxy = AsyncMock(return_value=interface)
+    bus = {"net.connman": {"/synthetic/service": SimpleNamespace(get_async_interface=proxy)}}
+    call = load(lib / "dbus_utils.py", "call_async_method",
+                dict(BUS=bus, dbussy=SimpleNamespace(DBUS=SimpleNamespace(TIMEOUT_USE_DEFAULT=-1)),
+                     convert_from_dbussy=lambda data: data))
+    connect = load(lib / "dbus_connman.py", "service_connect",
+                   dict(BUS_NAME="net.connman", INTERFACE_SERVICE="net.connman.Service",
+                        dbus_utils=SimpleNamespace(run_method=call)))
+    asyncio.run(connect("/synthetic/service"))
+    assert 240 < proxy.await_args.kwargs["timeout"] < 300
+    interface.Connect.assert_awaited_once_with()
+    asyncio.run(call("net.connman", "/synthetic/service", "other.interface", "Connect"))
+    proxy.assert_awaited_with("other.interface", timeout=-1)
 
 
 def exercise(addon):
-    # Extract only this callback. Importing the add-on would register a real D-Bus agent.
-    module = ast.parse((addon / "resources/lib/modules/connman.py").read_text())
-    cls = next(c for c in module.body if isinstance(c, ast.ClassDef) and c.name == "connman")
-    method = next(f for f in cls.body if isinstance(f, ast.FunctionDef) and f.name == "connect_network")
-    method.decorator_list = []
+    lib = addon / "resources/lib"
+    check_timeout(lib)
 
     class DBusError(Exception):
         def __init__(self, name):
@@ -21,13 +48,14 @@ def exercise(addon):
     transport, notify = Mock(), Mock()
     env = dict(dbus_connman=transport, DBusError=DBusError, oe=SimpleNamespace(input_request=False),
                ui_tools=SimpleNamespace(notification=notify))
-    exec(compile(ast.Module([method], []), "<patched ConnMan>", "exec"), env)
+    connect = load(lib / "modules/connman.py", "connect_network", env, "connman")
+    report = load(lib / "modules/connman.py", "report_error", env, "Agent")
     item = Mock()
     item.getProperty.return_value = "/synthetic/service"
-    window = SimpleNamespace(busy=False, visible=True, menu_connections=Mock())
+    window = SimpleNamespace(busy=False, visible=True, menu_connections=Mock(), agent=SimpleNamespace())
 
     def click():
-        env["connect_network"](window, item)
+        connect(window, item)
 
     def connecting(path):
         assert path == "/synthetic/service"
@@ -41,14 +69,36 @@ def exercise(addon):
     notify.assert_not_called()
     assert not window.busy
 
-    transport.service_connect.side_effect = DBusError("net.connman.Error.InvalidKey")
+    def failed(path):
+        report(window.agent, path, "invalid-key")
+        raise DBusError("net.connman.Error.Failed")
+
+    transport.service_get_properties.return_value = {"State": "failure"}
+    transport.service_connect.side_effect = failed
     click()
-    notify.assert_called_once()
+    notify.assert_called_once_with("invalid-key", "Network Error")
+    notify.reset_mock()
     transport.service_connect.side_effect = None
     click()
     assert transport.service_connect.call_count == 3
     assert not window.busy and window.menu_connections.call_count == 3
-    print("PASS: duplicate OK, InProgress, failed password and successful manual retry")
+
+    transport.service_connect.side_effect = DBusError("org.freedesktop.DBus.Error.NoReply")
+    for state in ("association", "configuration", "ready", "online"):
+        transport.service_get_properties.return_value = {"State": state}
+        click()
+        transport.service_get_properties.assert_called_with("/synthetic/service")
+    transport.service_get_properties.return_value = {"State": "idle"}
+    transport.service_connect.side_effect = DBusError("net.connman.Error.AlreadyConnected")
+    click()
+    transport.service_connect.side_effect = DBusError("net.connman.Error.Failed")
+    env["oe"].input_request = True  # The keyboard agent aborted.
+    click()
+    assert not env["oe"].input_request
+    notify.assert_not_called()
+    click()
+    notify.assert_called_once_with("net.connman.Error.Failed", "Network Error")
+    print("PASS: timeout, duplicate OK, connection states, cancellation, failed password and retry")
 
 
 if __name__ == "__main__":

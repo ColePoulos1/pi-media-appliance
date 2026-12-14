@@ -16,6 +16,9 @@
 #include "utils/Variant.h"
 
 #include <atomic>
+#include <chrono>
+#include <map>
+#include <set>
 
 class CGUIWindowHome :
       public CGUIWindow,
@@ -38,7 +41,7 @@ public:
 private:
   enum class CatalogRequest
   {
-    Trending,
+    Shelf,
     Search,
     More,
     Show,
@@ -49,7 +52,14 @@ private:
 
   void OnDeinitWindow(int nextWindowID) override;
   void ShowHomeFeed();
+  void RestoreBrowseFocus();
   void ShowTitles();
+  void BindShelf(int control, const CFileItemList& cards);
+  void BindCatalogShelf(int control);
+  void AddCatalogCards(const CVariant& rows, CFileItemList& cards, std::set<std::string>& keys,
+                       int control, bool browsing);
+  void RequestNextShelf();
+  void CancelShelves();
   void OpenCatalogItem(const CFileItem& item, bool favorite);
   void BrowseShow(int id);
   void OnFavoritesUpdated(const CFavouritesService::FavouritesUpdated&);
@@ -63,15 +73,15 @@ private:
   void ScanMediaFolder(std::string folder);
 
   CFileItemList m_titles;
-  CFileItemList m_favorites;
-  CFileItemList m_continue;
-  CFileItemList m_trending;
-  CVariant m_catalogTrending;
-  CVariant m_catalogSearch;
+  std::map<int, CFileItemList> m_shelves;
+  std::map<int, CVariant> m_feeds;
+  size_t m_nextShelf{0};
+  std::chrono::steady_clock::time_point m_feedExpiry{};
+  CVariant m_catalogGrid;
   CVariant m_catalogShow;
   CVariant m_catalogSeason;
   std::shared_ptr<std::atomic_bool> m_catalogRequest;
-  std::shared_ptr<std::atomic_bool> m_trendingRequest;
+  std::shared_ptr<std::atomic_bool> m_shelfRequest;
   std::string m_restoreCard;
   std::string m_showCard;
   std::string m_seasonCard;

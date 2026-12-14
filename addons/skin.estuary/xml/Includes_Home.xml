@@ -1,20 +1,85 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<variable name="ApplianceSearchLabel">
+		<value condition="!String.IsEmpty(Window.Property(ApplianceQuery))">$INFO[Window.Property(ApplianceQuery)]</value>
+		<value>$LOCALIZE[137]</value>
+	</variable>
+	<variable name="ApplianceSearchTint">
+		<value condition="Control.HasFocus(11)">FF0D0F13</value>
+		<value>white</value>
+	</variable>
+	<variable name="ApplianceSettingsTint">
+		<value condition="Control.HasFocus(14)">FF0D0F13</value>
+		<value>white</value>
+	</variable>
+	<variable name="ApplianceStatus">
+		<value condition="!String.IsEmpty(Window.Property(ApplianceImport))">$INFO[Window.Property(ApplianceImport)]</value>
+		<value condition="Player.HasMedia">$INFO[Player.Title]</value>
+	</variable>
+	<variable name="ApplianceCardArt">
+		<value condition="!String.IsEmpty(ListItem.Art(poster))">$INFO[ListItem.Art(poster)]</value>
+		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
+	</variable>
+	<variable name="ApplianceMediaIcon">
+		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),movie)">icons/sidemenu/movies.png</value>
+		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),tv)">icons/sidemenu/tv.png</value>
+		<value>icons/sidemenu/videos.png</value>
+	</variable>
 	<include name="ApplianceTitleCard">
-		<param name="width">220</param>
-		<param name="height">176</param>
 		<param name="focused">false</param>
 		<definition>
 			<control type="image">
-				<width>$PARAM[width]</width>
-				<height>$PARAM[height]</height>
-				<texture colordiffuse="332E5364">colors/white.png</texture>
+				<width>224</width>
+				<height>336</height>
+				<texture colordiffuse="FF202631">colors/white.png</texture>
+				<visible>!String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
 			<control type="image">
-				<width>$PARAM[width]</width>
-				<height>$PARAM[height]</height>
-				<texture fallback="DefaultVideo.png" background="true">$VAR[ApplianceCardArt]</texture>
-				<aspectratio>keep</aspectratio>
+				<left>48</left>
+				<top>104</top>
+				<width>128</width>
+				<height>128</height>
+				<texture colordiffuse="FF9FAEC4">$VAR[ApplianceMediaIcon]</texture>
+				<visible>!String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+			</control>
+			<control type="image">
+				<width>224</width>
+				<height>336</height>
+				<texture background="true">$VAR[ApplianceCardArt]</texture>
+				<aspectratio>scale</aspectratio>
+				<visible>!String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+			</control>
+			<control type="image">
+				<left>14</left>
+				<top>48</top>
+				<width>196</width>
+				<height>196</height>
+				<texture>buttons/roundbutton-fo.png</texture>
+				<visible>$PARAM[focused] + String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+			</control>
+			<control type="image">
+				<left>22</left>
+				<top>56</top>
+				<width>180</width>
+				<height>180</height>
+				<texture colordiffuse="FF292C32">buttons/roundbutton-fo.png</texture>
+				<visible>String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+			</control>
+			<control type="image">
+				<left>76</left>
+				<top>142</top>
+				<width>72</width>
+				<height>8</height>
+				<texture>colors/white.png</texture>
+				<visible>String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+			</control>
+			<control type="image">
+				<left>108</left>
+				<top>110</top>
+				<width>8</width>
+				<height>72</height>
+				<texture>colors/white.png</texture>
+				<visible>String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
 			<control type="image">
 				<top>6</top>
@@ -25,58 +90,82 @@
 				<visible>String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
 			</control>
 			<control type="image">
-				<width>$PARAM[width]</width>
-				<height>$PARAM[height]</height>
-				<texture border="8" colordiffuse="button_focus">buttons/thumbnail_focused.png</texture>
-				<visible>$PARAM[focused]</visible>
+				<width>224</width>
+				<height>336</height>
+				<texture border="8">buttons/thumbnail_focused.png</texture>
+				<visible>$PARAM[focused] + !String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
 			<control type="label">
-				<top>$PARAM[height]</top>
-				<width>$PARAM[width]</width>
-				<height>42</height>
-				<font>font20_title</font>
+				<top>338</top>
+				<width>224</width>
+				<height>44</height>
+				<font>font25_narrow</font>
+				<textcolor>FFBBC1CC</textcolor>
+				<scroll>false</scroll>
+				<visible>![$PARAM[focused]] + !String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 				<align>center</align>
+				<aligny>center</aligny>
 				<label>$INFO[ListItem.Label]</label>
+			</control>
+			<control type="label">
+				<top>338</top>
+				<width>224</width>
+				<height>44</height>
+				<font>font25_title</font>
+				<visible>$PARAM[focused] + !String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+				<scroll>true</scroll>
+				<scrollspeed>55</scrollspeed>
+				<align>center</align>
+				<aligny>center</aligny>
+				<label>$INFO[ListItem.Label]</label>
+			</control>
+			<control type="label">
+				<top>218</top>
+				<width>224</width>
+				<height>44</height>
+				<font>font25_title</font>
+				<align>center</align>
+				<aligny>center</aligny>
+				<label>$INFO[ListItem.Label]</label>
+				<visible>String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
 		</definition>
 	</include>
-	<variable name="ApplianceCardArt">
-		<value condition="!String.IsEmpty(ListItem.Property(ApplianceSectionLink))">overlays/arrowright.png</value>
-		<value condition="!String.IsEmpty(ListItem.Art(poster))">$INFO[ListItem.Art(poster)]</value>
-		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
-		<value>$INFO[ListItem.Icon]</value>
-	</variable>
+	<include name="ApplianceCardLayouts">
+		<definition>
+			<itemlayout width="250" height="400">
+				<include>ApplianceTitleCard</include>
+			</itemlayout>
+			<focusedlayout width="250" height="400">
+				<include content="ApplianceTitleCard">
+					<param name="focused" value="Control.HasFocus($PARAM[id])" />
+				</include>
+			</focusedlayout>
+		</definition>
+	</include>
 	<include name="ApplianceShelf">
 		<definition>
-			<control type="group">
-				<top>$PARAM[top]</top>
-				<visible>$PARAM[visible]</visible>
+			<control type="group" id="1$PARAM[id]">
+				<width>1750</width>
+				<height>452</height>
+				<visible>Integer.IsGreater(Container($PARAM[id]).NumItems,0)</visible>
 				<control type="label">
-					<height>40</height>
+					<width>1724</width>
+					<height>44</height>
 					<label>$LOCALIZE[$PARAM[label]]</label>
-					<font>font30_title</font>
-				</control>
-				<control type="label">
-					<top>60</top>
-					<height>50</height>
-					<label>$PARAM[empty]</label>
-					<visible>!Integer.IsGreater(Container($PARAM[id]).NumItems,0)</visible>
+					<font>font32_title</font>
 				</control>
 				<control type="list" id="$PARAM[id]">
-					<top>45</top>
-					<width>1760</width>
-					<height>218</height>
+					<top>58</top>
+					<width>1750</width>
+					<height>394</height>
+					<scrolltime tween="cubic" easing="out">180</scrolltime>
 					<orientation>horizontal</orientation>
 					<onleft>noop</onleft>
 					<onright>noop</onright>
-					<itemlayout width="235" height="218">
-						<include>ApplianceTitleCard</include>
-					</itemlayout>
-					<focusedlayout width="235" height="218">
-						<include content="ApplianceTitleCard">
-							<param name="focused" value="Control.HasFocus($PARAM[id])" />
-						</include>
-					</focusedlayout>
+					<include content="ApplianceCardLayouts">
+						<param name="id" value="$PARAM[id]" />
+					</include>
 				</control>
 			</control>
 		</definition>

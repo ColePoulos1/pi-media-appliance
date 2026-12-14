@@ -24242,8 +24242,40 @@ msgctxt "#42087"
 msgid "TMDB is unavailable. Try searching again."
 msgstr ""
 
-msgctxt "#42088"
-msgid "More search results"
+msgctxt "#42150"
+msgid "Popular movies"
+msgstr ""
+
+msgctxt "#42151"
+msgid "Popular TV shows"
+msgstr ""
+
+msgctxt "#42152"
+msgid "Action movies"
+msgstr ""
+
+msgctxt "#42153"
+msgid "Comedies"
+msgstr ""
+
+msgctxt "#42154"
+msgid "Science fiction movies"
+msgstr ""
+
+msgctxt "#42155"
+msgid "Documentaries"
+msgstr ""
+
+msgctxt "#42156"
+msgid "Top rated movies"
+msgstr ""
+
+msgctxt "#42157"
+msgid "Top rated TV shows"
+msgstr ""
+
+msgctxt "#42158"
+msgid "Search your library or add a media folder in Settings."
 msgstr ""
 
 msgctxt "#42110"
@@ -24263,7 +24295,7 @@ msgid "Remove from Favorites"
 msgstr ""
 
 msgctxt "#42114"
-msgid "See all"
+msgid "See more"
 msgstr ""
 
 msgctxt "#42115"
