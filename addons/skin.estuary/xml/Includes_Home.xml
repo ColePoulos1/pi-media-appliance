@@ -1,5 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<include name="ApplianceBackground">
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture colordiffuse="FF142D49">colors/white.png</texture>
+		</control>
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture colordiffuse="DCFFFFFF">overlays/overlayfade.png</texture>
+		</control>
+	</include>
 	<variable name="ApplianceHeading">
 		<value condition="String.IsEqual(Window.Property(ApplianceSetupComplete),true)">$LOCALIZE[10000]</value>
 		<value>$LOCALIZE[42159]</value>
@@ -85,13 +95,47 @@
 				<texture>colors/white.png</texture>
 				<visible>String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
-			<control type="image">
-				<top>6</top>
-				<left>6</left>
-				<width>30</width>
-				<height>30</height>
-				<texture>DefaultHardDisk.png</texture>
+			<control type="group">
+				<left>10</left>
+				<top>10</top>
 				<visible>String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
+				<control type="image">
+					<left>-8</left>
+					<top>-8</top>
+					<width>64</width>
+					<height>64</height>
+					<texture colordiffuse="EB071524">buttons/roundbutton-fo.png</texture>
+				</control>
+				<control type="image">
+					<left>22</left>
+					<top>9</top>
+					<width>4</width>
+					<height>20</height>
+					<texture>colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>12</left>
+					<top>18</top>
+					<width>24</width>
+					<height>13</height>
+					<texture>overlays/arrowdown.png</texture>
+				</control>
+				<control type="image">
+					<left>12</left>
+					<top>34</top>
+					<width>24</width>
+					<height>4</height>
+					<texture>colors/white.png</texture>
+				</control>
+			</control>
+			<control type="progress">
+				<top>336</top>
+				<width>224</width>
+				<height>6</height>
+				<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
+				<midtexture colordiffuse="FF55C7FF">colors/white.png</midtexture>
+				<info>ListItem.PercentPlayed</info>
+				<visible>String.IsEqual(ListItem.Property(ApplianceProgress),true)</visible>
 			</control>
 			<control type="image">
 				<width>224</width>
@@ -100,7 +144,7 @@
 				<visible>$PARAM[focused] + !String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
 			<control type="label">
-				<top>338</top>
+				<top>344</top>
 				<width>224</width>
 				<height>44</height>
 				<font>font25_narrow</font>
@@ -112,7 +156,7 @@
 				<label>$INFO[ListItem.Label]</label>
 			</control>
 			<control type="label">
-				<top>338</top>
+				<top>344</top>
 				<width>224</width>
 				<height>44</height>
 				<font>font25_title</font>

@@ -59,7 +59,7 @@ protected:
   void Update(const std::string &strDirectory);
   bool HaveDiscOrConnection( int iDriveType );
   bool OnPopupMenu(int iItem);
-  void OnAddNetworkLocation();
+  void OnAddNetworkLocation(std::string path = {});
   void OnAddMediaSource();
   void OnEditMediaSource(CFileItem* pItem);
   CGUIControl *GetFirstFocusableControl(int id) override;

@@ -473,6 +473,39 @@ TEST(TestAppliancePlayback, AcceptsOnlyVerifiedEpisodeAndKeepsExactFileBytes)
   EXPECT_TRUE(SelectFile(pack, episode).isNull());
 }
 
+TEST(TestAppliancePlayback, AcceptsMissingEpisodeTitleOnlyWithExactShowAndMarker)
+{
+  CVariant episode;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({"episode":"s01e02","title":"Return","query":"Show"})",
+                                        episode));
+  CVariant pack;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"id":0,"name":"Other.Show.S01E02.1080p.mkv"},
+    {"id":1,"name":"Show.S01E02-E03.WEB-DL.mkv"},
+    {"id":2,"name":"Show.1x02.Arrival.1080p.mkv"},
+    {"id":3,"name":"Show.S01E03.720p.mkv"},
+    {"id":4,"name":"Show/Season 1/02.mkv"},
+    {"id":5,"name":"Show/Season 2/S01E02.mkv"},
+    {"id":6,"name":"S01E02.mkv"},
+    {"id":8,"name":"Show.S01E02.1080p.Sample.mkv"},
+    {"id":9,"name":"Sample/Show.S01E02.1080p.mkv"}
+  ])", pack));
+  EXPECT_TRUE(SelectFile(pack, episode).isNull());
+  CVariant file;
+  file["id"] = 7;
+  for (const auto* name : {"Show.S01E02.1080p.WEB-DL.mkv", "Show/Season 1/S01E02.mkv",
+                           "Show.1x02.720p.mkv"})
+  {
+    file["name"] = name;
+    auto files = pack;
+    files.push_back(file);
+    EXPECT_EQ(SelectFile(files, episode)["id"].asInteger(-1), 7) << name;
+    file["name"] = "Show.S01E02.Return.mkv";
+    files.push_back(file);
+    EXPECT_TRUE(SelectFile(files, episode).isNull());
+  }
+}
+
 TEST(TestAppliancePlayback, MovieIdentityDoesNotDependOnMemberBytes)
 {
   CVariant movie;
@@ -544,11 +577,13 @@ TEST(TestAppliancePlayback, KeepsDistinctLocalFilesInIndexOrder)
   ASSERT_TRUE(CJSONVariantParser::Parse(R"({"local":["smb://example.invalid/test/one.mkv",
     "https://example.invalid/not-local.mkv", "smb://example.invalid/test/sub/../one.mkv",
     {"path":"/test/two.mkv","bytes":42,"format":"1080p WEB-DL H264"},
-    {"path":"/test/3d.mkv","is3D":true}, "relative.mkv"]})",
+    {"path":"/test/3d.mkv","is3D":true}, "relative.mkv",
+    "nfs://example.invalid/share/three.mpg"]})",
                                         entry));
   const Title title{"/test/anchor.mkv", "movie:tmdb:900000001", {}};
   const auto ranked = RankFiles(LocalFiles(entry, title), {title.key}, {}, {});
-  ASSERT_EQ(ranked.size(), 2u);
+  ASSERT_EQ(ranked.size(), 3u);
+  EXPECT_EQ(ranked[2].file.localPath, "nfs://example.invalid/share/three.mpg");
   EXPECT_EQ(ranked[0].file.localPath, "smb://example.invalid/test/one.mkv");
   EXPECT_EQ(ranked[1].file.localPath, "/test/two.mkv");
   EXPECT_EQ(ranked[1].file.evidence.front().size.bytes, 42u);

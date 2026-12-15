@@ -36,8 +36,29 @@ def check_timeout(lib):
     proxy.assert_awaited_with("other.interface", timeout=-1)
 
 
+def check_connections_menu(lib):
+    tree = ast.parse((lib / "modules/connman.py").read_text())
+    cls = next(c for c in tree.body if isinstance(c, ast.ClassDef) and c.name == "connman")
+    menu = next(ast.literal_eval(node.value) for node in cls.body
+                if isinstance(node, ast.Assign) and node.targets[0].id == "menu")
+    oe = Mock(dictModules={"connman": SimpleNamespace(ENABLED=True, menu=menu),
+                           "system": SimpleNamespace(ENABLED=True, menu={"1": menu["3"]})},
+              listObject={"list": 1100, "netlist": 1200})
+    init = load(lib / "oeWindows.py", "onInit", dict(oe=oe, log=Mock()), "mainWindow")
+    window = Mock(isChild=False, network_only=True)
+    init(window)
+    window.addMenuItem.assert_called_once()
+    label, props = window.addMenuItem.call_args.args
+    assert label == 32100 and props["menuLoader"] == "menu_connections"
+    window.network_only = False
+    window.addMenuItem.reset_mock()
+    init(window)
+    assert window.addMenuItem.call_count == 3
+
+
 def exercise(addon):
     lib = addon / "resources/lib"
+    check_connections_menu(lib)
     check_timeout(lib)
 
     class DBusError(Exception):
@@ -98,7 +119,7 @@ def exercise(addon):
     notify.assert_not_called()
     click()
     notify.assert_called_once_with("net.connman.Error.Failed", "Network Error")
-    print("PASS: timeout, duplicate OK, connection states, cancellation, failed password and retry")
+    print("PASS: connections menu, timeout, duplicate OK, connection states, cancellation, failed password and retry")
 
 
 if __name__ == "__main__":

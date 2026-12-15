@@ -4246,7 +4246,7 @@
         </setting>
         <setting id="screensaver.time" type="integer" label="355" help="36129">
           <level>0</level>
-          <default>3</default>
+          <default>15</default>
           <constraints>
             <minimum>1</minimum>
             <step>1</step>
@@ -4273,7 +4273,7 @@
         <group id="3" label="157">
           <setting id="screensaver.usedimonpause" type="boolean" label="22014" help="36134">
             <level>1</level>
-            <default>true</default>
+            <default>false</default>
             <dependencies>
               <dependency type="enable">
                 <and>

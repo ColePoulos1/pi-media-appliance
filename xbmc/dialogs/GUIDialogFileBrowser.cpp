@@ -357,7 +357,16 @@ void CGUIDialogFileBrowser::Update(const std::string &strDirectory)
     CFileItemList items;
     std::string strParentPath;
 
-    if (!m_rootDir.GetDirectory(pathToUrl, items, m_useFileDirectories, false))
+    const bool listed = m_rootDir.GetDirectory(pathToUrl, items, m_useFileDirectories, false);
+    // Broadcast discovery can fail on a perfectly reachable network. Offer the
+    // same manual connection dialog as "Add network location" when allowed.
+    if ((!listed || items.IsEmpty()) && (strDirectory == "smb://" || strDirectory == "nfs://") &&
+        m_vecItems->Contains("net://"))
+    {
+      OnAddNetworkLocation(strDirectory);
+      return;
+    }
+    if (!listed)
     {
       CLog::Log(LOGERROR, "CGUIDialogFileBrowser::GetDirectory({}) failed",
                 pathToUrl.GetRedacted());
@@ -884,10 +893,8 @@ void CGUIDialogFileBrowser::SetSources(const VECSOURCES &shares)
   m_rootDir.SetSources(m_shares);
 }
 
-void CGUIDialogFileBrowser::OnAddNetworkLocation()
+void CGUIDialogFileBrowser::OnAddNetworkLocation(std::string path)
 {
-  // ok, fire up the network location dialog
-  std::string path;
   if (CGUIDialogNetworkSetup::ShowAndGetNetworkAddress(path))
   {
     // verify the path by doing a GetDirectory.

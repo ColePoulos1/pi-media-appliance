@@ -176,6 +176,34 @@ CNetworkServices::~CNetworkServices()
 #endif // HAS_WEB_SERVER
 }
 
+#ifdef HAS_WEB_SERVER
+namespace
+{
+// The Home enable action is itself the opt-in. Only suppress confirmations for
+// its synchronous setting callbacks, never for other clients or Settings.
+thread_local bool enablingApplianceRemote{false};
+}
+#endif
+
+bool CNetworkServices::EnableApplianceRemote()
+{
+#ifdef HAS_WEB_SERVER
+  struct RemoteOptIn
+  {
+    RemoteOptIn() { enablingApplianceRemote = true; }
+    ~RemoteOptIn() { enablingApplianceRemote = false; }
+  } optIn;
+
+  if (!m_settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION, false) ||
+      !m_settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, true))
+    return false;
+  if (m_settings->Save())
+    return true;
+  m_settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, false);
+#endif
+  return false;
+}
+
 bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& setting)
 {
   if (setting == NULL)
@@ -191,6 +219,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
       (!m_settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVER) ||
        (m_settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVER) &&
         !m_settings->GetString(CSettings::SETTING_SERVICES_WEBSERVERPASSWORD).empty())) &&
+      !enablingApplianceRemote &&
       HELPERS::ShowYesNoDialogText(19098, 36634) != DialogResponse::CHOICE_YES)
   {
     // Leave it as-is
@@ -228,7 +257,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
       }
 
       // Ask for confirmation when enabling the web server
-      if (settingId == CSettings::SETTING_SERVICES_WEBSERVER &&
+      if (settingId == CSettings::SETTING_SERVICES_WEBSERVER && !enablingApplianceRemote &&
           HELPERS::ShowYesNoDialogText(19098, 36632) != DialogResponse::CHOICE_YES)
       {
         // Revert change, do not start server

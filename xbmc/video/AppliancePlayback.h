@@ -253,7 +253,8 @@ Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
 bool HasDownloadedCopy(const Title& title);
 std::set<int> DownloadedSeasons(int64_t showId);
-std::set<std::string> ImportMediaFolder(const std::string& folder, const std::string& root);
+std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,
+                                                     const std::string& root);
 CVariant MediaFolders();
 bool RemoveMediaFolder(const std::string& folder);
 bool MatchMediaFile(const std::string& folder, const std::string& path, const Title& title);

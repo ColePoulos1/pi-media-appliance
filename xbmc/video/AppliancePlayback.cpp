@@ -82,6 +82,8 @@ constexpr char BITSEARCH[] = "https://bitsearch.eu";
 constexpr char PUBLIC_DISCOVERY[] = "https://therarbg.com";
 constexpr char TORBOX_VERIFICATION[] = "https://tor.box/link";
 constexpr char VIDEO_EXTENSIONS[] = ".mkv|.mp4|.m4v|.avi|.webm|.mov|.ts|.m2ts";
+const std::string LOCAL_VIDEO_EXTENSIONS =
+    std::string(VIDEO_EXTENSIONS) + "|.mpg|.mpeg|.mpeg4|.wmv|.asf|.flv|.m2v|.mts|.m2t|.vob|.ogv|.divx|.mxf";
 constexpr size_t MAX_RESPONSE = 2 * 1024 * 1024;
 constexpr unsigned int RELEASE_LIMIT = 50;
 constexpr unsigned int TORRENT_LIMIT = 200;
@@ -438,7 +440,13 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
 
   const size_t suffix = ReleaseSuffix(stem);
   if (suffix != std::string::npos)
+  {
+    // A clip may share the entire episode prefix with the feature.
+    static const std::regex clip(R"( (?:sample|trailer|preview)(?: |$))");
+    if (std::regex_search(stem.cbegin() + suffix, stem.cend(), clip))
+      return false;
     stem.resize(suffix);
+  }
 
   if (episode.empty())
   {
@@ -467,17 +475,29 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
   const auto series = titleWords(entry["query"].asString());
   if (series.empty())
     return false;
-  if (stem == series + " " + episode + " " + title)
+
+  const auto components = StringUtils::Split(path, '/');
+  const auto parent = components.size() < 2 ? "" : titleWords(components[components.size() - 2]);
+  if (parent == "sample" || parent == "samples" || parent == "trailers")
+    return false;
+
+  // Many releases omit the episode title entirely. Require an exact series
+  // and season/episode marker, and reject any conflicting title or range.
+  const auto season = episode.substr(1, 2);
+  const auto number = episode.substr(4);
+  const auto alternate = std::to_string(std::stoi(season)) + "x" + number;
+  const auto matchesEpisode = [&](const std::string& prefix)
+  {
+    return stem == prefix + episode || stem == prefix + episode + " " + title ||
+           stem == prefix + alternate || stem == prefix + alternate + " " + title;
+  };
+  if (matchesEpisode(series + " "))
     return true;
 
   // Packs often put the show and season in directories instead of repeating
-  // them in each file. Require the catalog episode title and explicit season.
-  const auto components = StringUtils::Split(path, '/');
+  // them in each file. Bare episode numbers still need a title and season.
   if (components.size() < 2)
     return false;
-  const auto parent = titleWords(components[components.size() - 2]);
-  const auto season = episode.substr(1, 2);
-  const auto number = episode.substr(4);
   const auto seasonLabel = "season " + std::to_string(std::stoi(season));
   const auto seasonPadded = "season " + season;
   const auto seasonCode = "s" + season;
@@ -488,7 +508,7 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
       parent == series + " " + seasonCode || parent == series + " " + seasonLabel ||
       parent == series + " " + seasonPadded;
   const bool showFolder = parent == series || seasonFolder;
-  if (showFolder && stem == episode + " " + title)
+  if (showFolder && matchesEpisode(""))
     return true;
   return seasonFolder && (stem == number + " " + title || stem == "e" + number + " " + title ||
                           stem == std::to_string(std::stoi(number)) + " " + title);
@@ -556,8 +576,9 @@ FileEvidence NameEvidence(const std::string& name, bool containsTitle)
 bool IsLocalVideo(const std::string& path, const CURL& url)
 {
   return !path.empty() && path.find('\0') == std::string::npos &&
-         (url.IsProtocol("smb") || (url.GetProtocol().empty() && CURL::IsFullPath(path))) &&
-         URIUtils::HasExtension(path, VIDEO_EXTENSIONS);
+         (url.IsProtocol("smb") || url.IsProtocol("nfs") ||
+          (url.GetProtocol().empty() && CURL::IsFullPath(path))) &&
+         URIUtils::HasExtension(path, LOCAL_VIDEO_EXTENSIONS);
 }
 
 bool NormalizeIdentity(FileIdentity& identity)
@@ -1022,6 +1043,35 @@ bool LoadNfo(const std::string& text, CVideoInfoTag& tag, const char* type)
          ValidTmdbId(tag.GetUniqueID("tmdb"));
 }
 
+// Synthesize metadata only in the private index. A TV filename can contain a
+// series ID, which must never be interpreted as an episode or movie ID.
+std::string MovieNfoFromFilename(const std::string& name)
+{
+  std::string provider, id;
+  if (!CUtil::GetFilenameIdentifier(name, provider, id) || provider != "tmdb" || !ValidTmdbId(id))
+    return {};
+
+  static const std::regex episode(R"((?:^|[^a-z0-9])(?:s[0-9]+|[0-9]+x[0-9]+|season[ ._-]*[0-9]+))",
+                                  std::regex::icase);
+  if (std::regex_search(name, episode))
+    return {};
+
+  std::string title, titleAndYear, year;
+  CUtil::CleanString(name, title, titleAndYear, year, true);
+  if (title.empty() || title.size() > 255 || year.empty())
+    return {};
+
+  CVideoInfoTag movie;
+  movie.SetTitle(title);
+  movie.SetUniqueID(id, "tmdb", true);
+  movie.SetYear(StringUtils::ToUint32(year));
+  CXBMCTinyXML document;
+  TiXmlPrinter printer;
+  if (!movie.Save(&document, "movie", false) || !document.Accept(&printer))
+    return {};
+  return printer.CStr();
+}
+
 bool SaveDocument(const std::string& path, const CVariant& document)
 {
   std::string json;
@@ -1174,17 +1224,19 @@ bool MatchMediaFile(const std::string& folder, const std::string& path, const Ti
          SaveDocument(std::string(ROOT) + "folders.json", folders);
 }
 
-std::set<std::string> ImportMediaFolder(const std::string& folder, const std::string& root)
+std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,
+                                                     const std::string& root)
 {
   const std::string library = root + "library/";
   const CURL source(folder);
-  if ((!source.GetProtocol().empty() && !source.IsProtocol("smb")) ||
+  if ((!source.GetProtocol().empty() && !source.IsProtocol("smb") && !source.IsProtocol("nfs")) ||
       !CURL::IsFullPath(folder) || !source.GetUserName().empty() || !source.GetPassWord().empty() ||
       URIUtils::PathHasParent(URIUtils::GetRealPath(folder), library))
     return {};
 
   CFileItemList first;
-  if (!XFILE::CDirectory::GetDirectory(folder, first, VIDEO_EXTENSIONS, XFILE::DIR_FLAG_NO_FILE_DIRS))
+  if (!XFILE::CDirectory::GetDirectory(folder, first, LOCAL_VIDEO_EXTENSIONS,
+                                       XFILE::DIR_FLAG_NO_FILE_DIRS))
     return {};
   CFileItemList files;
   std::vector<std::pair<CFileItemPtr, int>> entries;
@@ -1207,7 +1259,7 @@ std::set<std::string> ImportMediaFolder(const std::string& folder, const std::st
         URIUtils::PathHasParent(directory, library) || !visited.insert(directory).second)
       continue;
     CFileItemList children;
-    if (XFILE::CDirectory::GetDirectory(directory, children, VIDEO_EXTENSIONS,
+    if (XFILE::CDirectory::GetDirectory(directory, children, LOCAL_VIDEO_EXTENSIONS,
                                        XFILE::DIR_FLAG_NO_FILE_DIRS))
     {
       for (const auto& child : children)
@@ -1235,7 +1287,9 @@ std::set<std::string> ImportMediaFolder(const std::string& folder, const std::st
       continue;
 
     const auto manual = std::as_const(sourceRecord)["manual"][path].asString();
-    const std::string nfo = ReadState(URIUtils::ReplaceExtension(path, ".nfo"));
+    std::string nfo = ReadState(URIUtils::ReplaceExtension(path, ".nfo"));
+    if (nfo.empty() && manual.empty())
+      nfo = MovieNfoFromFilename(URIUtils::GetFileName(path));
     CVideoInfoTag tag;
     CVideoInfoTag show;
     Title title;
@@ -1321,7 +1375,8 @@ std::set<std::string> ImportMediaFolder(const std::string& folder, const std::st
   }
   if (sourceRecord.isNull())
     sourceRecord = CVariant(CVariant::VariantTypeObject);
-  SaveDocument(root + "folders.json", folders);
+  if (!SaveDocument(root + "folders.json", folders) || files.IsEmpty())
+    return std::nullopt;
   return scanPaths;
 }
 
@@ -2187,7 +2242,15 @@ CVariant ProviderJson(const std::string& url,
                       const char* contentType = nullptr)
 {
   const auto start = PlaybackClock::now();
-  const auto reply = Request(url, cancelled, header, post, contentType, timeoutMs, 8 * MAX_RESPONSE);
+  auto reply = Request(url, cancelled, header, post, contentType, timeoutMs, 8 * MAX_RESPONSE);
+  // One retry for a transient TorBox read timeout, still subject to the
+  // playback lookup deadline. Never repeat a possibly accepted cache add.
+  if (reply.timedOut && !cancelled && post.empty() &&
+      (failure == ProviderIssue::TorBoxUnavailable || failure == ProviderIssue::Link))
+  {
+    CLog::Log(LOGDEBUG, "Appliance: retrying timed out provider stage {}", stage);
+    reply = Request(url, cancelled, header, post, contentType, timeoutMs, 8 * MAX_RESPONSE);
+  }
   CVariant body;
   const bool parsed = CJSONVariantParser::Parse(reply.body, body);
   const auto elapsed =

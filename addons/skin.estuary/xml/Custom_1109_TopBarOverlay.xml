@@ -225,16 +225,6 @@
 			<control type="group">
 				<visible>!Window.IsVisible(extendedprogressdialog)</visible>
 				<animation effect="fade" time="150">VisibleChange</animation>
-				<control type="label">
-					<font>font_clock</font>
-					<shadowcolor>text_shadow</shadowcolor>
-					<top>0</top>
-					<right>20</right>
-					<height>200</height>
-					<width>600</width>
-					<align>right</align>
-					<label>$INFO[System.Time]</label>
-				</control>
 				<control type="grouplist">
 					<right>24</right>
 					<top>74</top>
@@ -244,21 +234,6 @@
 					<itemgap>5</itemgap>
 					<orientation>horizontal</orientation>
 					<usecontrolcoords>true</usecontrolcoords>
-					<control type="label">
-						<label>$INFO[Player.FinishTime,$LOCALIZE[31080]: ]</label>
-						<shadowcolor>text_shadow</shadowcolor>
-						<height>100</height>
-						<width>auto</width>
-						<visible>!String.isempty(Player.Duration)</visible>
-						<visible>Player.HasVideo + ![Player.HasGame | VideoPlayer.HasEpg]</visible>
-					</control>
-					<control type="label">
-						<label>$INFO[PVR.EpgEventFinishTime,$LOCALIZE[31080]: ]</label>
-						<shadowcolor>text_shadow</shadowcolor>
-						<height>100</height>
-						<width>auto</width>
-						<visible>VideoPlayer.HasEpg</visible>
-					</control>
 					<control type="image">
 						<top>2</top>
 						<left>0</left>

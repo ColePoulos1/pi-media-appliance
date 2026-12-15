@@ -256,10 +256,10 @@ index c196217..c18f757 100644
          for strModule in dictModules:
              dictModules[strModule].exit()
 diff --git a/resources/lib/oeWindows.py b/resources/lib/oeWindows.py
-index 7ec357c..f8030dc 100644
+index 7ec357c..1fee315 100644
 --- a/resources/lib/oeWindows.py
 +++ b/resources/lib/oeWindows.py
-@@ -74,6 +74,8 @@ class mainWindow(xbmcgui.WindowXMLDialog):
+@@ -74,12 +74,16 @@ class mainWindow(xbmcgui.WindowXMLDialog):
          self.setProperty('build', oe.BUILD)
          oe.winOeMain = self
          for strModule in sorted(oe.dictModules, key=lambda x: list(oe.dictModules[x].menu.keys())):
@@ -268,6 +268,14 @@ index 7ec357c..f8030dc 100644
              module = oe.dictModules[strModule]
              log.log(f'init module: {strModule}', log.DEBUG)
              if module.ENABLED:
+                 if hasattr(module, 'do_init'):
+                     Thread(target=module.do_init(), args=()).start()
+                 for men in module.menu:
++                    if getattr(self, 'network_only', False) and module.menu[men].get('menuLoader') != 'menu_connections':
++                        continue
+                     if 'listTyp' in module.menu[men] and 'menuLoader' in module.menu[men]:
+                         dictProperties = {
+                             'modul': strModule,
 diff --git a/service.py b/service.py
 index 0a8c646..3d1c2d2 100644
 --- a/service.py

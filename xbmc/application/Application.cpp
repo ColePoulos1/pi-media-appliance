@@ -561,7 +561,7 @@ bool CApplication::CreateGUI()
   else
   {
     // If OS has no screen saver, use Kodi one by default
-    screensaverModeSetting->SetDefault("screensaver.xbmc.builtin.dim");
+    screensaverModeSetting->SetDefault("screensaver.xbmc.builtin.black");
   }
 
   if (sav_res)
@@ -2377,6 +2377,20 @@ bool CApplication::PlayStack(CFileItem& item, bool bRestart)
   return PlayFile(selectedStackPart, "", true);
 }
 
+namespace
+{
+// Kodi's player busy dialog only starts once a source has been opened.
+// Keep discovery nonmodal so Stop and replacement requests still work.
+void SetApplianceLoading(bool loading)
+{
+  if (auto* gui = CServiceBroker::GetGUI())
+  {
+    if (auto* home = gui->GetWindowManager().GetWindow(WINDOW_HOME))
+      home->SetProperty("ApplianceLoading", loading);
+  }
+}
+} // namespace
+
 struct CApplication::AppliancePlayback
 {
   struct Discovery : CGUIListItem
@@ -2523,6 +2537,7 @@ void CApplication::CancelAppliancePlayback()
 {
   if (m_appliancePlayback)
   {
+    SetApplianceLoading(false);
     auto attempt = std::move(m_appliancePlayback);
     if (attempt->lookup)
       *attempt->lookup = true;
@@ -2553,6 +2568,7 @@ void CApplication::TryApplianceSource()
   if (!attempt)
     return;
 
+  SetApplianceLoading(true);
   attempt->avStarted = false;
   attempt->verifyUntil.reset();
   attempt->tracks = {};
@@ -2738,6 +2754,7 @@ void CApplication::FailApplianceSource(bool refreshLink)
 void CApplication::ShowApplianceExhaustion()
 {
   using namespace KODI::APPLIANCE;
+  SetApplianceLoading(false);
   const auto attempt = m_appliancePlayback;
   const int64_t token = m_applianceSourceToken = ++m_applianceSerial;
   if (attempt->lookup)
@@ -2862,6 +2879,7 @@ void CApplication::TryAnotherApplianceSource()
 void CApplication::AcceptApplianceSource()
 {
   using namespace KODI::APPLIANCE;
+  SetApplianceLoading(false);
   const auto attempt = m_appliancePlayback;
   attempt->avStarted = true;
   attempt->recovering = false;

@@ -55,6 +55,7 @@ public:
 
   bool StartServer(enum ESERVERS server, bool start);
 
+  bool EnableApplianceRemote();
   bool StartWebserver();
   bool IsWebserverRunning();
   bool StopWebserver();

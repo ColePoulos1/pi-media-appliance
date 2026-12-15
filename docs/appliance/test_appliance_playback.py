@@ -797,7 +797,7 @@ def home_check(userdata, port, phase):
     root = userdata / "appliance"
     folder = Path.home() / "M4 Fixture Movies"
     media = folder / "A Fixture Movie.mkv"
-    duplicate = folder / "A Fixture Movie Copy.mkv"
+    duplicate = folder / "A Fixture Movie (2026) {tmdb-900000004}.mkv"
     unmatched = folder / "Needs a match.mkv"
     title = media.stem
     if phase == "first":
@@ -810,7 +810,6 @@ def home_check(userdata, port, phase):
             f'<movie><title>{title}</title><uniqueid type="tmdb" default="true">'
             '900000004</uniqueid></movie>', encoding="utf-8")
         shutil.copyfile(media, duplicate)
-        shutil.copyfile(media.with_suffix(".nfo"), duplicate.with_suffix(".nfo"))
         shutil.copyfile(media, unmatched)
         series = folder / "Fixture Show"
         series.mkdir()
@@ -940,13 +939,17 @@ def home_check(userdata, port, phase):
             if phase == "first":
                 kodi.wait_until(lambda: kodi.visible(126))
                 kodi.navigate("Down", lambda: kodi.focused(26))
-                assert kodi.label("Container(26).NumItems") == "4"
+                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "5")
                 assert kodi.label("Container(26).ListItem.Label") == title
                 kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "See more")
                 press(26)
                 kodi.wait_until(lambda: kodi.focused(20))
                 assert kodi.label("Window.Property(ApplianceSection)") == "Local Media"
-                assert kodi.label("Container(20).NumItems") == "3"
+                assert kodi.label("Container(20).NumItems") == "4"
+                kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == unmatched.stem)
+                press(20, 12003)
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.focused(20))
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.focused(26))
                 match_file()
@@ -1078,6 +1081,21 @@ def home_check(userdata, port, phase):
                 assert abs(kodi.position(player) - 24) <= 2
                 kodi.stop(player)
                 assert provider.calls["resolve"] == 1, provider.calls
+                kodi.wait_until(lambda: kodi.window() == 10000)
+                focus_settings()
+                kodi.navigate("Down", lambda: kodi.focused(13))
+                kodi.navigate("Right", lambda: kodi.label("Container(13).ListItem.Title") == "Second")
+                assert int(kodi.label("Container(13).ListItem.PercentPlayed")) > 0
+                count = int(kodi.label("Container(13).NumItems"))
+                press(13, 12003)
+                kodi.navigate("Right", lambda: kodi.focused(17))
+                assert kodi.label("Control.GetLabel(17)").startswith("Reset progress")
+                press(17, 10000)
+                kodi.wait_until(lambda: int(kodi.label("Container(13).NumItems")) == count - 1)
+                assert kodi.label("Container(12).ListItem.Label") == "Second"
+                assert next(item for item in episodes() if item["episodeid"] == episode["episodeid"]
+                            )["resume"]["position"] == 0
+                print("Home restart: reset episode progress while preserving Saved")
                 print("Home restart: added a local copy after remote playback and resumed from Saved")
             print(f"Home {phase}: indexed movie and episodes, detail, bookmark and local-first play")
         finally:
@@ -1096,9 +1114,10 @@ def smb_folder_check(userdata, port):
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
                         "-i", "color=red:size=160x90:rate=10", "-t", "40", "-c:v", "mpeg4",
                         str(media)], check=True)
-        media.with_suffix(".nfo").write_text(
-            '<movie><title>SMB Fixture</title><uniqueid type="tmdb" default="true">'
-            '900000020</uniqueid></movie>', encoding="utf-8")
+        nested = share / "Season 1"
+        nested.mkdir(mode=0o755)
+        episode = nested / "Unmatched.S01E01.mkv"
+        shutil.copyfile(media, episode)
         config = root / "smb.conf"
         config.write_text(f"""[global]
     interfaces = lo
@@ -1174,6 +1193,27 @@ def smb_folder_check(userdata, port):
             kodi.wait_until(lambda: source in kodi.label("Control.GetLabel(412)"))
             kodi.call("Input.Left")
             kodi.wait_until(lambda: kodi.focused(413))
+            select()
+            # No metadata, history or catalog lookup is needed to browse or play a file.
+            kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "3")
+            kodi.navigate("Down", lambda: kodi.focused(26))
+            kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == episode.stem)
+            select(12003)
+            select()
+            player = kodi.start()
+            file = kodi.call("Player.GetItem", playerid=player, properties=["file"])["item"]["file"]
+            assert file == source + "Season 1/" + episode.name, file
+            kodi.stop(player)
+            kodi.call("Input.Home")
+            kodi.wait_until(lambda: kodi.window() == 10000)
+
+            media.with_suffix(".nfo").write_text(
+                '<movie><title>SMB Fixture</title><uniqueid type="tmdb" default="true">'
+                '900000020</uniqueid></movie>', encoding="utf-8")
+            folders()
+            kodi.navigate("Down", lambda: kodi.label() == source)
+            select()
+            kodi.wait_until(lambda: kodi.label() == "Rescan folder")
             select()
             kodi.wait_for("VideoLibrary.OnScanFinished", 20)
             row_path = userdata / "appliance/index/movie-tmdb-900000020.json"
@@ -1389,17 +1429,20 @@ def remote_settings_check(userdata, port, host, phase):
     if phase != "restart":
         with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
             kodi = Kodi(connection)
-            kodi.wait_until(lambda: kodi.focused(10))
-            kodi.request("Input.Select")
-            kodi.wait_until(lambda: kodi.focused(11))
+            kodi.wait_until(lambda: kodi.window() == 10000 and (kodi.focused(10) or kodi.focused(16)))
+            first_run_offer = kodi.focused(16)  # LibreELEC settings add-on installed and connected.
             assert kodi.call("Settings.SetSettingValue", setting="services.webserverport", value=web_port)
             assert_closed()
-            open_remote(kodi)
-            kodi.wait_until(lambda: kodi.label() == "Enable iOS remote")
+            kodi.navigate("Down", lambda: kodi.focused(10))
             kodi.request("Input.Select")
-            kodi.wait_until(lambda: kodi.window() == 10100)
-            kodi.navigate("Right", lambda: kodi.focused(11))
-            # The running loopback connection closes when Kodi rebinds to the LAN.
+            if first_run_offer:
+                kodi.wait_until(lambda: kodi.window() == 12000)
+                kodi.navigate("Down", lambda: kodi.label() == "Enable iOS remote")
+            else:
+                kodi.wait_until(lambda: kodi.focused(11))
+                open_remote(kodi)
+                kodi.wait_until(lambda: kodi.label() == "Enable iOS remote")
+            # One explicit enable action rebinds to the LAN and closes this connection.
             kodi.request("Input.Select")
 
     deadline = monotonic() + 10
@@ -1452,7 +1495,7 @@ def remote_settings_check(userdata, port, host, phase):
 
 def catalog_check(userdata, port):
     # Unlike trending, TMDb's single-type lists omit media_type.
-    feeds = {("/3/movie/popular", ""): 24, ("/3/tv/popular", ""): 25,
+    feeds = {("/3/discover/movie", ""): 24, ("/3/tv/popular", ""): 25,
              ("/3/discover/movie", "28"): 33, ("/3/discover/movie", "35"): 34,
              ("/3/discover/movie", "878"): 35, ("/3/discover/movie", "99"): 36,
              ("/3/movie/top_rated", ""): 37, ("/3/tv/top_rated", ""): 38}
@@ -1477,6 +1520,8 @@ def catalog_check(userdata, port):
                 card = {"id": 900001000 + 10 * feed + page, field: f"Shelf {feed} page {page}"}
                 cards = [card]
                 if feed == 24:
+                    assert params["with_original_language"] == ["en"]
+                    assert params["sort_by"] == ["popularity.desc"]
                     cards.extend({"id": 900002000 + i, "title": f"Popular {i}"} for i in range(1, 20))
                 if feed == 35:
                     cards.clear()
@@ -1498,7 +1543,7 @@ def catalog_check(userdata, port):
                                     "results": [movie, movie, show, {"media_type": "person"}]}
             else:
                 response = {"/3/movie/900000010": movie, "/3/tv/900000011": show,
-                            "/3/tv/900000011/season/1": {"episodes": episodes}}[url.path]
+                            "/3/tv/900000011/season/1": {"season_number": 1, "episodes": episodes}}[url.path]
             self.reply(200, json.dumps(response).encode(), "application/json")
 
     with (ThreadingHTTPServer(("127.0.0.1", 0), CatalogProvider) as provider,
@@ -1634,9 +1679,10 @@ def catalog_check(userdata, port):
             kodi.wait_until(lambda: kodi.label("Control.GetLabel(22)") == "Save")
             kodi.navigate("Down", lambda: kodi.focused(20))
             kodi.request("Input.Select")
-            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Arrival")
+            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "1. Arrival")
+            assert kodi.label("Window.Property(ApplianceSection)") == "Catalog Show - Season 1"
             for index, episode in enumerate(episodes):
-                focus_title(episode["name"])
+                focus_title(f"{index + 1}. {episode['name']}")
                 select(12003)
                 kodi.navigate("Right", lambda: kodi.focused(16))
                 if index == 0:
@@ -1862,7 +1908,7 @@ def run(userdata, port, measure_frames=False):
 
                     index["episode:tmdb:900000002"]["local"] = []
                     write_json(root / "index.json", index)
-                    for cancel in ("stop", "replace"):
+                    for cancel in ("stop", "back", "replace"):
                         provider.discovery_started.clear()
                         provider.release_discovery.clear()
                         provider.discovery_replied.clear()
@@ -1871,12 +1917,16 @@ def run(userdata, port, measure_frames=False):
                         listed = provider.calls["list"]
                         kodi.call("Player.Open", item={"file": str(episode)})
                         assert provider.discovery_started.wait(3)
+                        kodi.wait_until(lambda: kodi.visible(41), timeout=1)
                         if cancel == "stop":
                             kodi.call("Player.Open", item={"file": str(episode)})
                             kodi.call("Input.ExecuteAction", action="stop")
                             sleep(0.25)
+                        elif cancel == "back":
+                            kodi.call("Input.Back")
                         else:
                             player_id = kodi.play(local)
+                        kodi.wait_until(lambda: not kodi.visible(41))
                         provider.release_discovery.set()
                         assert provider.discovery_replied.wait(3)
                         sleep(0.25)
@@ -1887,7 +1937,7 @@ def run(userdata, port, measure_frames=False):
                             kodi.stop(player_id)
                         else:
                             assert kodi.call("Player.GetActivePlayers") == []
-                    print("Duplicate Play, Stop during discovery and switch to ordinary playback passed")
+                    print("Discovery spinner, duplicate Play, Stop, Back and ordinary playback passed")
                     if measure_frames:
                         clean = library / "episode-tmdb-900000003.s01e02.mkv"
                         clean.touch()
@@ -2043,7 +2093,7 @@ def cached_discovery_check(userdata, port, public=False):
     releases = {
         "a" * 40: ["Cache.Movie.2026.1080p.WEB-DL.mkv"],
         "b" * 40: ["Cache.Show.S01E02.Wrong.mkv", "Cache.Show.S01E03.Return.mkv",
-                   "Cache.Show.S01E02.Return.720p.WEB-DL.mkv"],
+                   "Cache.Show.S01E02.720p.WEB-DL.mkv"],
         "c" * 40: ["Cold.Movie.1080p.WEB-DL.mkv"],
         "d" * 40: ["Double.Show.S01E02.Return.mkv", "second/Double.Show.S01E02.Return.mkv"],
         "e" * 40: ["Cache.Show.S01E02.Return.1080p.WEB-DL.mkv"],
@@ -2111,6 +2161,11 @@ def cached_discovery_check(userdata, port, public=False):
             elif url.path.endswith("/checkcached"):
                 assert query["list_files"] == ["true"] and query["format"] == ["object"]
                 assert len(query["hash"]) == len(set(query["hash"]))
+                if public and "b" * 40 in query["hash"]:
+                    self.server.calls["episode-cache"] += 1
+                    if self.server.calls["episode-cache"] == 1:
+                        sleep(6)  # First GET exceeds the provider timeout.
+                        return
                 self.json_reply({hash_: cache[hash_] for hash_ in query["hash"] if hash_ in cache})
             elif url.path.endswith("/mylist"):
                 if "id" in query:
@@ -2186,6 +2241,7 @@ def cached_discovery_check(userdata, port, public=False):
                 assert additions == [digit * 40 for digit in "aeb"], additions
                 assert resolutions == [(1, 20), (1, 20), (3, 22)], resolutions
                 if public:
+                    assert provider.calls["episode-cache"] == 2
                     assert queries == [("900000051", ""), ("900000055", "2"), ("900000055", "")]
                 else:
                     assert queries[:3] == ["Cache Movie (2026)", "Cache Show s01e02", "Cache Show s01"]

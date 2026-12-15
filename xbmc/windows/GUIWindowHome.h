@@ -29,6 +29,7 @@ public:
   CGUIWindowHome(void);
   ~CGUIWindowHome(void) override;
   void OnInitWindow() override;
+  void FrameMove() override;
   void Announce(ANNOUNCEMENT::AnnouncementFlag flag,
                 const std::string& sender,
                 const std::string& message,
@@ -76,6 +77,7 @@ private:
   std::map<int, CFileItemList> m_shelves;
   std::map<int, CVariant> m_feeds;
   size_t m_nextShelf{0};
+  bool m_feedFailed{false};
   std::chrono::steady_clock::time_point m_feedExpiry{};
   CVariant m_catalogGrid;
   CVariant m_catalogShow;

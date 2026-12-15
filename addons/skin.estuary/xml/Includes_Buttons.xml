@@ -258,6 +258,10 @@
 		</definition>
 	</include>
 	<include name="InfoDialogButton">
+		<param name="icon_x">108</param>
+		<param name="icon_y">16</param>
+		<param name="icon_width">48</param>
+		<param name="icon_height">76</param>
 		<param name="width">264</param>
 		<param name="onclick_1_condition">true</param>
 		<param name="onclick_2_condition">true</param>
@@ -272,9 +276,10 @@
 				<texturenofocus border="21">buttons/button-nofo.png</texturenofocus>
 				<textoffsetx>22</textoffsetx>
 				<textoffsety>78</textoffsety>
-				<radioposx>108</radioposx>
-				<radioposy>16</radioposy>
-				<radiowidth>48</radiowidth>
+				<radioposx>$PARAM[icon_x]</radioposx>
+				<radioposy>$PARAM[icon_y]</radioposy>
+				<radiowidth>$PARAM[icon_width]</radiowidth>
+				<radioheight>$PARAM[icon_height]</radioheight>
 				<font>font12</font>
 				<textureradioonfocus colordiffuse="D0FFFFFF">$PARAM[icon]</textureradioonfocus>
 				<textureradioonnofocus colordiffuse="D0FFFFFF">$PARAM[icon]</textureradioonnofocus>

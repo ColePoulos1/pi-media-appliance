@@ -88,6 +88,7 @@ using namespace KODI::MESSAGING;
 #define CONTROL_BTN_MANAGE_VIDEO_EXTRAS 15
 
 #define CONTROL_BTN_APPLIANCE_FAVORITE 16
+#define CONTROL_BTN_APPLIANCE_RESET 17
 
 #define CONTROL_LIST                50
 
@@ -134,6 +135,13 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
       int iControl = message.GetSenderId();
+      if (iControl == CONTROL_BTN_APPLIANCE_RESET &&
+          m_movieItem->GetProperty("ApplianceResume").asBoolean())
+      {
+        CVideoLibraryQueue::GetInstance().ResetResumePoint(std::make_shared<CFileItem>(*m_movieItem));
+        Close();
+        return true;
+      }
       if (iControl == CONTROL_BTN_APPLIANCE_FAVORITE)
       {
         if (const auto favorite = KODI::APPLIANCE::FavoriteTarget(*m_movieItem))
@@ -552,6 +560,7 @@ void CGUIDialogVideoInfo::Update()
   const bool resumable = m_movieItem->GetVideoInfoTag()->GetResumePoint().IsPartWay();
   m_movieItem->SetProperty("ApplianceResume",
                            resumable && !KODI::APPLIANCE::GetTitle(*m_movieItem).key.empty());
+  SetProperty("ApplianceCanReset", m_movieItem->GetProperty("ApplianceResume"));
   if (resumable)
     CONTROL_ENABLE(CONTROL_BTN_RESUME);
   else

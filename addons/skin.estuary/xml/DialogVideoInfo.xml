@@ -4,11 +4,9 @@
 	<onload>SetProperty(infobackground,$ESCINFO[ListItem.Art(fanart)],home)</onload>
 	<onunload>ClearProperty(infobackground,home)</onunload>
 	<controls>
-		<control type="image">
-			<width>100%</width>
-			<height>100%</height>
-			<texture>colors/black.png</texture>
-			<visible>String.IsEqual(Window.Property(ApplianceTitle),true)</visible>
+		<control type="group">
+			<visible>String.IsEqual(Window.Property(ApplianceTitle),true) | String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
+			<include>ApplianceBackground</include>
 		</control>
 		<control type="group">
 			<centertop>50%</centertop>
@@ -547,10 +545,19 @@
 					</include>
 					<include content="InfoDialogButton">
 						<param name="id" value="16" />
-						<param name="width" value="370" />
+						<param name="icon_x" value="88" />
+						<param name="icon_y" value="9" />
+						<param name="icon_width" value="88" />
+						<param name="icon_height" value="88" />
 						<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
 						<param name="label" value="$INFO[Window.Property(ApplianceFavoriteLabel)]" />
 						<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceFavoriteLabel))" />
+					</include>
+					<include content="InfoDialogButton">
+						<param name="id" value="17" />
+						<param name="icon" value="icons/infodialogs/update.png" />
+						<param name="label" value="$LOCALIZE[42180]" />
+						<param name="visible" value="String.IsEqual(Window.Property(ApplianceCanReset),true)" />
 					</include>
 					<include content="InfoDialogButton">
 						<param name="id" value="11" />

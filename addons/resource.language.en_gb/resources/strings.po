@@ -24282,6 +24282,10 @@ msgctxt "#42159"
 msgid "Initial Setup"
 msgstr ""
 
+msgctxt "#42180"
+msgid "Reset progress"
+msgstr ""
+
 msgctxt "#42160"
 msgid "Local Media"
 msgstr ""

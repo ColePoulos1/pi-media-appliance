@@ -8,11 +8,13 @@
 
 #include "GUIWindowHome.h"
 
+#include "GUIUserMessages.h"
 #include "PasswordManager.h"
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "addons/AddonManager.h"
 #include "addons/Scraper.h"
+#include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "dialogs/GUIDialogContextMenu.h"
@@ -33,6 +35,7 @@
 #include "interfaces/AnnouncementManager.h"
 #include "interfaces/builtins/Builtins.h"
 #include "network/Network.h"
+#include "network/NetworkServices.h"
 #include "profiles/ProfileManager.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/Settings.h"
@@ -57,6 +60,7 @@
 #include <algorithm>
 #include <array>
 #include <mutex>
+#include <optional>
 
 namespace
 {
@@ -84,7 +88,7 @@ struct Feed
 // Single-media TMDB endpoints omit media_type. Keep their type with the route
 // so both the preview and subsequent pages use the same title identity.
 constexpr std::array FEEDS{
-    Feed{24, 42150, "/movie/popular", "movie"},
+    Feed{24, 42150, "/discover/movie?sort_by=popularity.desc&with_original_language=en", "movie"},
     Feed{25, 42151, "/tv/popular", "tv"},
     Feed{TRENDING, 42085, "/trending/all/day", ""},
     Feed{33, 42152, "/discover/movie?with_genres=28", "movie"},
@@ -136,6 +140,31 @@ void OpenNetworkSettings()
   CBuiltins::GetInstance().Execute("RunScript(service.libreelec.settings,network)");
 }
 
+void ShowRemoteConnection(bool enable)
+{
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  const auto* connection = CServiceBroker::GetNetwork().GetFirstConnectedInterface();
+  const auto address = connection ? connection->GetCurrentIPAddress() : std::string{};
+  if (address.empty())
+  {
+    CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42078});
+    return;
+  }
+
+  if (enable && !CServiceBroker::GetNetwork().GetServices().EnableApplianceRemote())
+  {
+    CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
+    return;
+  }
+
+  const auto tcpPort = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_jsonTcpPort;
+  CGUIDialogOK::ShowAndGetInput(
+      CVariant{42073},
+      CVariant{StringUtils::Format(g_localizeStrings.Get(42079), address,
+                                   settings->GetInt(CSettings::SETTING_SERVICES_WEBSERVERPORT),
+                                   tcpPort)});
+}
+
 void OpenRemoteSettings()
 {
   auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
@@ -158,37 +187,14 @@ void OpenRemoteSettings()
     return;
   }
 
-  const auto* connection = CServiceBroker::GetNetwork().GetFirstConnectedInterface();
-  const auto address = connection ? connection->GetCurrentIPAddress() : std::string{};
-  if (address.empty())
-  {
-    CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42078});
-    return;
-  }
-
-  if (settings->GetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION) &&
-      !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVERAUTHENTICATION, false))
-    return;
-  if (!enabled && !settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, true))
-    return;
-  if (!settings->Save())
-  {
-    settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, false);
-    CGUIDialogOK::ShowAndGetInput(CVariant{42073}, CVariant{42032});
-    return;
-  }
-
-  const auto tcpPort = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_jsonTcpPort;
-  CGUIDialogOK::ShowAndGetInput(
-      CVariant{42073},
-      CVariant{StringUtils::Format(g_localizeStrings.Get(42079), address,
-                                   settings->GetInt(CSettings::SETTING_SERVICES_WEBSERVERPORT),
-                                   tcpPort)});
+  ShowRemoteConnection(!enabled);
 }
 
 void OfferRemoteSetup()
 {
-  if (!HasNetworkSettings() || !CServiceBroker::GetNetwork().IsConnected())
+  if (!HasNetworkSettings() || !CServiceBroker::GetNetwork().IsConnected() ||
+      CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+          CSettings::SETTING_SERVICES_WEBSERVER))
     return;
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
       WINDOW_DIALOG_SELECT);
@@ -198,7 +204,7 @@ void OfferRemoteSetup()
   dialog->Add(g_localizeStrings.Get(42075));
   dialog->Open();
   if (dialog->IsConfirmed() && dialog->GetSelectedItem() == 1)
-    OpenRemoteSettings();
+    ShowRemoteConnection(true);
 }
 
 void EditAppliancePreferences(CGUIDialogSelect& dialog,
@@ -259,7 +265,7 @@ void EditAppliancePreferences(CGUIDialogSelect& dialog,
 struct FolderImport : public CGUIListItem
 {
   std::string root;
-  std::set<std::string> paths;
+  std::optional<std::set<std::string>> paths;
 };
 
 struct CatalogResult : public CGUIListItem
@@ -287,6 +293,12 @@ CGUIWindowHome::~CGUIWindowHome(void)
 
 bool CGUIWindowHome::OnAction(const CAction &action)
 {
+  if ((action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU) &&
+      GetProperty("ApplianceLoading").asBoolean())
+  {
+    g_application.StopPlaying();
+    return true;
+  }
   if (!m_titleView && !m_catalogShow.isObject() && GetProperty("ApplianceSetupComplete").asBoolean() &&
       (action.GetID() == ACTION_MOVE_UP || action.GetID() == ACTION_MOVE_DOWN))
   {
@@ -416,6 +428,20 @@ void CGUIWindowHome::OnFavoritesUpdated(const CFavouritesService::FavouritesUpda
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(message, WINDOW_HOME);
 }
 
+void CGUIWindowHome::FrameMove()
+{
+  // Only a completed or failed online request arms the timer. Keep all
+  // profile and provider I/O out of the per-frame path.
+  if (!m_titleView && !m_catalogShow.isObject() && !m_shelfRequest &&
+      m_feedExpiry != std::chrono::steady_clock::time_point{} &&
+      std::chrono::steady_clock::now() >= m_feedExpiry)
+  {
+    m_feedExpiry = {};
+    m_nextShelf = 0;
+    RequestNextShelf();
+  }
+}
+
 void CGUIWindowHome::ShowHomeFeed()
 {
   CancelCatalog();
@@ -430,7 +456,8 @@ void CGUIWindowHome::ShowHomeFeed()
     m_feeds.clear();
     m_feedExpiry = {};
   }
-  else if (!m_shelfRequest && std::chrono::steady_clock::now() >= m_feedExpiry)
+  else if (!m_shelfRequest &&
+           (m_trendingError == 42086 || std::chrono::steady_clock::now() >= m_feedExpiry))
   {
     m_nextShelf = 0;
     RequestNextShelf();
@@ -451,10 +478,13 @@ void CGUIWindowHome::CancelShelves()
 void CGUIWindowHome::RequestNextShelf()
 {
   // One background request at a time, independent of search and details.
+  if (m_nextShelf == 0)
+    m_feedFailed = false;
   if (m_nextShelf < FEEDS.size())
     RequestCatalog(CatalogRequest::Shelf, FEEDS[m_nextShelf].route);
   else
-    m_feedExpiry = std::chrono::steady_clock::now() + std::chrono::minutes(15);
+    m_feedExpiry = std::chrono::steady_clock::now() +
+                   (m_feedFailed ? std::chrono::minutes(15) : std::chrono::hours(6));
 }
 
 void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileItemList& cards,
@@ -491,8 +521,11 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceQuery", m_titleView == SEARCH ? m_search : std::string{});
   auto query = m_search;
   StringUtils::ToLower(query);
-  const bool listLocal = (home || m_titleView == LOCAL_MEDIA) &&
-                         !KODI::APPLIANCE::MediaFolders().empty();
+  const bool search = !browsing && m_titleView == SEARCH;
+  const auto folders = home || search || (!browsing && m_titleView == LOCAL_MEDIA)
+                           ? KODI::APPLIANCE::MediaFolders()
+                           : CVariant{};
+  const bool listLocal = !search && !folders.empty();
   CFileItemList favorites, watching, local, grid;
   std::map<std::string, CFileItemPtr> library;
   std::set<std::string> searchKeys;
@@ -528,13 +561,43 @@ void CGUIWindowHome::ShowTitles()
           item->SetProperty("ApplianceDownloaded", downloaded);
         }
         if (inProgress)
-          watching.Add(item);
+        {
+          // Kodi caches layout and focus state on each list item. A local
+          // movie may also be on screen in Local Media at the same time.
+          auto card = std::make_shared<CFileItem>(*item);
+          card->SetProperty("ApplianceProgress", true);
+          watching.Add(card);
+        }
         if (match)
         {
           searchKeys.insert(title.key);
           grid.Add(item);
         }
       }
+    }
+  }
+  // Files without a reliable catalog match remain playable under their own
+  // paths. Never assign an ambiguous file to another title's resume point.
+  std::set<std::string> listed;
+  for (auto folder = folders.begin_map(); folder != folders.end_map(); ++folder)
+  {
+    const auto& unmatched = folder->second["unmatched"];
+    for (auto file = unmatched.begin_map(); file != unmatched.end_map(); ++file)
+    {
+      if (home && local.Size() >= SHELF_PREVIEW_SIZE)
+        break;
+      const auto& path = file->first;
+      std::string label = URIUtils::GetFileName(path);
+      URIUtils::RemoveExtension(label);
+      if ((search && StringUtils::FindWords(label.c_str(), query.c_str()) == std::string::npos) ||
+          !listed.insert(path).second)
+        continue;
+      auto item = std::make_shared<CFileItem>(path, false);
+      item->SetLabel(label);
+      item->SetProperty("ApplianceDownloaded", true);
+      item->GetVideoInfoTag()->SetTitle(label);
+      item->GetVideoInfoTag()->m_strFileNameAndPath = path;
+      (search ? grid : local).Add(item);
     }
   }
   if (home || m_titleView == FAVORITES)
@@ -607,6 +670,9 @@ void CGUIWindowHome::ShowTitles()
                       m_titleView == CONTINUE_WATCHING ? 42025 :
                       m_titleView == LOCAL_MEDIA ? 42160 : 283;
   auto section = browsing ? m_catalogShow["name"].asString() : g_localizeStrings.Get(heading);
+  if (episodes)
+    section += " - " + StringUtils::Format(g_localizeStrings.Get(20358),
+                                          m_catalogSeason["season_number"].asInteger());
   if (!grid.IsEmpty() && m_catalogError)
     section += " · " + g_localizeStrings.Get(m_catalogError);
   SetProperty("ApplianceSection", section);
@@ -683,7 +749,8 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     if (name.empty() || name.size() > 255)
       continue;
     auto item = std::make_shared<CFileItem>("appliance://catalog/" + key, false);
-    item->SetLabel(name);
+    item->SetLabel(episodes ? StringUtils::Format("{}. {}", row["episode_number"].asInteger(), name)
+                            : name);
     item->SetArt("thumb", KODI::APPLIANCE::CatalogImage(row[episodes ? "still_path" : "poster_path"]));
     item->SetProperty("ApplianceCatalogType", type);
     item->SetProperty("ApplianceCatalogRow", row);
@@ -1241,9 +1308,15 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId())
       return true;
     const auto result = std::static_pointer_cast<FolderImport>(message.GetItem());
-    if (result->paths.empty())
+    if (!result->paths)
     {
       SetProperty("ApplianceImport", g_localizeStrings.Get(42031));
+      return true;
+    }
+
+    if (result->paths->empty())
+    {
+      ShowTitles();
       return true;
     }
 
@@ -1265,7 +1338,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
     }
     scraper->SetPathSettings(CONTENT_MOVIES, "");
     database.SetScraperForPath(movies, scraper, VIDEO::SScanSettings{});
-    for (const auto& path : result->paths)
+    for (const auto& path : *result->paths)
     {
       if (!database.GetScraperForPath(path))
         database.SetScraperForPath(path, scraper, VIDEO::SScanSettings{});
@@ -1287,15 +1360,29 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       case CatalogRequest::Shelf:
       {
         const int control = FEEDS[m_nextShelf++].control;
+        // All shelves use the same credentials. If setup is incomplete,
+        // retry the whole set on return to Home or at the next timed retry.
+        if (!result->configured)
+        {
+          m_trendingError = 42086;
+          m_feedExpiry = std::chrono::steady_clock::now() + std::chrono::minutes(15);
+          if (!m_titleView && !m_catalogShow.isObject())
+            BindCatalogShelf(TRENDING);
+          return true;
+        }
         const bool valid = result->response["results"].isArray();
         if (valid)
           m_feeds[control] = std::move(result->response);
+        else
+          m_feedFailed = true;
         if (control == TRENDING)
-          m_trendingError = valid ? 0 : result->configured ? 42087 : 42086;
+          m_trendingError = valid ? 0 : 42087;
         if (!m_titleView && !m_catalogShow.isObject())
           BindCatalogShelf(control);
         if (valid || control != TRENDING)
           RequestNextShelf();
+        else
+          m_feedExpiry = std::chrono::steady_clock::now() + std::chrono::minutes(15);
         return true;
       }
       case CatalogRequest::FavoriteMovie:
@@ -1358,6 +1445,10 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
     return true;
   }
   case GUI_MSG_NOTIFY_ALL:
+    // VideoLibraryQueue sends UPDATE after a reset has committed.
+    if (message.GetParam1() == GUI_MSG_UPDATE && IsActive() &&
+        GetProperty("ApplianceSetupComplete").asBoolean())
+      ShowTitles();
     if (message.GetParam1() == GUI_MSG_WINDOW_RESET || message.GetParam1() == GUI_MSG_REFRESH_THUMBS)
     {
       int updateRA = (message.GetSenderId() == GetID()) ? message.GetParam2() : (Video | Audio | Totals);
