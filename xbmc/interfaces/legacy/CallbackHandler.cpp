@@ -42,24 +42,11 @@ namespace XBMCAddon
     g_callQueue.push_back(new AsyncCallbackMessage(cb,this));
   }
 
-  RetardedAsyncCallbackHandler::~RetardedAsyncCallbackHandler()
-  {
-    XBMC_TRACE;
-    std::unique_lock<CCriticalSection> lock(critSection);
-
-    // find any messages that might be there because of me ... and remove them
-    CallbackQueue::iterator iter = g_callQueue.begin();
-    while (iter != g_callQueue.end())
-    {
-      if ((*iter)->handler.get() == this) // then this message is because of me
-      {
-        g_callQueue.erase(iter);
-        iter = g_callQueue.begin();
-      }
-      else
-        ++iter;
-    }
-  }
+  // Each queued message owns a strong reference to its handler. The last
+  // reference can be released during queue destruction, when erasing that
+  // same message from the vector would destroy it twice. Python teardown
+  // already removes pending messages via clearPendingCalls().
+  RetardedAsyncCallbackHandler::~RetardedAsyncCallbackHandler() = default;
 
   void RetardedAsyncCallbackHandler::makePendingCalls()
   {

@@ -107,6 +107,9 @@ namespace JSONRPC
       std::string m_buffer;
     };
 
+    // The server thread owns the clients. Announce runs on a second thread
+    // and must finish sending before the server can remove a client.
+    CCriticalSection m_connectionsLock;
     std::vector<CTCPClient*> m_connections;
     std::vector<SOCKET> m_servers;
     int m_port;

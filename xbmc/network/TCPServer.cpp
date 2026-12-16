@@ -160,10 +160,10 @@ void CTCPServer::Process()
               if (websocket != NULL)
               {
                 // Replace the CTCPClient with a CWebSocketClient
-                CWebSocketClient *websocketClient = new CWebSocketClient(websocket, *(m_connections[i]));
+                std::unique_lock lock(m_connectionsLock);
+                auto* websocketClient = new CWebSocketClient(websocket, *m_connections[i]);
                 delete m_connections[i];
-                m_connections.erase(m_connections.begin() + i);
-                m_connections.insert(m_connections.begin() + i, websocketClient);
+                m_connections[i] = websocketClient;
               }
             }
 
@@ -178,6 +178,7 @@ void CTCPServer::Process()
           if (close)
           {
             CLog::Log(LOGINFO, "JSONRPC Server: Disconnection detected");
+            std::unique_lock lock(m_connectionsLock);
             m_connections[i]->Disconnect();
             delete m_connections[i];
             m_connections.erase(m_connections.begin() + i);
@@ -207,6 +208,7 @@ void CTCPServer::Process()
           else
           {
             CLog::Log(LOGINFO, "JSONRPC Server: New connection added");
+            std::unique_lock lock(m_connectionsLock);
             m_connections.push_back(newconnection);
           }
         }
@@ -237,6 +239,7 @@ void CTCPServer::Announce(ANNOUNCEMENT::AnnouncementFlag flag,
                           const std::string& message,
                           const CVariant& data)
 {
+  std::unique_lock clientsLock(m_connectionsLock);
   if (m_connections.empty())
     return;
 
@@ -479,6 +482,8 @@ bool CTCPServer::InitializeTCP()
 
 void CTCPServer::Deinitialize()
 {
+  // RemoveAnnouncer waits for in-flight announcements before client teardown.
+  CServiceBroker::GetAnnouncementManager()->RemoveAnnouncer(this);
   for (unsigned int i = 0; i < m_connections.size(); i++)
   {
     m_connections[i]->Disconnect();
@@ -497,8 +502,6 @@ void CTCPServer::Deinitialize()
     sdp_close((sdp_session_t*)m_sdpd);
   m_sdpd = NULL;
 #endif
-
-  CServiceBroker::GetAnnouncementManager()->RemoveAnnouncer(this);
 }
 
 CTCPServer::CTCPClient::CTCPClient()
@@ -537,6 +540,7 @@ int CTCPServer::CTCPClient::GetAnnouncementFlags()
 
 bool CTCPServer::CTCPClient::SetAnnouncementFlags(int flags)
 {
+  std::unique_lock lock(m_critSection);
   m_announcementflags = flags;
   return true;
 }
