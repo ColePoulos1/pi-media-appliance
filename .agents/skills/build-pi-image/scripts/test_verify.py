@@ -24,6 +24,12 @@ class ImageVerification(unittest.TestCase):
             partitions(mbr, 35 * 512)
 
     def test_release(self):
+        self.check_release(False)
+
+    def test_ssh_release(self):
+        self.check_release(True)
+
+    def check_release(self, ssh):
         with tempfile.TemporaryDirectory() as tmp:
             job = Path(tmp)
             tree = job / "rootfs"
@@ -33,6 +39,12 @@ class ImageVerification(unittest.TestCase):
             settings = "usr/share/kodi/system/"
             addons = "usr/share/kodi/addons/"
             for path, data in {
+                "usr/lib/systemd/system/sshd.service":
+                    b"[Unit]\nConditionKernelCommandLine=|ssh\n[Service]\n"
+                    b"ExecStartPre=/usr/bin/ssh-keygen -A\nExecStart=/usr/sbin/sshd -D $SSH_ARGS\n",
+                "usr/sbin/sshd": b"daemon",
+                "usr/bin/ssh-keygen": b"keygen",
+                "usr/bin/kodi-send": b"control",
                 "usr/share/connman/settings":
                     b"[global]\nTimeservers=time.google.com;time1.google.com;time2.google.com;\n",
                 "usr/lib/systemd/system/tz-data.service":
@@ -48,11 +60,22 @@ class ImageVerification(unittest.TestCase):
                 file = tree / path
                 file.parent.mkdir(parents=True, exist_ok=True)
                 file.write_bytes(data)
+            public = job / "fixture.pub"
+            public.write_bytes(b"ssh-ed25519 fixture-only\n")
+            if ssh:
+                wants = tree / "usr/lib/systemd/system/multi-user.target.wants"
+                wants.mkdir()
+                (wants / "sshd.service").symlink_to("../sshd.service")
+                (tree / "etc/ssh").mkdir(parents=True)
+                subprocess.run(["bash", Path(__file__).with_name("stage-test-ssh.sh"), tree, public],
+                               check=True)
             subprocess.run(["mksquashfs", tree, job / "SYSTEM", "-noappend", "-quiet"], check=True)
             (job / "kernel.img").write_bytes(b"kernel")
             (job / "bcm2712-rpi-5-b.dtb").write_bytes(b"dtb")
             fat = job / "boot.fat"
-            subprocess.run(["mkfs.fat", "-C", fat, "8192"], check=True, stdout=subprocess.DEVNULL)
+            with fat.open("wb") as dest:
+                dest.truncate(8192 * 1024)
+            subprocess.run(["mformat", "-i", fat, "::"], check=True)
             files = ("SYSTEM", "kernel.img", "bcm2712-rpi-5-b.dtb")
             subprocess.run(["mcopy", "-i", fat, *(job / f for f in files), "::/"], check=True)
             count = fat.stat().st_size // 512
@@ -71,7 +94,14 @@ class ImageVerification(unittest.TestCase):
                         out.add(job / src, arcname=f"{name}/{dest}")
 
             update()
-            verify_image(job, revision, "fixture", True, False, credential)
+            with self.assertRaisesRegex(ValueError, "test SSH mode"):
+                verify_image(job, revision, "fixture", True, False, credential, None if ssh else public)
+            verify_image(job, revision, "fixture", True, False, credential, public if ssh else None)
+            if ssh:
+                public.write_bytes(b"other")
+                with self.assertRaisesRegex(ValueError, "public key"):
+                    verify_image(job, revision, "fixture", True, False, credential, public)
+                return
             self.assertEqual(len((job / "SHA256SUMS.appliance").read_text().splitlines()), 2)
             with self.assertRaisesRegex(ValueError, "catalog build mode"):
                 verify_image(job, revision, "fixture", False, False, credential)

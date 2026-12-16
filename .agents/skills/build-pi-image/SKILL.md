@@ -1,11 +1,13 @@
 ---
 name: build-pi-image
-description: Build, resume, or check a private Pi 5 media appliance LibreELEC flash image and matching update on local Linux or a Linux builder over SSH.
+description: Build, resume, or check a private Pi 5 media appliance LibreELEC flash image and matching update on local Linux or a Linux builder over SSH. Optionally enable key-only SSH on the Pi for testing.
 ---
 
-Use the [image build notes](../../../docs/appliance/build-image.md) and the scripts beside this file. Ask which Linux machine should run the build if the user has not chosen one. Accept a local Linux host, or the SSH user and IP/hostname of their builder. Run the same scripts **on that machine**, in a clean checkout of the requested appliance fork commit. Report that commit before launch.
+Use the [image build notes](../../../docs/appliance/build-image.md) and the scripts beside this file. Use the established local Linux builder when available. Ask which machine to use if there is no established builder or the choice is ambiguous. Accept a local Linux host, or the SSH user and IP/hostname of their builder. Run the same scripts **on that machine**, in a clean checkout of the requested appliance fork commit. Report that commit before launch.
 
 For a normal private image, obtain the **path on the builder** to the project’s plain TMDB credential file. Keep it outside Git and keep its contents out of chat and logs. The start script verifies catalog access before compiling. Offer the credential-free mode only for an explicitly requested offline image. Clarify BitSearch evaluation only if the build is intended to evaluate that release provider. Never bake a viewer’s TorBox key into either artifact.
+
+For “allow SSH for testing” or equivalent, follow [Allow SSH for testing](../../../docs/appliance/build-image.md#allow-ssh-for-testing). Generate or reuse the testing machine’s dedicated Ed25519 key and append `--test-ssh PUBLIC_KEY` to start. Keep the private key and Pi address on the testing machine. Confirm the job fingerprint matches. This enables root SSH in both artifacts without flash-time edits. Omit the flag by default. After the user confirms boot, verify the running revision before testing or capturing private screenshots.
 
 Run the documented preflight on the selected host. Use a new private job directory and `scripts/build.sh start`. Reconnect to an existing job using `scripts/status.sh`. The container owns the long-running build and its exit status. If asked only to start it, return the exact SSH/local status command and artifact location. If asked to follow through, use the status script until verification or a failure. For recoverable failures, inspect the durable log, fix the dependency and run `scripts/build.sh resume` in the same job directory.
 

@@ -55,7 +55,7 @@ def partitions(mbr, length):
     return boot[1] * 512
 
 
-def verify_image(target, revision, version, online, evaluation, credential):
+def verify_image(target, revision, version, online, evaluation, credential, public=None):
     images = list(target.glob(f"LibreELEC-RPi5.aarch64-*-{version}.img.gz"))
     require(len(images) == 1, "Missing or ambiguous flash image for this build")
     image, = images
@@ -107,6 +107,21 @@ def verify_image(target, revision, version, online, evaluation, credential):
         with subprocess.Popen(["unsquashfs", "-ls", system], stdout=subprocess.PIPE, text=True) as proc:
             paths = {line.strip().removeprefix("squashfs-root/") for line in proc.stdout}
             require(proc.wait() == 0, "Cannot list SYSTEM")
+        key_path = "etc/ssh/appliance-test.pub"
+        units = "usr/lib/systemd/system/"
+        unit = content(units + "sshd.service")
+        require((key_path in paths) == (public is not None) and
+                (key_path.encode() in unit) == (public is not None), "Wrong test SSH mode")
+        if public is not None:
+            require(content(key_path) == public.read_bytes(), "Wrong test SSH public key")
+            require({units + "multi-user.target.wants/sshd.service", "usr/sbin/sshd",
+                     "usr/bin/ssh-keygen", "usr/bin/kodi-send"} <= paths and
+                    b"ConditionPathExists=|/etc/ssh/appliance-test.pub" in unit.splitlines() and
+                    b"ExecStartPre=/usr/bin/ssh-keygen -A" in unit.splitlines() and
+                    b"ExecStart=/usr/sbin/sshd -D -o AuthenticationMethods=publickey "
+                    b"-o PasswordAuthentication=no -o KbdInteractiveAuthentication=no "
+                    b"-o AuthorizedKeysFile=/etc/ssh/appliance-test.pub" in unit.splitlines(),
+                    "Missing key-only SSH startup or Kodi control tools")
         require((settings + "appliance-tmdb-token" in paths) == online, "Wrong catalog build mode")
         if online:
             require(content(settings + "appliance-tmdb-token") == credential.read_bytes(),
@@ -130,9 +145,11 @@ def verify_image(target, revision, version, online, evaluation, credential):
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["image"]:
+            public = Path("/job-tools/test-ssh.pub")
             verify_image(Path("/build/target"), os.environ["APPLIANCE_REVISION"],
                          os.environ["CUSTOM_VERSION"], os.environ["APPLIANCE_CATALOG"] == "online",
-                         os.environ["APPLIANCE_EVALUATION"] == "yes", Path("/run/secrets/appliance-tmdb"))
+                         os.environ["APPLIANCE_EVALUATION"] == "yes", Path("/run/secrets/appliance-tmdb"),
+                         public if public.is_file() else None)
         elif len(sys.argv) == 3 and sys.argv[1] == "credential":
             check_credential(Path(sys.argv[2]))
         else:

@@ -36,6 +36,42 @@ The December Debian run needed identical copies of two upstream archives. The pi
 
 `status.sh` reports verified artifacts only after the container exits successfully and has written `LibreELEC/target/SHA256SUMS.appliance`. Verification decompresses the flash image, checks both partition bounds, and compares the FAT partition’s kernel, SYSTEM and Pi 5 device tree byte-for-byte against their matching update members. It checks the AArch64 appliance binary, Home, packed TorBox QR, network overlay, Phoenix time zone, Google NTP defaults, exact revision and requested TMDb and provider modes inside the packaged filesystem. From the target directory, `sha256sum -c SHA256SUMS.appliance` rechecks copies after transfer.
 
-In the December field build, the bundled `unsquashfs` 4.5 failed to read Zstandard SYSTEM. Verification succeeded with Debian’s `unsquashfs` 4.6.1.
+In the December field build, the bundled `unsquashfs` 4.5 failed to read Zstandard SYSTEM. The recipe now builds `unsquashfs` 4.6.1 alongside LibreELEC’s host `mksquashfs`. The worker uses that reader for verification.
 
 Boot the verified image on the named Pi and record the field retest in the handoff. The package verifier cannot exercise Wi-Fi, CEC, TorBox phone approval or physical reboot and power off. [Current hardware acceptance](handoff.md#pi-5-field-test-and-next-acceptance-run)
+
+## Allow SSH for testing
+
+Use this only when requested. On the machine that will connect to the Pi, create or reuse a dedicated key outside Git. Never replace an existing key or send the private half to a remote builder. For a remote build, copy only the public file to the builder and use its path there.
+
+```sh
+key="$HOME/.ssh/pi-appliance-test"
+mkdir -p "$HOME/.ssh"
+if [ ! -e "$key" ] && [ ! -e "$key.pub" ]; then
+  ssh-keygen -q -t ed25519 -N '' -C pi-appliance-test -f "$key"
+fi
+ssh-keygen -lf "$key.pub"
+# On the builder, with scripts and a fresh job path as above
+"$scripts/build.sh" start "$job" --tmdb-file "$HOME/.config/appliance/tmdb-credential" --test-ssh "$key.pub"
+```
+
+Place `--test-ssh PUBLIC_KEY` last, after any evaluation switch. The launcher saves a comment-free public key in the private job and records its fingerprint. Resume reuses that copy. Both flash and update carry the same read-only SYSTEM. While installed, this test system starts LibreELEC's enabled sshd on port 22 at boot, allows root with only that key, ignores saved SSH arguments and overrides the usual SSH toggle. Host keys are generated on the Pi. A normal build omits the key and restores stock SSH behavior, including any existing user settings. Do not distribute test artifacts. No flash-time edits or static IP configuration are required.
+
+After the first boot and storage resize, use the Pi's actual LAN address. The local testing machine can keep the address and options in a private `~/.ssh/pi-appliance-test.conf` under `Host pi-appliance-test`. With that file use `ssh -F ~/.ssh/pi-appliance-test.conf pi-appliance-test`. Otherwise use the following Bash commands with `PI_HOST` set locally. Confirm the revision matches the job before testing. For a changed host key, verify the device and reflash before removing its old entry from the dedicated known-hosts file.
+
+```bash
+pi=(ssh -i "$HOME/.ssh/pi-appliance-test" -o IdentitiesOnly=yes -o BatchMode=yes
+    -o StrictHostKeyChecking=accept-new -o UserKnownHostsFile="$HOME/.ssh/pi-appliance-test.known_hosts"
+    "root@${PI_HOST:?}")
+"${pi[@]}" 'cat /usr/share/kodi/system/appliance-revision; uptime; systemctl is-active sshd kodi'
+# Use Kodi's loopback event server. Keep screens and logs outside the repository.
+capture=$(mktemp -d)
+"${pi[@]}" 'set -e
+dir=$(mktemp -d)
+trap "rm -f $dir/ui.png; rmdir $dir" EXIT
+kodi-send --host=127.0.0.1 --action="TakeScreenshot($dir/ui.png,sync)" >/dev/null
+for i in 1 2 3 4 5; do sleep 1; [ ! -s "$dir/ui.png" ] || break; done
+cat "$dir/ui.png"' > "$capture/ui.png" && file "$capture/ui.png"
+```
+
+For input try `kodi-send --host=127.0.0.1 --action=Down` over SSH. If screenshots fail, check that Kodi is running and local event control is enabled. LAN remote control can stay off. A GUI capture may omit hardware video planes. Check actual video, HDMI audio, HDR and CEC with the TV. Review logs privately and redact account material, URLs and viewing history.

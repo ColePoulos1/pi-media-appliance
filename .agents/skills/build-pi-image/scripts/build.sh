@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 usage() {
-  echo "Usage: build.sh start JOB_DIR (--tmdb-file FILE | --offline) [--bitsearch-evaluation]" >&2
+  echo "Usage: build.sh start JOB_DIR (--tmdb-file FILE | --offline) [--bitsearch-evaluation] [--test-ssh PUBLIC_KEY]" >&2
   echo "       build.sh resume JOB_DIR" >&2
   exit 2
 }
@@ -27,6 +27,15 @@ case "$action" in
     esac
     evaluation=no
     if [[ ${1:-} == --bitsearch-evaluation && -n "$key" ]]; then evaluation=yes; shift; fi
+    public=""
+    if [[ ${1:-} == --test-ssh ]]; then
+      [[ $# -eq 2 ]] || usage
+      public=$(realpath -e -- "$2")
+      # Accept only one bare Ed25519 public key, never options or private material.
+      awk 'NR != 1 || $1 != "ssh-ed25519" || NF < 2 {exit 1}' "$public"
+      ssh-keygen -lf "$public" >/dev/null
+      shift 2
+    fi
     [[ $# == 0 ]] || usage
     if [[ -n "$key" ]]; then
       case "$key/" in "$repo/"*) echo "Keep the plain credential file outside the repository." >&2; exit 1;; esac
@@ -55,7 +64,11 @@ name=pi-media-$(printf '%s' "$job" | sha256sum | cut -c1-16)
 printf '%s\n' "$name" > container-name
 if [[ $action == start ]]; then
   mkdir sources tools
-  cp "$scripts"/{worker.sh,verify.py} tools/
+  cp "$scripts"/{worker.sh,verify.py,stage-test-ssh.sh} tools/
+  if [[ -n "$public" ]]; then
+    awk '{print $1, $2}' "$public" > tools/test-ssh.pub
+    ssh-keygen -lf tools/test-ssh.pub >/dev/null
+  fi
   printf '%s\n' "$revision" > revision
   printf '%s\n' "$key" > credential-path
   printf '%s\n' "$evaluation" > evaluation
@@ -78,6 +91,11 @@ if [[ $action == start ]]; then
   [[ -z "$key" ]] || mode=online
   printf '%s\n' "$mode" > catalog-mode
   printf 'Kodi %s\nLibreELEC %s\nKodi archive SHA256 %s\nCatalog %s\nBitSearch evaluation %s\n' "$revision" "$le_pin" "$digest" "$mode" "$evaluation" > provenance
+  if [[ -n "$public" ]]; then
+    echo "Test SSH $(ssh-keygen -lf tools/test-ssh.pub | cut -d' ' -f2)" >> provenance
+  else
+    echo "Test SSH off" >> provenance
+  fi
   touch prepared
 else
   key=$(cat credential-path)
