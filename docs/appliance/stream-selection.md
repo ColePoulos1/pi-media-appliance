@@ -9,7 +9,7 @@ When the viewer presses **Play** on a movie or episode, the player chooses a sui
 | 1 | Downloaded media in a configured directory or library, including a mounted share | Try every eligible, distinct downloaded copy before remote candidates. A matching and playable downloaded file wins even when a remote release scores higher or is marked as a preferred provider. Start it without waiting for remote search or resolution. |
 | 2 | Remote sources from configured integrations | Combine results from the built-in adapter and optional Prowlarr. Use TorBox to check availability and resolve a confirmed file to a playable URL. A remote cloud copy still belongs in this tier. |
 
-**Local-first is an ordering rule, independent of the ranker's weights.** Match the exact movie or episode. A missing, unreadable, corrupt, incompatible, or explicitly skipped local file leaves the next eligible local copy at the head of the queue. If the local tier is exhausted, continue with remote sources. Audio and subtitle requirements and applicable device exclusions still apply to local files. Streaming size and internet bandwidth limits are for remote playback. When several local files qualify, use the viewer's format and track preferences to order them.
+**Local-first is an ordering rule, independent of the ranker's weights.** Match the exact movie or episode. A missing, unreadable, corrupt, incompatible, or explicitly skipped local file leaves the next eligible local copy at the head of the queue. If the local tier is exhausted, continue with remote sources. Device exclusions still apply to local files. Track preferences guide ranking without excluding a playable fallback. Streaming size and internet bandwidth limits are for remote playback. When several local files qualify, use the viewer's format and track preferences to order them.
 
 ## Candidate data and eligibility
 
@@ -42,10 +42,10 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 
 ## Language and subtitle preferences
 
-- Store default audio and subtitle languages. Offer **Ask on first play**, **Prefer Sub**, and **Prefer Dub** independently for Movies, TV, and Anime. Default each to Ask. Identified anime, including anime films, uses the Anime preference.
-- When the original language matches the default audio language, play using the viewer's ordinary subtitle preference. When original language is unknown, play using ordinary track preferences without prompting.
-- For a known mismatch, Ask presents two concrete choices, such as **Sub · Japanese audio, English subtitles** and **Dub · English audio**. Remember the answer per viewer and movie or series, including subsequent episodes and retries. Support changing or clearing it. Canceling the prompt ends the playback request.
-- Sub selects original audio and full subtitles in the preferred subtitle language, falling back to the default language if needed. Dub selects default-language audio and respects ordinary subtitle settings. A dual-audio file can satisfy either choice. Prefer verified matches. When a release's tags are ambiguous, inspect tracks as playback opens. Advance on a confirmed mismatch. If the queue cannot satisfy the request, offer an available language alternative once.
+- Prefer English audio and English subtitles for movies and episodes. Do not prompt for a language or use old per-title answers. Prefer verified track matches and keep playable fallbacks when preferred tracks are missing.
+- Identified anime, including films, defaults to **Prefer Dub** for English audio. **Prefer Sub** favors original Japanese or Chinese audio with English subtitles.
+- **Always enable subtitles** in Settings starts off. When off, enable subtitles automatically only when the selected audio stream has a confirmed non-English language. Neither an unknown language nor the catalog's original language is sufficient. Prefer full English dialogue over forced-only subtitles.
+- The OSD subtitle switch changes only the current play. Reapply the main preference on the next play.
 
 ## Playback, retry, and resume
 
@@ -55,8 +55,8 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 | File open, link resolution, or playback startup fails | Advance automatically. A temporary provider failure applies to the affected route or provider. A dead route can still have a working alternate for the same file. |
 | Playback fails midstream | Retain the bookmark and try the next eligible source. Cap attempts and time spent retrying, including any fresh search. |
 | Viewer selects **Try another source** | Keep the bookmark, skip all known routes to the current file for this attempt, and play the next distinct file. Local alternatives still precede remote ones. |
-| Viewer presses **Stop** | Stop immediately and record the last file and stop time. Stop alone never starts a replacement. |
-| Viewer quickly presses Play again on the same movie or episode | Treat it as a request for another distinct file. Keep the remembered language choice and bookmark. Two minutes is a provisional window to validate in real use. |
+| Viewer presses **Stop** or leaves the player | Stop immediately and record the last file and stop time. Stop alone never starts a replacement. |
+| Viewer quickly presses Play again on the same movie or episode | Treat it as a request for another distinct file. Keep the bookmark and apply current playback preferences. Two minutes is a provisional window to validate in real use. |
 | Viewer returns later | Restore the bookmark. Use the last working eligible file first within its tier, subject to any changed settings. An eligible downloaded copy still precedes a previously used remote source. |
 | Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. |
 
@@ -71,7 +71,7 @@ Keep attempt state per viewer and title or episode. Tie player callbacks to the 
 | A 120-minute feature has a 1.2 GB Blu-ray encode and a 7.2 GB WEB-DL with equivalent codec, resolution, and tracks | Balanced and High Quality choose the more credible 60 MB/min WEB-DL over the 10 MB/min Blu-ray encode. At comparable sizes, favor Blu-ray. |
 | A 22-minute low-motion animated episode has competent 0.55 GB and 2.2 GB encodes | Data Saver chooses 0.55 GB. Balanced gives little benefit to the extra size when other quality signals are comparable. |
 | A 45-minute episode is 1.8 GB inside a 40 GB pack | Score 40 MB/min using the individual file. If only the pack total is known, mark the episode size uncertain. |
-| First episode of a foreign-language series offers Sub or Dub, and the viewer chooses Sub | The player selects original audio and full subtitles. Retrying a release or playing the next episode reuses the choice. |
+| Dual-audio anime with Prefer Sub and Always enable subtitles off | Start with original Japanese or Chinese audio and full English subtitles. Switching subtitles off in the OSD does not change the next episode. |
 | A file is listed by two scrapers and the viewer skips it | Both entries are treated as the same file. The next distinct eligible file plays. |
 | The viewer stops, clicks the same title shortly afterward, and later comes back to continue | Stop leaves playback stopped. The quick reclick advances to another file. The later return honors the bookmark and local-first priority. |
 

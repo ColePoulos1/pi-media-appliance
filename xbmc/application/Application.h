@@ -252,8 +252,7 @@ private:
   bool PlayFileInternal(CFileItem item, const std::string& player, bool bRestart);
   void TryApplianceSource();
   bool OpenApplianceSource(const std::string& path);
-  void CheckApplianceTracks();
-  void RejectApplianceTracks();
+  void CheckApplianceTimeouts();
   void AcceptApplianceSource();
   int64_t CloseApplianceSource();
   void ShowApplianceExhaustion();

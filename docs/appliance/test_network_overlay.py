@@ -119,7 +119,46 @@ def exercise(addon):
     notify.assert_not_called()
     click()
     notify.assert_called_once_with("net.connman.Error.Failed", "Network Error")
-    print("PASS: connections menu, timeout, duplicate OK, connection states, cancellation, failed password and retry")
+
+    # A freshly typed key should get one silent retry for the same service.
+    keyboard = Mock()
+    keyboard.return_value.getText.return_value = "synthetic-key"
+    env["xbmc"] = SimpleNamespace(Keyboard=keyboard)
+    env["oe"]._ = str
+    env["oe"].xbmcm = SimpleNamespace(waitForAbort=Mock(return_value=False))
+    request = load(lib / "modules/connman.py", "request_input", env, "Agent")
+
+    def associate(path):
+        assert request(window.agent, path, {"Passphrase": {}}) == {"Passphrase": "synthetic-key"}
+        if transport.service_connect.call_count == 1 or persistent:
+            failed(path)
+
+    transport.service_connect.side_effect = associate
+    for state, persistent, abort, attempts in [
+            ("failure", False, False, 2), ("idle", True, False, 2),
+            ("online", False, False, 1), ("failure", False, True, 1)]:
+        notify.reset_mock()
+        transport.service_connect.reset_mock()
+        keyboard.reset_mock()
+        env["oe"].xbmcm.waitForAbort.return_value = abort
+        transport.service_get_properties.return_value = {"State": state}
+        click()
+        keyboard.assert_called_once_with("", "32147", True)
+        assert transport.service_connect.call_count == attempts
+        assert not window.busy and window.agent.retry_passphrase is None
+        if persistent:
+            notify.assert_called_once_with("invalid-key", "Network Error")
+        else:
+            notify.assert_not_called()
+
+    # A different service cannot receive the previous service's password.
+    window.agent.connecting = "/synthetic/service"
+    window.agent.retrying = True
+    window.agent.retry_passphrase = "first-key"
+    keyboard.return_value.getText.return_value = "second-key"
+    assert request(window.agent, "/other", {"Passphrase": {}}) == {"Passphrase": "second-key"}
+    print("PASS: connections menu, timeout, duplicate OK, connection states, cancellation, "
+          "failed password and bounded same-service retry")
 
 
 if __name__ == "__main__":

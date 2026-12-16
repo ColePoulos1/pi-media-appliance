@@ -911,11 +911,27 @@ void CVideoPlayer::OpenDefaultStreams(bool reset)
   }
 
   // open audio stream
+  const bool validVideo = valid;
   valid = false;
   if (!m_playerOptions.videoOnly)
   {
-    PredicateAudioFilter af(m_processInfo->GetVideoSettings().m_AudioStream, m_playerOptions.preferStereo);
-    for (const auto &stream : m_SelectionStreams.Get(STREAM_AUDIO, af))
+    const int selected = m_processInfo->GetVideoSettings().m_AudioStream;
+    PredicateAudioFilter af(selected, m_playerOptions.preferStereo);
+    auto audio = m_SelectionStreams.Get(STREAM_AUDIO, af);
+    if (validVideo && selected < 0)
+    {
+      const auto preferred = m_item.GetProperty(KODI::APPLIANCE::PREFERRED_AUDIO).asString("eng");
+      const auto priority = [&](const SelectionStream& stream)
+      {
+        return stream.flags & StreamFlags::FLAG_COMMENT
+                   ? -1
+                   : KODI::APPLIANCE::AudioPriority(stream.language, preferred);
+      };
+      // Keep Kodi's channel, codec and accessibility ordering for equivalent language tracks.
+      std::stable_sort(audio.begin(), audio.end(), [&](const auto& left, const auto& right)
+                       { return priority(left) > priority(right); });
+    }
+    for (const auto& stream : audio)
     {
       if(OpenStream(m_CurrentAudio, stream.demuxerId, stream.id, stream.source, reset))
       {
@@ -949,10 +965,10 @@ void CVideoPlayer::OpenDefaultStreams(bool reset)
     if (OpenStream(m_CurrentSubtitle, stream.demuxerId, stream.id, stream.source))
     {
       valid = true;
-      if(!psp.relevant(stream))
+      // Wait for the opened audio stream before applying the subtitle default.
+      // A forced flag alone must not flash unrelated subtitles or undo an OSD toggle.
+      if (!m_State.streamsReady || !psp.relevant(stream))
         visible = false;
-      else if(stream.flags & StreamFlags::FLAG_FORCED)
-        visible = true;
       break;
     }
   }

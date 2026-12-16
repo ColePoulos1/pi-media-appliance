@@ -70,7 +70,7 @@ index bc21032..3aa52c9 100644
      result = await method(*args, **kwargs)
      first = next(iter(result or []), None)
 diff --git a/resources/lib/modules/connman.py b/resources/lib/modules/connman.py
-index 0b8d6f4..f64b02f 100644
+index 0b8d6f4..72c3804 100644
 --- a/resources/lib/modules/connman.py
 +++ b/resources/lib/modules/connman.py
 @@ -378,10 +378,6 @@ class connman(modules.Module):
@@ -84,7 +84,7 @@ index 0b8d6f4..f64b02f 100644
      menu = {
          '3': {
              'name': 32101,
-@@ -861,64 +857,42 @@ class connman(modules.Module):
+@@ -861,64 +857,59 @@ class connman(modules.Module):
  
      @log.log_function()
      def connect_network(self, listItem=None):
@@ -99,9 +99,9 @@ index 0b8d6f4..f64b02f 100644
          entry = listItem.getProperty('entry')
 +        self.busy = True
 +        self.agent.connecting = entry
-+        self.agent.connect_error = None
++        self.agent.retry_passphrase = None
          try:
-             dbus_connman.service_connect(entry)
+-            dbus_connman.service_connect(entry)
 -            self.menu_connections(None)
 -        except DBusError as e:
 -            self.dbus_error_handler(e)
@@ -149,20 +149,38 @@ index 0b8d6f4..f64b02f 100644
 -                log.log(repr(error), log.ERROR)
 -            else:
 -                self.log_error = 1
-+        except DBusError as error:
-+            if oe.input_request or error.name in ('net.connman.Error.InProgress',
-+                                                  'net.connman.Error.AlreadyConnected'):
-+                return
-+            # A late reply can race association or DHCP. Check this service,
-+            # since another network (e.g. Ethernet) may already be online.
-+            try:
-+                state = dbus_connman.service_get_properties(entry).get('State')
-+            except DBusError:
-+                state = None
-+            if state not in ('association', 'configuration', 'ready', 'online'):
-+                ui_tools.notification(self.agent.connect_error or error.message, 'Network Error')
++            for attempt in range(2):
++                self.agent.connect_error = None
++                self.agent.retrying = attempt == 1
++                try:
++                    dbus_connman.service_connect(entry)
++                    return
++                except DBusError as error:
++                    if oe.input_request or error.name in ('net.connman.Error.InProgress',
++                                                          'net.connman.Error.AlreadyConnected'):
++                        return
++                    # A first association can report invalid-key even with a
++                    # working passphrase. Let ConnMan settle before checking
++                    # this service and retry at most once without a new prompt.
++                    reason = self.agent.connect_error or error.message
++                    retry = (attempt == 0 and reason == 'invalid-key'
++                             and self.agent.retry_passphrase is not None)
++                    if retry and oe.xbmcm.waitForAbort(1):
++                        return
++                    try:
++                        state = dbus_connman.service_get_properties(entry).get('State')
++                    except DBusError:
++                        state = None
++                    if state in ('association', 'configuration', 'ready', 'online'):
++                        return
++                    if retry and self.visible and state in ('failure', 'idle'):
++                        continue
++                    ui_tools.notification(reason, 'Network Error')
++                    return
 +        finally:
 +            self.agent.connecting = None
++            self.agent.retry_passphrase = None
++            self.agent.retrying = False
 +            self.agent.connect_error = None
 +            oe.input_request = False
 +            try:
@@ -178,7 +196,7 @@ index 0b8d6f4..f64b02f 100644
          if listItem == None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
          entry = listItem.getProperty('entry')
-@@ -926,7 +900,6 @@ class connman(modules.Module):
+@@ -926,7 +917,6 @@ class connman(modules.Module):
  
      @log.log_function()
      def delete_network(self, listItem=None):
@@ -186,7 +204,7 @@ index 0b8d6f4..f64b02f 100644
          if listItem == None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
          service_path = listItem.getProperty('entry')
-@@ -1003,8 +976,14 @@ class connman(modules.Module):
+@@ -1003,12 +993,23 @@ class connman(modules.Module):
 
 
  class Agent(dbus_connman.Agent):
@@ -201,7 +219,16 @@ index 0b8d6f4..f64b02f 100644
          oe.input_request = False
          ui_tools.notification(error)
 
-@@ -1019,7 +998,7 @@ class Agent(dbus_connman.Agent):
+     def request_input(self, path, fields):
++        if path == self.connecting and self.retrying and self.retry_passphrase is not None:
++            if 'Passphrase' in fields and not {'Name', 'Username', 'Password', 'Identity'} & fields.keys():
++                passphrase = self.retry_passphrase
++                self.retry_passphrase = None
++                return {'Passphrase': passphrase}
+         oe.input_request = True
+         response = {}
+         input_fields = {
+@@ -1019,7 +1020,7 @@ class Agent(dbus_connman.Agent):
          }
          for field, label in input_fields.items():
              if field in fields:
@@ -210,7 +237,16 @@ index 0b8d6f4..f64b02f 100644
                  xbmcKeyboard.doModal()
                  if xbmcKeyboard.isConfirmed() and xbmcKeyboard.getText():
                      response[field] = xbmcKeyboard.getText()
-@@ -1045,12 +1024,12 @@ class Listener(dbus_connman.Listener):
+@@ -1031,6 +1032,8 @@ class Agent(dbus_connman.Agent):
+                 response['Identity'] = passphrase
+             if 'wpspin' in fields:
+                 response['wpspin'] = passphrase
++        if path == self.connecting and not self.retrying and response.keys() == {'Passphrase'}:
++            self.retry_passphrase = passphrase
+         oe.input_request = False
+         return response
+
+@@ -1045,12 +1048,12 @@ class Listener(dbus_connman.Listener):
  
      @log.log_function()
      async def on_property_changed(self, name, value, path):
@@ -225,7 +261,7 @@ index 0b8d6f4..f64b02f 100644
              if oe.winOeMain.lastMenu == 1:
                  oe.winOeMain.lastMenu = -1
                  oe.winOeMain.onFocus(oe.winOeMain.guiMenList)
-@@ -1059,7 +1038,7 @@ class Listener(dbus_connman.Listener):
+@@ -1059,7 +1062,7 @@ class Listener(dbus_connman.Listener):
  
      @log.log_function()
      async def on_services_changed(self, services, removed):

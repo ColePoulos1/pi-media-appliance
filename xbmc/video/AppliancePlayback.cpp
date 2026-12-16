@@ -11,7 +11,6 @@
 #include "ApplianceTorrent.h"
 
 #include "FileItem.h"
-#include "LangInfo.h"
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "Util.h"
@@ -91,10 +90,12 @@ std::mutex titleIndexMutex;
 
 std::string NormalizeLanguage(const std::string& value)
 {
-  if (value.empty() || StringUtils::EqualsNoCase(value, "und") ||
-      StringUtils::EqualsNoCase(value, "zxx") || StringUtils::EqualsNoCase(value, "mul"))
+  const auto primary = StringUtils::ToLower(value.substr(0, value.find_first_of("-_")));
+  if (primary.empty() || primary == "und" || primary == "zxx" || primary == "mul" ||
+      primary == "mis" || primary == "unk")
     return {};
-  const auto primary = value.substr(0, value.find_first_of("-_"));
+  if (primary == "zho" || primary == "cmn" || primary == "yue")
+    return "chi";
   std::string code;
   if (g_LangCodeExpander.ConvertToISO6392B(primary, code))
     return code;
@@ -105,32 +106,6 @@ std::string NormalizeLanguage(const std::string& value)
     return code.size() == 3 ? code : primary;
   }
   return {};
-}
-
-bool FullSubtitle(const SubtitleStreamInfo& info)
-{
-  return info.valid && !(info.flags & (FLAG_FORCED | FLAG_COMMENT | FLAG_LYRICS | FLAG_KARAOKE));
-}
-
-std::string ChoicePath(const PlaybackLanguage& language)
-{
-  std::string filename = language.key;
-  StringUtils::Replace(filename, ':', '-');
-  return std::string(ROOT) + "language/" + filename;
-}
-
-LanguageChoice ReadChoice(const PlaybackLanguage& language)
-{
-  XFILE::CFile file;
-  char value = 0;
-  if (file.Open(ChoicePath(language)) && file.GetLength() == 1 && file.Read(&value, 1) == 1)
-  {
-    if (value == 's')
-      return LanguageChoice::Sub;
-    if (value == 'd')
-      return LanguageChoice::Dub;
-  }
-  return LanguageChoice::Ordinary;
 }
 
 bool WriteState(const std::string& path, const std::string& value, bool privateFile = false)
@@ -170,28 +145,6 @@ bool WriteState(const std::string& path, const std::string& value, bool privateF
     return false;
   }
   return true;
-}
-
-bool SaveChoice(const PlaybackLanguage& language, LanguageChoice choice)
-{
-  const std::string path = ChoicePath(language);
-  if (choice == LanguageChoice::Ordinary)
-    return !XFILE::CFile::Exists(path) || XFILE::CFile::Delete(path);
-  return WriteState(path, choice == LanguageChoice::Sub ? "s" : "d");
-}
-
-std::string LanguageName(const std::string& code)
-{
-  std::string name;
-  return g_LangCodeExpander.Lookup(code, name) ? name : code;
-}
-
-std::string ChoiceLabel(const PlaybackLanguage& language, LanguageChoice choice)
-{
-  if (choice == LanguageChoice::Dub)
-    return StringUtils::Format(g_localizeStrings.Get(42012), LanguageName(language.audio));
-  return StringUtils::Format(g_localizeStrings.Get(42011), LanguageName(language.original),
-                             LanguageName(language.subtitles));
 }
 
 TrackEvidence VerifiedLanguages(const CVariant& values)
@@ -596,14 +549,6 @@ bool IsExcluded(const std::string& value, const std::optional<std::set<std::stri
   return !value.empty() && supported && !supported->count(value);
 }
 
-bool TrackMismatch(const TrackEvidence& tracks,
-                   const std::string& required,
-                   const std::string& fallback = {})
-{
-  return tracks.verified && !required.empty() && !tracks.languages.count(required) &&
-         (fallback.empty() || !tracks.languages.count(fallback));
-}
-
 int TrackScore(const TrackEvidence& tracks, const std::string& required)
 {
   if (required.empty() || !tracks.languages.count(required))
@@ -665,7 +610,7 @@ double SizeScore(double mbPerMinute,
 struct OrderedFile
 {
   RankedFile ranked;
-  int tracks{0};
+  std::pair<int, int> tracks;
   double quality{0.0};
   std::array<size_t, 5> sort{};
 };
@@ -701,10 +646,7 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
         (report.resolution && preferences.excludedResolutions.count(report.resolution)) ||
         (!report.codec.empty() && preferences.excludedCodecs.count(report.codec)) ||
         IsExcluded(report.codec, codecs) ||
-        (IsHdr(report.hdr) && IsExcluded(report.hdr, hdrFormats)) ||
-        TrackMismatch(report.audio, preferences.requiredAudio) ||
-        TrackMismatch(report.subtitles, preferences.requiredSubtitles,
-                      preferences.fallbackSubtitles))
+        (IsHdr(report.hdr) && IsExcluded(report.hdr, hdrFormats)))
       return std::nullopt;
 
     matched |= !report.titleKey.empty();
@@ -713,10 +655,8 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
         std::tie(report.size.kind, report.size.bytes) > std::tie(size.kind, size.bytes))
       size = report.size;
 
-    audio = std::max(audio, TrackScore(report.audio, preferences.requiredAudio));
-    const int preferred = TrackScore(report.subtitles, preferences.requiredSubtitles);
-    const int fallback = TrackScore(report.subtitles, preferences.fallbackSubtitles);
-    subtitles = std::max(subtitles, preferred ? preferred + 1 : fallback);
+    audio = std::max(audio, TrackScore(report.audio, preferences.preferredAudio));
+    subtitles = std::max(subtitles, TrackScore(report.subtitles, "eng"));
     resolution = std::max(resolution, report.resolution);
     if (!report.codec.empty())
       codecFactor = std::max(codecFactor, CodecFactor(report.codec));
@@ -761,7 +701,8 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
     result.sort[4] =
         std::max(result.sort[4], SortPreference(preferences.providerOrder, route.provider));
 
-  result.tracks = audio + subtitles;
+  // Prefer an audio match over subtitles alone. Keep other languages playable.
+  result.tracks = {audio, subtitles};
   result.quality = result.ranked.sizeScore + (source >= Source::BluRay ? 0.15 : 0.0) +
                    (supportedHdr ? 0.1 : 0.0);
   result.ranked.file = std::move(file);
@@ -935,25 +876,6 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
   for (auto& file : ordered)
     result.push_back(std::move(file.ranked));
   return result;
-}
-
-bool HasKnownLanguage(const std::vector<RankedFile>& files, const SelectionPreferences& preferences)
-{
-  for (const auto& candidate : files)
-  {
-    bool audio = false;
-    bool subtitles = preferences.requiredSubtitles.empty();
-    for (const auto& evidence : candidate.file.evidence)
-    {
-      audio |= evidence.audio.verified && evidence.audio.languages.count(preferences.requiredAudio);
-      subtitles |= evidence.subtitles.verified &&
-                   (evidence.subtitles.languages.count(preferences.requiredSubtitles) ||
-                    evidence.subtitles.languages.count(preferences.fallbackSubtitles));
-    }
-    if (audio && subtitles)
-      return true;
-  }
-  return false;
 }
 
 namespace
@@ -1425,204 +1347,65 @@ DeviceCapabilities GetPlaybackDevice()
   return device;
 }
 
-PlaybackLanguage GetPlaybackLanguage(const Title& title,
-                                     const CFileItem& item,
-                                     const CVariant& entry)
+std::string PreferredAudio(const CVariant& entry, bool preferSub)
 {
-  const bool episode = !title.episode.empty();
-  const char* setting = entry["anime"].asBoolean() ? "appliance.animelanguage"
-                        : episode                  ? "appliance.tvlanguage"
-                                                   : "appliance.movielanguage";
-  PlaybackLanguage language{title.key, NormalizeLanguage(entry["originalLanguage"].asString()),
-                            NormalizeLanguage(g_langInfo.GetAudioLanguage()),
-                            NormalizeLanguage(g_langInfo.GetSubtitleLanguage()), setting};
-  if (language.subtitles.empty())
-    language.subtitles = language.audio;
-  if (!episode || language.original.empty() || language.original == language.audio)
-    return language;
-
-  static const std::regex seriesId(R"([a-z][a-z0-9_-]{0,31}:[a-zA-Z0-9_]{1,64})");
-  std::string series = entry["seriesId"].asString();
-  if (!std::regex_match(series, seriesId) && item.HasVideoInfoTag() &&
-      item.GetVideoInfoTag()->m_iIdShow > 0)
+  if (preferSub && entry["anime"].asBoolean())
   {
-    CVideoDatabase database;
-    CVideoInfoTag show;
-    if (database.Open() && database.GetTvShowInfo("", show, item.GetVideoInfoTag()->m_iIdShow))
-      series = "tmdb:" + show.GetUniqueID("tmdb");
+    const auto original = NormalizeLanguage(entry["originalLanguage"].asString());
+    return original == "chi" ? "chi" : "jpn";
   }
-  if (std::regex_match(series, seriesId))
-    language.key = "series:" + series;
-  return language;
+  return "eng";
 }
 
-std::optional<LanguageChoice> ChooseLanguage(const PlaybackLanguage& language, bool& remember)
+int AudioPriority(const std::string& language, const std::string& preferred)
 {
-  remember = false;
-  if (language.original.empty() || language.audio.empty() || language.original == language.audio)
-    return LanguageChoice::Ordinary;
-
-  const auto saved = ReadChoice(language);
-  if (saved != LanguageChoice::Ordinary)
-    return saved;
-
-  const auto value =
-      CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(language.setting);
-  if (value == "sub")
-    return LanguageChoice::Sub;
-  if (value == "dub")
-    return LanguageChoice::Dub;
-
-  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
-      WINDOW_DIALOG_SELECT);
-  if (!dialog)
-    return std::nullopt;
-  dialog->Reset();
-  dialog->SetHeading(CVariant{42010});
-  dialog->Add(ChoiceLabel(language, LanguageChoice::Sub));
-  dialog->Add(ChoiceLabel(language, LanguageChoice::Dub));
-  dialog->Open();
-  const int index = dialog->GetSelectedItem();
-  if (!dialog->IsConfirmed() || index < 0)
-    return std::nullopt;
-  remember = true;
-  return index == 0 ? LanguageChoice::Sub : LanguageChoice::Dub;
+  const auto code = NormalizeLanguage(language);
+  if (code == preferred)
+    return 3;
+  if (preferred != "eng" && (code == "jpn" || code == "chi"))
+    return 2;
+  return code == "eng" ? 1 : 0;
 }
 
-void RememberLanguageChoice(const PlaybackLanguage& language, LanguageChoice choice)
+bool EnableSubtitles(const std::string& audio, bool always)
 {
-  if (!SaveChoice(language, choice))
-    CLog::Log(LOGWARNING, "Appliance: could not save the profile language choice");
+  const auto language = NormalizeLanguage(audio);
+  return always || (!language.empty() && language != "eng");
 }
 
-bool EditLanguageChoice(const CFileItem& item)
+void ApplySubtitlePreference(CApplicationPlayer& player)
 {
-  const auto title = GetTitle(item);
-  if (title.key.empty())
-    return false;
-  const auto language = GetPlaybackLanguage(title, item, LoadIndexEntry(title));
-  if (language.original.empty() || language.audio.empty() || language.original == language.audio)
-    return false;
+  // Only the opened audio stream can confirm the language. Neither catalog metadata
+  // nor a release name is sufficient evidence for overriding the viewer's preference.
+  AudioStreamInfo audio;
+  player.GetAudioStreamInfo(CURRENT_STREAM, audio);
+  const bool always =
+      CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool("appliance.alwayssubtitles");
+  const bool visible = EnableSubtitles(audio.valid ? audio.language : "", always);
 
-  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
-      WINDOW_DIALOG_SELECT);
-  if (!dialog)
-    return false;
-  dialog->Reset();
-  dialog->SetHeading(CVariant{42014});
-  dialog->Add(ChoiceLabel(language, LanguageChoice::Sub));
-  dialog->Add(ChoiceLabel(language, LanguageChoice::Dub));
-  dialog->Add(g_localizeStrings.Get(42013));
-  const auto current = ReadChoice(language);
-  dialog->SetSelected(current == LanguageChoice::Sub ? 0 : current == LanguageChoice::Dub ? 1 : 2);
-  const auto profiles = CServiceBroker::GetSettingsComponent()->GetProfileManager();
-  const int profile = profiles->GetCurrentProfileId();
-  dialog->Open();
-  if (!dialog->IsConfirmed() || profiles->GetCurrentProfileId() != profile)
-    return false;
-  switch (dialog->GetSelectedItem())
-  {
-    case 0:
-      return SaveChoice(language, LanguageChoice::Sub);
-    case 1:
-      return SaveChoice(language, LanguageChoice::Dub);
-    case 2:
-      return SaveChoice(language, LanguageChoice::Ordinary);
-    default:
-      return false;
-  }
-}
-
-bool OfferLanguageAlternative(const PlaybackLanguage& language, LanguageChoice choice)
-{
-  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
-      WINDOW_DIALOG_SELECT);
-  if (!dialog)
-    return false;
-  dialog->Reset();
-  dialog->SetHeading(CVariant{42015});
-  dialog->Add(ChoiceLabel(language, choice));
-  dialog->Open();
-  return dialog->IsConfirmed() && dialog->GetSelectedItem() == 0;
-}
-
-void SetLanguageRequirements(SelectionPreferences& preferences,
-                             const PlaybackLanguage& language,
-                             LanguageChoice choice)
-{
-  preferences.requiredAudio = choice == LanguageChoice::Sub ? language.original : language.audio;
-  if (choice == LanguageChoice::Ordinary)
-    preferences.requiredAudio.clear();
-  preferences.requiredSubtitles = choice == LanguageChoice::Sub ? language.subtitles : "";
-  preferences.fallbackSubtitles = choice == LanguageChoice::Sub ? language.audio : "";
-}
-
-bool PlaybackTracks::Matches(LanguageChoice choice) const
-{
-  return audio >= 0 && (choice != LanguageChoice::Sub || subtitle >= 0);
-}
-
-PlaybackTracks FindPlaybackTracks(CApplicationPlayer& player,
-                                  const PlaybackLanguage& language,
-                                  LanguageChoice choice)
-{
-  PlaybackTracks tracks;
-  const auto& required = choice == LanguageChoice::Sub ? language.original : language.audio;
-  const int currentAudio = player.GetAudioStream();
-  for (int i = 0, count = player.GetAudioStreamCount(); i < count; ++i)
-  {
-    AudioStreamInfo info;
-    player.GetAudioStreamInfo(i, info);
-    if (info.valid && !(info.flags & FLAG_COMMENT) && NormalizeLanguage(info.language) == required)
-    {
-      tracks.audio = i;
-      if (i == currentAudio)
-        break;
-    }
-  }
-  if (choice != LanguageChoice::Sub)
-    return tracks;
-
+  int selected = -1;
+  int best = 0;
   for (int i = 0, count = player.GetSubtitleCount(); i < count; ++i)
   {
     SubtitleStreamInfo info;
     player.GetSubtitleStreamInfo(i, info);
-    if (!FullSubtitle(info))
+    if (!info.valid || (info.flags & (FLAG_COMMENT | FLAG_LYRICS | FLAG_KARAOKE)))
       continue;
     const auto code = NormalizeLanguage(info.language);
-    if (code == language.subtitles)
+    int score = 0;
+    if (code == "eng")
+      score = info.flags & FLAG_FORCED ? 2 : 3;
+    else if (code.empty())
+      score = 1;
+    if (score > best)
     {
-      tracks.subtitle = i;
-      break;
+      selected = i;
+      best = score;
     }
-    if (code == language.audio && tracks.subtitle < 0)
-      tracks.subtitle = i;
   }
-  return tracks;
-}
-
-bool VerifyPlaybackTracks(CApplicationPlayer& player,
-                          const PlaybackLanguage& language,
-                          LanguageChoice choice,
-                          const PlaybackTracks& tracks)
-{
-  AudioStreamInfo audio;
-  player.GetAudioStreamInfo(CURRENT_STREAM, audio);
-  if (!audio.valid || (audio.flags & FLAG_COMMENT) ||
-      NormalizeLanguage(audio.language) !=
-          (choice == LanguageChoice::Sub ? language.original : language.audio))
-    return false;
-  if (choice == LanguageChoice::Dub)
-    return true;
-
-  SubtitleStreamInfo subtitle;
-  player.GetSubtitleStreamInfo(CURRENT_STREAM, subtitle);
-  if (!FullSubtitle(subtitle) || !player.GetSubtitleVisible())
-    return false;
-  SubtitleStreamInfo preferred;
-  player.GetSubtitleStreamInfo(tracks.subtitle, preferred);
-  return FullSubtitle(preferred) &&
-         NormalizeLanguage(subtitle.language) == NormalizeLanguage(preferred.language);
+  if (selected >= 0 && player.GetSubtitle() != selected)
+    player.SetSubtitle(selected);
+  player.SetSubtitleVisible(visible && selected >= 0);
 }
 
 TitleContext GetTitleContext(const Title& title, const CFileItem& item, const CVariant& entry)
@@ -1829,7 +1612,8 @@ std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVari
   {
     const bool animation = std::any_of(genres.begin_array(), genres.end_array(),
                                       [](const CVariant& genre) { return ReadId(genre["id"]) == 16; });
-    entry["anime"] = animation && entry["originalLanguage"].asString() == "ja";
+    const auto original = NormalizeLanguage(entry["originalLanguage"].asString());
+    entry["anime"] = animation && (original == "jpn" || original == "chi");
   }
   std::string json;
   if (!CJSONVariantWriter::Write(entry, json, true) || json.size() > MAX_RESPONSE ||

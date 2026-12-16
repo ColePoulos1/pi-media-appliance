@@ -19,12 +19,18 @@
 #include "windowing/GraphicContext.h"
 
 CGUIWindowScreensaverDim::CGUIWindowScreensaverDim(void)
-  : CGUIDialog(WINDOW_SCREENSAVER_DIM, "", DialogModalityType::MODELESS)
+  : CGUIDialog(WINDOW_SCREENSAVER_DIM, "ScreensaverDim.xml", DialogModalityType::MODELESS)
 {
-  m_needsScaling = false;
-  m_animations.push_back(CAnimation::CreateFader(0, 100, 0, 1000, ANIM_TYPE_WINDOW_OPEN));
-  m_animations.push_back(CAnimation::CreateFader(100, 0, 0, 1000, ANIM_TYPE_WINDOW_CLOSE));
   m_renderOrder = RENDER_ORDER_WINDOW_SCREENSAVER;
+}
+
+void CGUIWindowScreensaverDim::OnInitWindow()
+{
+  CGUIDialog::OnInitWindow();
+  // Keep the ordinary dim mode transparent over the current window.
+  const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
+  if (auto* background = GetControl(1))
+    background->SetVisible(power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black");
 }
 
 void CGUIWindowScreensaverDim::UpdateVisibility()
@@ -71,7 +77,7 @@ void CGUIWindowScreensaverDim::Render()
   // draw a translucent black quad - fading is handled by the window animation
   UTILS::COLOR::Color color = (static_cast<UTILS::COLOR::Color>(m_dimLevel * 2.55f) & 0xff) << 24;
   color = CServiceBroker::GetWinSystem()->GetGfxContext().MergeAlpha(color);
-  CRect rect(0, 0, (float)CServiceBroker::GetWinSystem()->GetGfxContext().GetWidth(), (float)CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight());
+  const CRect rect(0, 0, m_coordsRes.iWidth, m_coordsRes.iHeight);
   CGUITexture::DrawQuad(rect, color);
   CGUIDialog::Render();
 }

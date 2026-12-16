@@ -43,7 +43,7 @@
 					<scrolltime tween="sine">200</scrolltime>
 					<orientation>horizontal</orientation>
 					<onup>87</onup>
-					<ondown>noop</ondown>
+					<ondown>Dialog.Close(VideoOSD)</ondown>
 					<onleft>70048</onleft>
 					<onright condition="!String.IsEmpty(Window.Property(ApplianceSource))">70049</onright>
 					<onright condition="String.IsEmpty(Window.Property(ApplianceSource))">804</onright>
@@ -78,7 +78,7 @@
 							<onleft>601</onleft>
 							<onright>603</onright>
 							<onup>87</onup>
-							<ondown>noop</ondown>
+							<ondown>Dialog.Close(VideoOSD)</ondown>
 							<onclick>PlayerControl(Play)</onclick>
 						</control>
 						<control type="image">
@@ -142,15 +142,18 @@
 					<scrolltime tween="sine">200</scrolltime>
 					<orientation>horizontal</orientation>
 					<onup>87</onup>
-					<ondown condition="Control.HasFocus(70043)">11104</ondown>
-					<ondown condition="Control.HasFocus(704)">12104</ondown>
-					<ondown condition="Control.HasFocus(255)">13103</ondown>
+					<ondown>Dialog.Close(VideoOSD)</ondown>
 					<onleft>608</onleft>
 					<onright>600</onright>
 					<control type="button" id="70049">
-						<width>300</width>
-						<height>76</height>
+						<!-- Align the 120px round texture’s transparent margins with the 76px control row. -->
+						<width>370</width>
+						<height>118</height>
+						<animation effect="slide" end="0,-21" time="0" condition="true">Conditional</animation>
 						<align>center</align>
+						<aligny>center</aligny>
+						<texturefocus border="59" colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
+						<texturenofocus border="59" colordiffuse="30FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
 						<label>42020</label>
 						<visible>!String.IsEmpty(Window.Property(ApplianceSource))</visible>
 					</control>
@@ -251,11 +254,10 @@
 				<visible>Player.SeekEnabled</visible>
 				<control type="button" id="87">
 					<include>HiddenObject</include>
-					<onup>200</onup>
+					<onup>Dialog.Close(VideoOSD)</onup>
 					<ondown>200</ondown>
 					<onleft>StepBack</onleft>
-					<onright condition="!Player.Paused">StepForward</onright>
-					<onright condition="Player.Paused">PlayerControl(FrameAdvance(1))</onright>
+					<onright>StepForward</onright>
 				</control>
 				<control type="slider">
 					<top>-5</top>
@@ -266,7 +268,7 @@
 					<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
 					<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
 					<info>Player.Progress</info>
-					<onup>200</onup>
+					<onup>Dialog.Close(VideoOSD)</onup>
 					<ondown>200</ondown>
 					<action>seek</action>
 					<visible>!Control.HasFocus(87) + !VideoPlayer.Content(LiveTV)</visible>
@@ -280,7 +282,7 @@
 					<textureslidernib colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernib>
 					<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
 					<info>Player.Progress</info>
-					<onup>200</onup>
+					<onup>Dialog.Close(VideoOSD)</onup>
 					<ondown>200</ondown>
 					<action>seek</action>
 					<visible>Control.HasFocus(87) + !VideoPlayer.Content(LiveTV)</visible>
@@ -294,7 +296,7 @@
 					<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
 					<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
 					<info>PVR.TimeshiftProgressPlayPos</info>
-					<onup>200</onup>
+					<onup>Dialog.Close(VideoOSD)</onup>
 					<ondown>200</ondown>
 					<action>pvr.seek</action>
 					<visible>!Control.HasFocus(87) + VideoPlayer.Content(LiveTV)</visible>
@@ -308,7 +310,7 @@
 					<textureslidernib colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernib>
 					<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
 					<info>PVR.TimeshiftProgressPlayPos</info>
-					<onup>200</onup>
+					<onup>Dialog.Close(VideoOSD)</onup>
 					<ondown>200</ondown>
 					<action>pvr.seek</action>
 					<visible>Control.HasFocus(87) + VideoPlayer.Content(LiveTV)</visible>

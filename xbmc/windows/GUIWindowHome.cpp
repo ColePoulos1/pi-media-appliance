@@ -207,16 +207,14 @@ void OfferRemoteSetup()
     ShowRemoteConnection(true);
 }
 
-void EditAppliancePreferences(CGUIDialogSelect& dialog,
-                              std::initializer_list<const char*> ids,
-                              int heading,
-                              bool allowProwlarr = false)
+void EditPlaybackPreferences(CGUIDialogSelect& dialog)
 {
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   std::vector<std::shared_ptr<CSettingString>> entries;
   dialog.Reset();
-  dialog.SetHeading(CVariant{heading});
-  for (const char* id : ids)
+  dialog.SetHeading(CVariant{42000});
+  for (const char* id : {"appliance.quality", "appliance.animelanguage", "appliance.streamsize",
+                         "appliance.bandwidth", "appliance.maxresolution"})
   {
     const auto setting = std::static_pointer_cast<CSettingString>(settings->GetSetting(id));
     if (setting)
@@ -225,12 +223,11 @@ void EditAppliancePreferences(CGUIDialogSelect& dialog,
       dialog.Add(g_localizeStrings.Get(setting->GetLabel()));
     }
   }
-  if (allowProwlarr)
-    dialog.Add(g_localizeStrings.Get(42069));
+  const int prowlarr = dialog.Add(g_localizeStrings.Get(42069));
   dialog.Open();
   if (!dialog.IsConfirmed())
     return;
-  if (allowProwlarr && static_cast<size_t>(dialog.GetSelectedItem()) == entries.size())
+  if (dialog.GetSelectedItem() == prowlarr)
   {
     KODI::APPLIANCE::ConfigureProwlarr();
     return;
@@ -239,13 +236,8 @@ void EditAppliancePreferences(CGUIDialogSelect& dialog,
   dialog.Reset();
   dialog.SetHeading(CVariant{setting->GetLabel()});
   StringSettingOptions options;
-  if (setting->GetOptionsType() == SettingOptionsType::Dynamic)
-    options = setting->UpdateDynamicOptions();
-  else
-  {
-    for (const auto& [label, value] : setting->GetTranslatableOptions())
-      options.emplace_back(g_localizeStrings.Get(label), value);
-  }
+  for (const auto& [label, value] : setting->GetTranslatableOptions())
+    options.emplace_back(g_localizeStrings.Get(label), value);
   auto previous = setting->GetValue();
   for (const auto& option : options)
   {
@@ -258,7 +250,7 @@ void EditAppliancePreferences(CGUIDialogSelect& dialog,
       (!setting->SetValue(options.at(dialog.GetSelectedItem()).value) || !settings->Save()))
   {
     setting->SetValue(previous);
-    CGUIDialogOK::ShowAndGetInput(CVariant{heading}, CVariant{42032});
+    CGUIDialogOK::ShowAndGetInput(CVariant{42000}, CVariant{42032});
   }
 }
 
@@ -899,61 +891,57 @@ void CGUIWindowHome::OpenApplianceSettings()
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
       WINDOW_DIALOG_SELECT);
-  dialog->Reset();
-  dialog->SetHeading(CVariant{5});
-  dialog->Add(g_localizeStrings.Get(42026));
-  dialog->Add(g_localizeStrings.Get(42033));
-  dialog->Add(g_localizeStrings.Get(42000));
-  dialog->Add(g_localizeStrings.Get(42045));
-  dialog->Add(g_localizeStrings.Get(42073));
-  if (HasNetworkSettings())
-    dialog->Add(g_localizeStrings.Get(42039));
-  const int powerOptions = dialog->Add(g_localizeStrings.Get(31072));
-  dialog->Open();
-  if (!dialog->IsConfirmed())
-    return;
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  constexpr auto subtitles = "appliance.alwayssubtitles";
+  bool returnToToggle = false;
+  while (true)
+  {
+    dialog->Reset();
+    dialog->SetHeading(CVariant{5});
+    const int folders = dialog->Add(g_localizeStrings.Get(42026));
+    const int account = dialog->Add(g_localizeStrings.Get(42033));
+    const int playback = dialog->Add(g_localizeStrings.Get(42000));
+    const bool enabled = settings->GetBool(subtitles);
+    CFileItem toggle(g_localizeStrings.Get(42045));
+    toggle.SetProperty("ApplianceToggle", enabled ? "on" : "off");
+    const int toggleIndex = dialog->Add(toggle);
+    const int remote = dialog->Add(g_localizeStrings.Get(42073));
+    const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
+    const int power = dialog->Add(g_localizeStrings.Get(31072));
+    if (returnToToggle)
+      dialog->SetSelected(toggleIndex);
+    dialog->Open();
+    if (!dialog->IsConfirmed())
+      return;
 
-  if (dialog->GetSelectedItem() == 1)
-  {
-    if (KODI::APPLIANCE::ConfigureTorBox())
-      ShowHomeFeed();
+    const int selected = dialog->GetSelectedItem();
+    if (selected == toggleIndex)
+    {
+      if (!settings->SetBool(subtitles, !enabled) || !settings->Save())
+      {
+        settings->SetBool(subtitles, enabled);
+        CGUIDialogOK::ShowAndGetInput(CVariant{5}, CVariant{42032});
+      }
+      returnToToggle = true;
+      continue;
+    }
+    if (selected == folders)
+      OpenMediaFolders();
+    else if (selected == account)
+    {
+      if (KODI::APPLIANCE::ConfigureTorBox())
+        ShowHomeFeed();
+    }
+    else if (selected == playback)
+      EditPlaybackPreferences(*dialog);
+    else if (selected == remote)
+      OpenRemoteSettings();
+    else if (selected == network)
+      OpenNetworkSettings();
+    else if (selected == power)
+      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
     return;
   }
-  if (dialog->GetSelectedItem() == 2)
-  {
-    EditAppliancePreferences(*dialog,
-                             {CSettings::SETTING_LOCALE_AUDIOLANGUAGE,
-                              CSettings::SETTING_LOCALE_SUBTITLELANGUAGE, "appliance.quality",
-                              "appliance.movielanguage", "appliance.tvlanguage",
-                              "appliance.animelanguage"},
-                             42000);
-    return;
-  }
-  if (dialog->GetSelectedItem() == 3)
-  {
-    EditAppliancePreferences(*dialog,
-                             {"appliance.streamsize", "appliance.bandwidth",
-                              "appliance.maxresolution"},
-                             42045, true);
-    return;
-  }
-  if (dialog->GetSelectedItem() == 4)
-  {
-    OpenRemoteSettings();
-    return;
-  }
-  if (dialog->GetSelectedItem() == powerOptions)
-  {
-    CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
-    return;
-  }
-  if (dialog->GetSelectedItem() == 5)
-  {
-    OpenNetworkSettings();
-    return;
-  }
-
-  OpenMediaFolders();
 }
 
 void CGUIWindowHome::OpenMediaFolders()

@@ -235,31 +235,51 @@ TEST(TestAppliancePlayback, RanksAnimationByProfileWithBoundedBalancedSizeBenefi
   EXPECT_EQ(ranked.front().file.identity.torrentHash, large.identity.torrentHash);
 }
 
-TEST(TestAppliancePlayback, RanksVerifiedFullSubtitlesWithLanguageFallback)
+TEST(TestAppliancePlayback, EnglishDefaultsAndAnimeOriginalAudio)
+{
+  CVariant entry;
+  entry["originalLanguage"] = "ja-JP";
+  EXPECT_EQ(PreferredAudio(entry, true), "eng");
+  entry["anime"] = true;
+  EXPECT_EQ(PreferredAudio(entry, false), "eng");
+  EXPECT_EQ(PreferredAudio(entry, true), "jpn");
+  entry["originalLanguage"] = "zh-CN";
+  EXPECT_EQ(PreferredAudio(entry, true), "chi");
+  EXPECT_GT(AudioPriority("ja", "jpn"), AudioPriority("eng", "jpn"));
+  EXPECT_GT(AudioPriority("zh", "chi"), AudioPriority("jpn", "chi"));
+  EXPECT_GT(AudioPriority("en", "eng"), AudioPriority("jpn", "eng"));
+}
+
+TEST(TestAppliancePlayback, OverrideSubtitlesOnlyForConfirmedForeignAudio)
+{
+  for (const auto* language : {"", "und", "und-US", "zxx", "mul", "mis", "???", "en-US", "eng"})
+  {
+    EXPECT_FALSE(EnableSubtitles(language, false)) << language;
+    EXPECT_TRUE(EnableSubtitles(language, true)) << language;
+  }
+  for (const auto* language : {"ja", "jpn", "zh-CN", "zho", "cmn", "yue", "spa", "de"})
+    EXPECT_TRUE(EnableSubtitles(language, false)) << language;
+}
+
+TEST(TestAppliancePlayback, RanksEnglishAudioThenFullSubtitlesWithoutExcludingFallbacks)
 {
   const TitleContext episode{"episode:tmdb:900000002", 2700s};
   auto forced = Remote(episode, 'a', {});
-  auto hint = Remote(episode, 'b', {});
-  auto fallback = Remote(episode, 'c', {});
-  auto preferred = Remote(episode, 'd', {});
+  auto foreign = Remote(episode, 'b', {});
+  auto preferred = Remote(episode, 'c', {});
+  forced.evidence.front().audio = {{"eng"}, true};
   forced.evidence.front().subtitles = {{}, true};
-  forced.evidence.front().forcedSubtitles = {"spa"};
-  hint.evidence.front().audio = {{"jpn"}, false};
-  hint.evidence.front().subtitles = {{"spa"}, false};
-  fallback.evidence.front().audio = {{"jpn"}, true};
-  fallback.evidence.front().subtitles = {{"eng"}, true};
-  preferred.evidence.front().audio = {{"jpn"}, true};
-  preferred.evidence.front().subtitles = {{"spa"}, true};
+  forced.evidence.front().forcedSubtitles = {"eng"};
+  foreign.evidence.front().audio = {{"jpn"}, true};
+  foreign.evidence.front().subtitles = {{"eng"}, true};
+  preferred.evidence.front().audio = {{"eng"}, true};
+  preferred.evidence.front().subtitles = {{"eng"}, true};
 
-  SelectionPreferences preferences;
-  SetLanguageRequirements(preferences, {episode.key, "jpn", "eng", "spa"}, LanguageChoice::Sub);
-  const auto ranked = RankFiles({forced, hint, fallback, preferred}, episode, preferences, {});
+  const auto ranked = RankFiles({forced, foreign, preferred}, episode, {}, {});
   ASSERT_EQ(ranked.size(), 3u);
   EXPECT_EQ(ranked[0].file.identity.torrentHash, preferred.identity.torrentHash);
-  EXPECT_EQ(ranked[1].file.identity.torrentHash, fallback.identity.torrentHash);
-  EXPECT_EQ(ranked[2].file.identity.torrentHash, hint.identity.torrentHash);
-  EXPECT_TRUE(HasKnownLanguage(ranked, preferences));
-  EXPECT_FALSE(HasKnownLanguage({ranked.back()}, preferences));
+  EXPECT_EQ(ranked[1].file.identity.torrentHash, forced.identity.torrentHash);
+  EXPECT_EQ(ranked[2].file.identity.torrentHash, foreign.identity.torrentHash);
 }
 
 TEST(TestAppliancePlayback, ScoresEpisodeMemberBytesAndAppliesRemoteCaps)
@@ -375,7 +395,7 @@ TEST(TestAppliancePlayback, KeepsLocalOrderAndMergesOnlyTheSameTorrentMember)
   EXPECT_TRUE(RankFiles({otherMember, wrongEpisode}, episode, preferences, device).empty());
 }
 
-TEST(TestAppliancePlayback, AppliesCapabilitiesAndVerifiedTrackRequirementsBeforeSorting)
+TEST(TestAppliancePlayback, AppliesCapabilitiesAndPrefersVerifiedTracks)
 {
   const TitleContext movie{"movie:tmdb:900000001", 7200s};
   auto hinted = Remote(movie, 'a', {SizeKind::Exact, 7200000000});
@@ -397,11 +417,10 @@ TEST(TestAppliancePlayback, AppliesCapabilitiesAndVerifiedTrackRequirementsBefor
 
   const DeviceCapabilities device{1080, std::nullopt, std::set<std::string>{}, false};
   SelectionPreferences preferences;
-  preferences.requiredAudio = "jpn";
-  preferences.requiredSubtitles = "eng";
+  preferences.preferredAudio = "jpn";
   const auto ranked =
       RankFiles({hinted, verified, forcedOnly, hdr, stereo3D}, movie, preferences, device);
-  ASSERT_EQ(ranked.size(), 2u);
+  ASSERT_EQ(ranked.size(), 3u);
   EXPECT_EQ(ranked.front().file.identity.torrentHash, verified.identity.torrentHash);
 
   preferences.capabilityOverrides = {2160, std::nullopt, std::set<std::string>{"hdr10"}};

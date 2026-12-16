@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<animation effect="fade" start="0" end="100" time="1000">WindowOpen</animation>
+	<animation effect="fade" start="100" end="0" time="1000">WindowClose</animation>
+	<controls>
+		<control type="group" id="1">
+			<animation effect="fade" start="35" end="75" time="24000" pulse="true" condition="true">Conditional</animation>
+			<include>ApplianceBackground</include>
+		</control>
+	</controls>
+</window>

@@ -282,196 +282,119 @@ def make_language_media(root):
     subtitle = root / "fixture.srt"
     subtitle.write_text("1\n00:00:00,000 --> 00:00:39,000\nSynthetic dialogue\n",
                         encoding="utf-8")
-    for name, dual in (("dual.mkv", True), ("JPN-full-subs.mkv", False)):
-        width = 240 if dual else 160
-        command = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                   "-i", f"color=c=black:s={width}x136:r=10", "-f", "lavfi",
-                   "-i", "sine=frequency=440", "-f", "lavfi", "-i", "sine=frequency=880",
-                   "-i", str(subtitle), "-map", "0:v", "-map", "1:a", "-map", "3:s",
-                   "-metadata:s:a:0", "language=eng", "-disposition:a:0", "default",
-                   "-metadata:s:s:0", "language=spa", "-disposition:s:0", "forced"]
-        if dual:
-            command += ["-map", "2:a", "-map", "3:s", "-metadata:s:a:1", "language=jpn",
-                        "-metadata:s:s:1", "language=eng", "-disposition:s:1", "0"]
-        subprocess.run(command + ["-t", "40", "-c:v", "mpeg4", "-c:a", "aac",
-                                  "-c:s", "srt", str(root / name)], check=True)
+    # Deliberately mark Japanese as default so English must win on language.
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                    "-i", "color=c=black:s=240x136:r=10", "-f", "lavfi",
+                    "-i", "sine=frequency=440", "-f", "lavfi", "-i", "sine=frequency=880",
+                    "-i", str(subtitle), "-map", "0:v", "-map", "1:a", "-map", "3:s",
+                    "-metadata:s:a:0", "language=eng", "-disposition:a:0", "0",
+                    "-metadata:s:s:0", "language=spa", "-disposition:s:0", "forced",
+                    "-map", "2:a", "-map", "3:s", "-metadata:s:a:1", "language=jpn",
+                    "-disposition:a:1", "default", "-metadata:s:s:1", "language=eng",
+                    "-disposition:s:1", "0", "-t", "40", "-c:v", "mpeg4", "-c:a", "aac",
+                    "-c:s", "srt", str(root / "dual.mkv")], check=True)
 
 
 def language_check(userdata, port, phase):
     root = userdata / "appliance"
     library = root / "library"
-    named = library / "edit"
-    first = named / "episode-tmdb-900000021.s01e01.mkv"
-    next_episode = library / "episode-tmdb-900000022.s01e02.mkv"
-    anime_movie = library / "movie-tmdb-900000023.mkv"
-    dub_only = library / "movie-tmdb-900000024.mkv"
-    only_dual = library / "movie-tmdb-900000026.mkv"
+    episode = library / "episode-tmdb-900000021.s01e01.mkv"
+    anime = library / "movie-tmdb-900000023.mkv"
+    film = library / "movie-tmdb-900000024.mkv"
+    chinese = library / "movie-tmdb-900000025.mkv"
+    second = library / "movie-tmdb-900000026.mkv"
     dual = root / "fixtures" / "dual.mkv"
-    misleading = root / "fixtures" / "JPN-full-subs.mkv"
-    if phase in ("first", "second-profile"):
-        named.mkdir(parents=True)
-        for path in (first, next_episode, anime_movie, dub_only, only_dual):
+    foreign = dual.with_name("foreign.mkv")
+    unknown = dual.with_name("unknown.mkv")
+    if phase != "restart":
+        library.mkdir(parents=True)
+        for path in (episode, anime, film, chinese, second):
             path.touch()
         make_language_media(dual.parent)
-        alternate = dual.with_name("dual-alternate.mkv")
-        alternate.write_bytes(dual.read_bytes())
-        series = {"seriesId": "tmdb:900000025", "originalLanguage": "ja-JP",
-                  "local": [str(misleading), str(dual)]}
+        mandarin = dual.with_name("mandarin.mkv")
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(dual),
+                        "-map", "0", "-c", "copy", "-metadata:s:a:1", "language=chi",
+                        str(mandarin)], check=True)
+        for path, language in ((foreign, "jpn"), (unknown, "und")):
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-i", str(dual),
+                            "-map", "0:v", "-map", "0:a:1", "-map", "0:s", "-c", "copy",
+                            "-metadata:s:a:0", f"language={language}", str(path)], check=True)
+        series = {"seriesId": "tmdb:900000025", "originalLanguage": "ja-JP", "local": [str(dual)]}
         write_json(root / "index.json", {
-            "episode:tmdb:900000021": dict(series, episode="s01e01", query="Pilot Show"),
-            "episode:tmdb:900000022": dict(series, episode="s01e02"),
-            "movie:tmdb:900000023": dict(series, anime=True, local=[str(dual), str(alternate)]),
-            "movie:tmdb:900000024": dict(series, local=[str(misleading)]),
-            "movie:tmdb:900000026": dict(series, anime=True, local=[str(dual)]),
+            "episode:tmdb:900000021": dict(series, episode="s01e01"),
+            "movie:tmdb:900000023": dict(series, anime=True),
+            "movie:tmdb:900000024": dict(series, local=[str(foreign)]),
+            "movie:tmdb:900000025": dict(series, anime=True, originalLanguage="zh",
+                                         local=[str(mandarin)]),
+            "movie:tmdb:900000026": dict(series, anime=True),
         })
+        # Legacy per-series choices must be ignored after an upgrade.
+        (root / "language").mkdir()
+        (root / "language" / "series-tmdb-900000025").write_text("s")
 
     with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
         kodi = Kodi(connection)
+
+        def setting(key):
+            return kodi.call("Settings.GetSettingValue", setting="appliance." + key)["value"]
+
+        def visible(player):
+            return kodi.call("Player.GetProperties", playerid=player,
+                             properties=["subtitleenabled"])["subtitleenabled"]
+
+        if phase == "restart":
+            assert setting("animelanguage") == "sub" and setting("alwayssubtitles")
+            player = kodi.play(dual)
+            kodi.tracks(player, "eng", 240, "eng")
+            kodi.stop(player)
+            print("Global subtitle and anime preferences survived restart")
+            return
+
         if phase == "second-profile":
             profile = kodi.call("Profiles.GetCurrentProfile")
             assert profile["label"] == "Language fixture second profile", profile
-        for setting, value in (("locale.audiolanguage", "English"),
-                               ("locale.subtitlelanguage", "Spanish")):
-            assert kodi.call("Settings.SetSettingValue", setting=setting, value=value)
-
-        if phase == "restart":
-            player = kodi.play(next_episode)
-            kodi.tracks(player, "jpn", 240, "eng")
-            kodi.stop(player)
-            print("Series choice persisted across Kodi restart")
-            return
-
-        # Remove all local candidates temporarily so a failed cancellation would reach the provider.
-        index = json.loads((root / "index.json").read_text(encoding="utf-8"))
-        without_local = dict(index)
-        anchor_key = "episode:tmdb:900000021"
-        without_local[anchor_key] = dict(index[anchor_key], local=[])
-        write_json(root / "index.json", without_local)
-        with socket.socket() as provider:
-            provider.bind(("127.0.0.1", 0))
-            provider.listen()
-            provider.settimeout(0.5)
-            write_json(root / "providers.json",
-                       {"fixture": f"http://127.0.0.1:{provider.getsockname()[1]}"})
-            kodi.call("Player.Open", item={"file": str(first)})
-            kodi.wait_until(lambda: kodi.window() == 12000)
-            kodi.call("Input.Back")
-            kodi.wait_until(lambda: kodi.window() != 12000)
-            assert kodi.call("Player.GetActivePlayers") == []
-            try:
-                peer, _ = provider.accept()
-            except TimeoutError:
-                pass
-            else:
-                peer.close()
-                raise AssertionError("Canceling the language prompt contacted the provider")
-        assert not (root / "language").exists()
-        write_json(root / "index.json", index)
-        (root / "providers.json").unlink()
+        assert setting("animelanguage") == "dub" and not setting("alwayssubtitles")
+        player = kodi.play(anime)
+        kodi.tracks(player, "eng", 240)
+        kodi.wait_until(lambda: not visible(player))
+        kodi.stop(player)
         if phase == "second-profile":
-            print("Second Kodi profile prompted again for the same series, and Back canceled")
+            print("Second Kodi profile used independent English defaults")
             return
 
-        kodi.call("Player.Open", item={"file": str(first)})
-        kodi.wait_until(lambda: kodi.window() == 12000)
-        kodi.call("Input.Select")
-        player = kodi.start()
+        assert kodi.call("Settings.SetSettingValue", setting="appliance.animelanguage", value="sub")
+        player = kodi.play(episode)
+        kodi.tracks(player, "eng", 240)
+        kodi.wait_until(lambda: not visible(player))
+        kodi.stop(player)
+        player = kodi.play(film)
         kodi.tracks(player, "jpn", 240, "eng")
         kodi.stop(player)
-        player = kodi.play(next_episode)
+        player = kodi.play(unknown)
+        kodi.wait_until(lambda: not visible(player))
+        kodi.stop(player)
+        player = kodi.play(foreign)
         kodi.tracks(player, "jpn", 240, "eng")
         kodi.stop(player)
-        print("Back canceled without opening or discovery. Sub skipped the misleading file, "
-              "used full English subtitles instead of forced Spanish, and carried across episodes")
+        player = kodi.play(chinese)
+        kodi.tracks(player, "chi", 240, "eng")
+        kodi.stop(player)
+        player = kodi.play(second)
+        kodi.tracks(player, "jpn", 240, "eng")
+        kodi.stop(player)
+        print("English default, anime original audio, foreign-only fallback and unknown audio passed")
 
-        assert kodi.call("Settings.SetSettingValue", setting="appliance.movielanguage", value="sub")
-        assert kodi.call("Settings.SetSettingValue", setting="appliance.animelanguage", value="dub")
-        assert kodi.call("Settings.GetSettingValue", setting="appliance.quality")["value"] == "balanced"
-        assert kodi.call("Settings.SetSettingValue", setting="appliance.quality", value="high")
-        assert kodi.call("Settings.SetSettingValue", setting="appliance.quality", value="data")
-        subtitle_properties = ["subtitleenabled", "currentsubtitle"]
+        assert kodi.call("Settings.SetSettingValue", setting="appliance.alwayssubtitles", value=True)
         player = kodi.play(dual)
-        ordinary = kodi.call("Player.GetProperties", playerid=player, properties=subtitle_properties)
+        kodi.tracks(player, "eng", 240, "eng")
+        kodi.call("Player.SetSubtitle", playerid=player, subtitle="off")
+        kodi.wait_until(lambda: not visible(player))
+        assert setting("alwayssubtitles")
         kodi.stop(player)
-        player = kodi.play(anime_movie)
-        kodi.tracks(player, "eng", 240)
-        assert kodi.call("Player.GetProperties", playerid=player, properties=subtitle_properties) == ordinary
+        player = kodi.play(dual)
+        kodi.tracks(player, "eng", 240, "eng")
         kodi.stop(player)
-        player = kodi.play(only_dual)
-        kodi.tracks(player, "eng", 240)
-        kodi.select_another()
-        kodi.wait_until(lambda: kodi.window() == 12000)
-        heading = "Control.GetLabel(1)"
-        kodi.wait_until(lambda: kodi.call("XBMC.GetInfoLabels", labels=[heading])[heading]
-                        == "No playable source supplied the requested tracks.")
-        kodi.call("Input.Back")
-        kodi.wait_until(lambda: kodi.window() != 12000)
-        for accept in (False, True):
-            kodi.call("Player.Open", item={"file": str(dub_only)})
-            kodi.wait_until(lambda: kodi.window() == 12000)
-            kodi.call("Input.Select" if accept else "Input.Back")
-            if accept:
-                player = kodi.start()
-                kodi.tracks(player, "eng", 160)
-                kodi.stop(player)
-            else:
-                kodi.wait_until(lambda: kodi.window() != 12000)
-                assert kodi.call("Player.GetActivePlayers") == []
-        print("Anime film used the Anime setting. Exhaustion offered Dub and honored decline")
-        assert kodi.call("Settings.SetSettingValue", setting="appliance.animelanguage", value="ask")
-        kodi.call("Player.Open", item={"file": str(anime_movie)})
-        kodi.wait_until(lambda: kodi.window() == 12000)
-        kodi.call("Input.Down")
-        sleep(0.1)
-        kodi.call("Input.Select")
-        player = kodi.start()
-        kodi.tracks(player, "eng", 240)
-        kodi.stop(player)
-
-        def open_editor():
-            kodi.call("GUI.ActivateWindow", window="videos", parameters=[str(named), "return"])
-            kodi.wait_until(lambda: kodi.window() == 10025)
-            for _ in range(3):
-                label = kodi.call("XBMC.GetInfoLabels", labels=["ListItem.Filename"])
-                if label["ListItem.Filename"] == first.name:
-                    break
-                kodi.call("Input.Down")
-                sleep(0.1)
-            else:
-                raise AssertionError(f"Unable to focus {first.name}: {label}")
-            kodi.call("Input.ContextMenu")
-            kodi.wait_until(lambda: kodi.window() == 10106)
-            controls = [f"Control.GetLabel({i})" for i in range(1001, 1031)]
-            labels = kodi.call("XBMC.GetInfoLabels", labels=controls)
-            offset = [labels[control] for control in controls].index("Playback language")
-            for _ in range(offset):
-                kodi.call("Input.Down")
-                sleep(0.1)
-            kodi.call("Input.Select")
-            kodi.wait_until(lambda: kodi.window() == 12000)
-
-        open_editor()
-        kodi.call("Input.Down")
-        sleep(0.1)
-        kodi.call("Input.Select")
-        kodi.wait_until(lambda: kodi.window() != 12000)
-        player = kodi.play(next_episode)
-        kodi.tracks(player, "eng", 160)
-        kodi.stop(player)
-        open_editor()
-        kodi.call("Input.Down")
-        sleep(0.1)
-        kodi.call("Input.Select")
-        kodi.wait_until(lambda: kodi.window() != 12000)
-        kodi.wait_until(lambda: sorted(path.name for path in (root / "language").iterdir())
-                        == ["movie-tmdb-900000023"])
-        kodi.call("Player.Open", item={"file": str(next_episode)})
-        kodi.wait_until(lambda: kodi.window() == 12000)
-        kodi.call("Input.Select")
-        player = kodi.start()
-        kodi.tracks(player, "jpn", 240, "eng")
-        kodi.stop(player)
-        print("Changed and cleared the series choice from the title context menu")
+        print("Per-play subtitle toggle left the global setting and next play unchanged")
 
 
 def recovery_check(userdata, port, phase):
@@ -522,11 +445,8 @@ def recovery_check(userdata, port, phase):
                     print(f"Restart preferred the last working file at {position}s. Clean EOF ended.")
                 else:
                     player_id = kodi.play(media)
-                    kodi.call("Input.ExecuteAction", action="osd")
-                    kodi.wait_until(lambda: kodi.window() == 12901)
-                    assert not kodi.visible(70049)
-                    kodi.call("Input.Back")
-                    kodi.wait_until(lambda: kodi.window() != 12901)
+                    check_video_osd(kodi, player_id)
+                    player_id = kodi.play(media)
                     kodi.seek(player_id, 38)
                     assert kodi.wait_for("Player.OnStop")["end"] is True
                     assert not provider.calls
@@ -537,7 +457,9 @@ def recovery_check(userdata, port, phase):
                     position = kodi.position(player_id)
                     assert 14 <= position <= 26, position
                     assert provider.resolved_routes == [(11, 4), (20, 4)], provider.resolved_routes
-                    kodi.stop(player_id)
+                    kodi.request("Input.Back")
+                    assert kodi.wait_for("Player.OnStop")["end"] is False
+                    kodi.wait_until(lambda: not kodi.call("Player.GetActivePlayers"))
                     print(f"Hard HTTP read failure resumed a distinct file at {position}s.")
                     return
 
@@ -563,7 +485,10 @@ def recovery_check(userdata, port, phase):
                 assert provider.resolved_routes == [(11, 4)], provider.resolved_routes
                 player_id = kodi.try_another()
                 assert provider.resolved_routes == [(11, 4), (20, 4)], provider.resolved_routes
-                kodi.stop(player_id)
+                kodi.wait_until(lambda: kodi.window() == 12005)
+                kodi.request("Input.Home")
+                assert kodi.wait_for("Player.OnStop")["end"] is False
+                kodi.wait_until(lambda: not kodi.call("Player.GetActivePlayers"))
                 player_id = kodi.play(alternate)
                 assert kodi.width(player_id) == 160
                 assert abs(kodi.position(player_id) - 14) <= 3
@@ -618,6 +543,51 @@ def recovery_check(userdata, port, phase):
             provider.shutdown()
 
 
+def check_video_osd(kodi, player):
+    kodi.wait_until(lambda: kodi.window() == 12005)
+    kodi.call("Player.PlayPause", playerid=player, play=False)
+    kodi.call("Input.Up")
+    kodi.wait_until(lambda: kodi.window() == 12901 and kodi.focused(602))
+    assert not kodi.visible(70049)
+    kodi.call("Input.Up")
+    kodi.wait_until(lambda: kodi.focused(87))
+    position = kodi.position(player)
+    kodi.call("Input.Right")
+    kodi.wait_until(lambda: kodi.position(player) >= position + 5)
+    kodi.call("Input.Up")
+    kodi.wait_until(lambda: kodi.window() == 12005)
+
+    kodi.call("Input.Down")
+    kodi.wait_until(lambda: kodi.focused(602))
+    kodi.call("Input.Up")
+    kodi.wait_until(lambda: kodi.focused(87))
+    kodi.call("Input.Down")
+    kodi.wait_until(lambda: kodi.focused(602))
+    kodi.call("Input.Down")
+    kodi.wait_until(lambda: kodi.window() == 12005)
+
+    kodi.call("Input.Up")
+    kodi.navigate("Left", lambda: kodi.focused(70048))
+    kodi.call("Input.Select")
+    kodi.wait_until(lambda: kodi.focused(11111))
+    kodi.call("Input.Down")
+    kodi.wait_until(lambda: kodi.focused(11106))
+    kodi.call("Input.Up")
+    kodi.wait_until(lambda: kodi.focused(11111))
+    kodi.call("Input.Back")
+    kodi.wait_until(lambda: kodi.window() == 12901)
+    kodi.call("Input.Down")
+    kodi.wait_until(lambda: kodi.window() == 12005)
+    kodi.call("Input.Down")
+    kodi.wait_until(lambda: kodi.window() == 12901)
+    kodi.call("Input.Back")
+    kodi.wait_until(lambda: kodi.window() == 12005)
+    kodi.request("Input.Back")
+    assert kodi.wait_for("Player.OnStop")["end"] is False
+    kodi.wait_until(lambda: not kodi.call("Player.GetActivePlayers"))
+    print("OSD row exits, settings navigation, paused seek and Back to stop passed.")
+
+
 def library_check(userdata, port, phase):
     root = userdata / "appliance"
     movies = root / "library" / "movies"
@@ -667,9 +637,7 @@ def library_check(userdata, port, phase):
             for folder in (movies, shows):
                 kodi.request("VideoLibrary.Scan", directory=str(folder) + "/", showdialogs=False)
                 kodi.wait_for("VideoLibrary.OnScanFinished", 20)
-            for setting, value in (("locale.audiolanguage", "English"),
-                                   ("locale.subtitlelanguage", "Spanish"),
-                                   ("myvideos.selectaction", 2), ("myvideos.playaction", 2),
+            for setting, value in (("myvideos.selectaction", 2), ("myvideos.playaction", 2),
                                    ("myvideos.extractthumb", False), ("myvideos.extractflags", False)):
                 assert kodi.call("Settings.SetSettingValue", setting=setting, value=value)
 
@@ -718,7 +686,7 @@ def library_check(userdata, port, phase):
 
         def check_resume(anchor, expected, seek_to):
             player = kodi.start()
-            kodi.tracks(player, "jpn", 320, "eng")
+            kodi.tracks(player, "eng", 320)
 
             def at_bookmark():
                 time = kodi.call("Player.GetProperties", playerid=player, properties=["time"])["time"]
@@ -750,24 +718,17 @@ def library_check(userdata, port, phase):
 
             if phase == "first":
                 detail()
-                kodi.wait_until(lambda: kodi.window() == 12000)
-                kodi.call("Input.Back")
-                kodi.wait_until(lambda: kodi.window() != 12000)
-                assert kodi.call("Player.GetActivePlayers") == []
-                detail()
-                kodi.wait_until(lambda: kodi.window() == 12000)
-                kodi.request("Input.Select")
                 player = kodi.start()
-                kodi.tracks(player, "jpn", 240, "eng")
+                kodi.tracks(player, "eng", 240)
                 kodi.seek(player, seek_to)
                 player = kodi.try_another()
-                kodi.tracks(player, "jpn", 320, "eng")
+                kodi.tracks(player, "eng", 320)
                 kodi.wait_until(lambda: abs(kodi.position(player) - seek_to) <= 1)
                 kodi.stop(player)
                 kodi.wait_until(lambda: abs(bookmark(anchor) - seek_to) <= 2)
                 assert kodi.call("Favourites.AddFavourite", type="media", title=title,
                                  path=str(anchor)) == "OK"
-                print(f"{kind}: scanned NFO, detail Play, Ask/Back, Sub, OSD switch and title bookmark")
+                print(f"{kind}: scanned NFO, detail Play, English audio, OSD switch and title bookmark")
                 continue
 
             saved = bookmark(anchor)
@@ -893,9 +854,10 @@ def home_check(userdata, port, phase):
         def set_stream_cap(label):
             focus_settings()
             press(14, 12000)
-            kodi.navigate("Down", lambda: kodi.label() == "Advanced playback settings")
+            kodi.navigate("Down", lambda: kodi.label() == "Playback")
             press()
-            kodi.wait_until(lambda: kodi.label() == "Maximum stream file size")
+            kodi.wait_until(lambda: kodi.label() == "Source quality")
+            kodi.navigate("Down", lambda: kodi.label() == "Maximum stream file size")
             press()
             kodi.navigate("Down", lambda: kodi.label() == label)
             press(window=10000)
@@ -914,12 +876,18 @@ def home_check(userdata, port, phase):
                 kodi.wait_until(lambda: not kodi.visible(112) and not kodi.visible(113))
                 focus_settings()
                 press(14, 12000)
+                kodi.navigate("Down", lambda: kodi.label() == "Always enable subtitles")
+                assert kodi.label("ListItem.Property(ApplianceToggle)") == "off"
+                press()
+                kodi.wait_until(lambda: kodi.label("ListItem.Property(ApplianceToggle)") == "on")
+                assert kodi.call("Settings.GetSettingValue", setting="appliance.alwayssubtitles")["value"]
                 kodi.navigate("Down", lambda: kodi.label() == "Power Options")
                 press(window=10111)
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.focused(14))
             else:
                 kodi.wait_until(lambda: kodi.focused(11))
+                assert kodi.call("Settings.GetSettingValue", setting="appliance.alwayssubtitles")["value"]
                 saved, = movies()
 
             add_folder()
@@ -1712,19 +1680,18 @@ def catalog_check(userdata, port):
                 assert row["seriesId"] == "tmdb:900000011" and row["runtimeSeconds"] == 1440
                 assert row["anime"] is True and row["originalLanguage"] == "ja"
             make_language_media(root / "language-fixture")
-            for setting in ("locale.audiolanguage", "locale.subtitlelanguage"):
-                assert kodi.call("Settings.SetSettingValue", setting=setting, value="English")
+            assert kodi.call("Settings.GetSettingValue", setting="appliance.animelanguage")["value"] == "dub"
             for index, episode in enumerate(sorted(indexed, key=lambda item: item["file"])):
                 local_row = root / "index" / f"episode-tmdb-{episode['uniqueid']['tmdb']}.json"
                 entry = json.loads(local_row.read_text(encoding="utf-8"))
                 write_json(local_row, dict(entry, local=[str(root / "language-fixture" / "dual.mkv")]))
                 kodi.call("Player.Open", item={"episodeid": episode["episodeid"]})
-                if index == 0:
-                    kodi.wait_until(lambda: kodi.window() == 12000)
-                    assert kodi.label().startswith("Sub")
-                    kodi.request("Input.Select")
                 player = kodi.start()
-                kodi.tracks(player, "jpn", 240, "eng")
+                if index == 0:
+                    kodi.tracks(player, "eng", 240)
+                    assert kodi.call("Settings.SetSettingValue", setting="appliance.animelanguage", value="sub")
+                else:
+                    kodi.tracks(player, "jpn", 240, "eng")
                 kodi.stop(player)
             print("Catalog: scrolling shelves, pagination, stale search, saved titles and episode language")
         finally:

@@ -26,7 +26,7 @@ class CApplicationPlayer;
 namespace KODI::APPLIANCE
 {
 inline constexpr char SOURCE_TOKEN[] = "appliance.sourceToken";
-inline constexpr char LANGUAGE_CHOICE[] = "appliance.languageChoice";
+inline constexpr char PREFERRED_AUDIO[] = "appliance.preferredAudio";
 
 struct Title
 {
@@ -47,28 +47,6 @@ enum class Profile
   DataSaver
 };
 
-enum class LanguageChoice
-{
-  Ordinary,
-  Sub,
-  Dub
-};
-
-struct PlaybackLanguage
-{
-  std::string key;
-  std::string original;
-  std::string audio;
-  std::string subtitles;
-  const char* setting{nullptr};
-};
-
-struct PlaybackTracks
-{
-  int audio{-1};
-  int subtitle{-1};
-  bool Matches(LanguageChoice choice) const;
-};
 enum class Source
 {
   Unknown,
@@ -219,9 +197,7 @@ struct SelectionPreferences
   std::set<unsigned int> excludedResolutions;
   std::set<std::string> excludedCodecs;
   DeviceCapabilities capabilityOverrides;
-  std::string requiredAudio;
-  std::string requiredSubtitles;
-  std::string fallbackSubtitles;
+  std::string preferredAudio{"eng"};
   std::vector<unsigned int> resolutionOrder;
   std::vector<std::string> codecOrder;
   std::vector<Source> sourceOrder;
@@ -246,9 +222,6 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
                                   const TitleContext& title,
                                   const SelectionPreferences& preferences,
                                   const DeviceCapabilities& device);
-bool HasKnownLanguage(const std::vector<RankedFile>& files,
-                      const SelectionPreferences& preferences);
-
 Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
 bool HasDownloadedCopy(const Title& title);
@@ -261,23 +234,10 @@ bool MatchMediaFile(const std::string& folder, const std::string& path, const Ti
 Profile GetQualityProfile();
 void ApplySelectionSettings(SelectionPreferences& preferences);
 DeviceCapabilities GetPlaybackDevice();
-PlaybackLanguage GetPlaybackLanguage(const Title& title,
-                                     const CFileItem& item,
-                                     const CVariant& entry);
-std::optional<LanguageChoice> ChooseLanguage(const PlaybackLanguage& language, bool& remember);
-void RememberLanguageChoice(const PlaybackLanguage& language, LanguageChoice choice);
-bool EditLanguageChoice(const CFileItem& item);
-bool OfferLanguageAlternative(const PlaybackLanguage& language, LanguageChoice choice);
-void SetLanguageRequirements(SelectionPreferences& preferences,
-                             const PlaybackLanguage& language,
-                             LanguageChoice choice);
-PlaybackTracks FindPlaybackTracks(CApplicationPlayer& player,
-                                  const PlaybackLanguage& language,
-                                  LanguageChoice choice);
-bool VerifyPlaybackTracks(CApplicationPlayer& player,
-                          const PlaybackLanguage& language,
-                          LanguageChoice choice,
-                          const PlaybackTracks& tracks);
+std::string PreferredAudio(const CVariant& entry, bool preferSub);
+int AudioPriority(const std::string& language, const std::string& preferred);
+bool EnableSubtitles(const std::string& audio, bool always);
+void ApplySubtitlePreference(CApplicationPlayer& player);
 TitleContext GetTitleContext(const Title& title, const CFileItem& item, const CVariant& entry);
 CVariant LoadProviders();
 bool IsLocalOnly();

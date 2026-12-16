@@ -19,6 +19,7 @@ public:
   void Render() override;
 
 protected:
+  void OnInitWindow() override;
   void UpdateVisibility() override;
 
 private:

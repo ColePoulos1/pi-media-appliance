@@ -1908,7 +1908,7 @@ void CApplication::FrameMove(bool processEvents, bool processGUI)
   }
 
   appPlayer->FrameMove();
-  CheckApplianceTracks();
+  CheckApplianceTimeouts();
 
   // this will go away when render systems gets its own thread
   CServiceBroker::GetWinSystem()->DriveRenderLoop();
@@ -2406,8 +2406,6 @@ struct CApplication::AppliancePlayback
   CFileItem title;
   CVariant entry;
   KODI::APPLIANCE::TitleContext context;
-  KODI::APPLIANCE::PlaybackLanguage language;
-  KODI::APPLIANCE::LanguageChoice choice{KODI::APPLIANCE::LanguageChoice::Ordinary};
   KODI::APPLIANCE::SelectionPreferences preferences;
   KODI::APPLIANCE::DeviceCapabilities device;
   std::vector<KODI::APPLIANCE::FileCandidate> localFiles;
@@ -2428,24 +2426,17 @@ struct CApplication::AppliancePlayback
   std::string preferred;
   KODI::APPLIANCE::FileIdentity opening;
   std::set<KODI::APPLIANCE::FileIdentity> failed;
-  std::set<KODI::APPLIANCE::FileIdentity> trackMismatches;
-  std::set<KODI::APPLIANCE::FileIdentity> alternateTracks;
   std::set<KODI::APPLIANCE::ResolverRoute> failedRoutes;
   std::optional<int64_t> resumeOffset;
   bool avStarted{false};
   bool recovering{false};
-  bool alternativeOffered{false};
   bool selecting{false};
-  KODI::APPLIANCE::PlaybackTracks tracks;
-  std::optional<std::chrono::steady_clock::time_point> verifyUntil;
 
   std::vector<KODI::APPLIANCE::RankedFile> Rank(
       const std::vector<KODI::APPLIANCE::FileCandidate>& files) const
   {
     using namespace KODI::APPLIANCE;
-    auto eligible = preferences;
-    eligible.skipped.insert(trackMismatches.begin(), trackMismatches.end());
-    auto ranked = RankFiles(files, context, eligible, device);
+    auto ranked = RankFiles(files, context, preferences, device);
     PreferWorkingFile(ranked, preferred);
     return ranked;
   }
@@ -2468,7 +2459,7 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
 {
   using namespace KODI::APPLIANCE;
   item.ClearProperty(SOURCE_TOKEN);
-  item.ClearProperty(LANGUAGE_CHOICE);
+  item.ClearProperty(PREFERRED_AUDIO);
   const Title title = GetTitle(item);
   if (title.key.empty())
   {
@@ -2499,26 +2490,11 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   attempt->title = std::move(item);
   attempt->entry = LoadIndexEntry(title);
   attempt->context = GetTitleContext(title, attempt->title, attempt->entry);
-  attempt->language = GetPlaybackLanguage(title, attempt->title, attempt->entry);
-  bool remember = false;
-  attempt->selecting = true;
-  const auto choice = ChooseLanguage(attempt->language, remember);
-  attempt->selecting = false;
-  if (attempt != m_appliancePlayback)
-    return true;
-  if (!choice)
-  {
-    CancelAppliancePlayback();
-    ResetCurrentItem();
-    PlaybackCleanup();
-    return true;
-  }
-  if (remember)
-    RememberLanguageChoice(attempt->language, *choice);
-  attempt->choice = *choice;
   ApplySelectionSettings(attempt->preferences);
   attempt->device = GetPlaybackDevice();
-  SetLanguageRequirements(attempt->preferences, attempt->language, attempt->choice);
+  attempt->preferences.preferredAudio = PreferredAudio(
+      attempt->entry, CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
+                          "appliance.animelanguage") == "sub");
   const auto now = PlaybackClock::now();
   if (const auto* stop = m_applianceHistory->RecentStop(profileId, title.key, now))
   {
@@ -2570,8 +2546,6 @@ void CApplication::TryApplianceSource()
 
   SetApplianceLoading(true);
   attempt->avStarted = false;
-  attempt->verifyUntil.reset();
-  attempt->tracks = {};
   while (attempt->nextLocal < attempt->local.size() &&
          attempt->budget.CanTry(PlaybackClock::now()))
   {
@@ -2655,43 +2629,6 @@ void CApplication::TryApplianceSource()
         CJob::PRIORITY_NORMAL);
     return;
   }
-  if (attempt->choice != LanguageChoice::Ordinary && !attempt->alternativeOffered)
-  {
-    const auto alternative =
-        attempt->choice == LanguageChoice::Sub ? LanguageChoice::Dub : LanguageChoice::Sub;
-    auto preferences = attempt->preferences;
-    SetLanguageRequirements(preferences, attempt->language, alternative);
-    preferences.skipped.insert(attempt->failed.begin(), attempt->failed.end());
-    const auto local = RankFiles(attempt->localFiles, attempt->context, preferences, attempt->device);
-    const auto remote = RankFiles(attempt->remoteFiles, attempt->context, preferences, attempt->device);
-    const auto hasAlternative = [&](const auto& files)
-    {
-      return HasKnownLanguage(files, preferences) ||
-             std::any_of(files.begin(), files.end(), [&](const RankedFile& file)
-                         { return attempt->alternateTracks.count(file.file.identity) != 0; });
-    };
-    if (hasAlternative(local) || hasAlternative(remote))
-    {
-      attempt->alternativeOffered = true;
-      attempt->selecting = true;
-      const bool accepted = OfferLanguageAlternative(attempt->language, alternative);
-      attempt->selecting = false;
-      if (attempt != m_appliancePlayback || token != m_applianceSourceToken)
-        return;
-      if (accepted)
-      {
-        attempt->choice = alternative;
-        attempt->preferences = std::move(preferences);
-        attempt->trackMismatches.clear();
-        attempt->ResetQueue();
-        TryApplianceSource();
-        return;
-      }
-      CancelAppliancePlayback();
-      m_applianceSourceToken = 0;
-      return;
-    }
-  }
   ShowApplianceExhaustion();
 }
 
@@ -2711,9 +2648,7 @@ bool CApplication::OpenApplianceSource(const std::string& path)
   const std::string mime = CMime::GetMimeType(URIUtils::GetExtension(path));
   item.SetMimeType(mime.empty() ? "application/octet-stream" : mime);
   item.SetProperty(KODI::APPLIANCE::SOURCE_TOKEN, m_applianceSourceToken);
-  if (m_appliancePlayback->choice != KODI::APPLIANCE::LanguageChoice::Ordinary)
-    item.SetProperty(KODI::APPLIANCE::LANGUAGE_CHOICE,
-                     static_cast<int>(m_appliancePlayback->choice));
+  item.SetProperty(PREFERRED_AUDIO, m_appliancePlayback->preferences.preferredAudio);
   return PlayFileInternal(std::move(item), "VideoPlayer", false);
 }
 
@@ -2779,12 +2714,8 @@ void CApplication::ShowApplianceExhaustion()
   attempt->ResetQueue();
   dialog->Reset();
   int heading = ProviderMessage(attempt->providerIssue);
-  if (!attempt->trackMismatches.empty())
-    heading = 42019;
-  else if (!heading && !attempt->budget.CanTry(PlaybackClock::now()))
-    heading = 42022;
-  else if (!heading)
-    heading = attempt->choice == LanguageChoice::Ordinary ? 42021 : 42019;
+  if (!heading)
+    heading = attempt->budget.CanTry(PlaybackClock::now()) ? 42021 : 42022;
   dialog->SetHeading(CVariant{heading});
   dialog->Add(g_localizeStrings.Get(42023));
   std::vector<std::pair<Tier, size_t>> choices;
@@ -2896,7 +2827,7 @@ void CApplication::AcceptApplianceSource()
   }
 }
 
-void CApplication::CheckApplianceTracks()
+void CApplication::CheckApplianceTimeouts()
 {
   using namespace KODI::APPLIANCE;
   const auto attempt = m_appliancePlayback;
@@ -2914,18 +2845,6 @@ void CApplication::CheckApplianceTracks()
     FailApplianceSource(true);
     return;
   }
-  if (!attempt->verifyUntil)
-    return;
-
-  const auto player = GetComponent<CApplicationPlayer>();
-  if (VerifyPlaybackTracks(*player, attempt->language, attempt->choice, attempt->tracks))
-  {
-    attempt->verifyUntil.reset();
-    AcceptApplianceSource();
-    AnnouncePlaybackAVStart();
-  }
-  else if (std::chrono::steady_clock::now() >= *attempt->verifyUntil)
-    RejectApplianceTracks();
 }
 
 void CApplication::AnnouncePlaybackAVStart()
@@ -2939,22 +2858,6 @@ void CApplication::AnnouncePlaybackAVStart()
 #ifdef HAS_PYTHON
   CServiceBroker::GetXBPython().OnAVStarted(*m_itemCurrentFile);
 #endif
-}
-
-void CApplication::RejectApplianceTracks()
-{
-  const auto attempt = m_appliancePlayback;
-  CLog::Log(LOGDEBUG, "Appliance: source did not supply the selected language tracks");
-  attempt->trackMismatches.insert(attempt->opening);
-  attempt->openingUntil.reset();
-  attempt->budget.Start(KODI::APPLIANCE::PlaybackClock::now());
-  CloseApplianceSource();
-  m_playerEvent.Set();
-  ResetCurrentItem();
-  PlaybackCleanup();
-  if (attempt->opening.tier == KODI::APPLIANCE::Tier::Remote)
-    attempt->SkipRemoteFile();
-  TryApplianceSource();
 }
 
 bool CApplication::PlayFileInternal(CFileItem item, const std::string& player, bool bRestart)
@@ -3215,8 +3118,12 @@ void CApplication::PlaybackCleanup()
 
   if (!appPlayer->IsPlayingVideo())
   {
-    if(CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_FULLSCREEN_VIDEO ||
-       CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_FULLSCREEN_GAME)
+    // During fullscreen deinit the window is still on the history stack.
+    // Do not navigate a second time when StopPlaying sends the stopped event.
+    const int window = CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow();
+    if ((window == WINDOW_FULLSCREEN_VIDEO &&
+         CServiceBroker::GetWinSystem()->GetGfxContext().IsFullScreenVideo()) ||
+        window == WINDOW_FULLSCREEN_GAME)
     {
       CServiceBroker::GetGUI()->GetWindowManager().PreviousWindow();
     }
@@ -3309,7 +3216,8 @@ void CApplication::StopPlaying(bool explicitStop)
 
       // turn off visualisation window when stopping
       if ((iWin == WINDOW_VISUALISATION ||
-           iWin == WINDOW_FULLSCREEN_VIDEO ||
+           (iWin == WINDOW_FULLSCREEN_VIDEO &&
+            CServiceBroker::GetWinSystem()->GetGfxContext().IsFullScreenVideo()) ||
            iWin == WINDOW_FULLSCREEN_GAME) &&
            !m_bStop)
         gui->GetWindowManager().PreviousWindow();
@@ -3338,7 +3246,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
         return true;
       if (KODI::APPLIANCE::PlaybackClock::now() >= attempt->lookupUntil)
       {
-        CheckApplianceTracks();
+        CheckApplianceTimeouts();
         return true;
       }
       attempt->lookup.reset();
@@ -3692,40 +3600,18 @@ bool CApplication::OnMessage(CGUIMessage& message)
     if (token && m_appliancePlayback)
     {
       const auto attempt = m_appliancePlayback;
-      if (attempt->avStarted || attempt->verifyUntil)
+      if (attempt->avStarted)
         return true;
       if (attempt->openingUntil && PlaybackClock::now() >= *attempt->openingUntil)
       {
         FailApplianceSource(true);
         return true;
       }
-      if (attempt->choice != LanguageChoice::Ordinary)
-      {
-        const auto player = GetComponent<CApplicationPlayer>();
-        const auto alternative =
-            attempt->choice == LanguageChoice::Sub ? LanguageChoice::Dub : LanguageChoice::Sub;
-        if (FindPlaybackTracks(*player, attempt->language, alternative).Matches(alternative))
-          attempt->alternateTracks.insert(attempt->opening);
-        attempt->tracks = FindPlaybackTracks(*player, attempt->language, attempt->choice);
-        if (!attempt->tracks.Matches(attempt->choice))
-        {
-          RejectApplianceTracks();
-          return true;
-        }
-        if (player->GetAudioStream() != attempt->tracks.audio)
-          player->SetAudioStream(attempt->tracks.audio);
-        if (attempt->choice == LanguageChoice::Sub)
-        {
-          if (player->GetSubtitle() != attempt->tracks.subtitle)
-            player->SetSubtitle(attempt->tracks.subtitle);
-          player->SetSubtitleVisible(true);
-        }
-        attempt->verifyUntil = std::chrono::steady_clock::now() + 2s;
-        CheckApplianceTracks();
-        return true;
-      }
       AcceptApplianceSource();
     }
+    const auto player = GetComponent<CApplicationPlayer>();
+    if (player->IsPlayingVideo() && (token || !m_appliancePlayback))
+      ApplySubtitlePreference(*player);
     AnnouncePlaybackAVStart();
     return true;
   }

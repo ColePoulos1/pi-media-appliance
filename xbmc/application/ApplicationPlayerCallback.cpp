@@ -319,6 +319,10 @@ void CApplicationPlayerCallback::RequestVideoSettings(const CFileItem& fileItem)
     if (!dbs.GetVideoSettings(fileItem, vs))
       vs = CMediaSettings::GetInstance().GetDefaultVideoSettings();
 
+    // Stream indices are source-specific and subtitle visibility belongs to this play.
+    vs.m_AudioStream = -1;
+    vs.m_SubtitleStream = -1;
+    vs.m_SubtitleOn = false;
     auto& components = CServiceBroker::GetAppComponents();
     const auto appPlayer = components.GetComponent<CApplicationPlayer>();
     appPlayer->SetVideoSettings(vs);
@@ -333,24 +337,12 @@ void CApplicationPlayerCallback::StoreVideoSettings(const CFileItem& fileItem,
   CVideoDatabase dbs;
   if (dbs.Open())
   {
-    using namespace KODI::APPLIANCE;
     CVideoSettings vs = settings;
-    const auto choice =
-        static_cast<LanguageChoice>(fileItem.GetProperty(LANGUAGE_CHOICE).asInteger());
-    if (choice != LanguageChoice::Ordinary)
-    {
-      CVideoSettings previous;
-      if (!dbs.GetVideoSettings(fileItem, previous))
-        previous = CMediaSettings::GetInstance().GetDefaultVideoSettings();
-      // Automatic choices use source-specific stream indices.
-      vs.m_AudioStream = previous.m_AudioStream;
-      if (choice == LanguageChoice::Sub)
-      {
-        vs.m_SubtitleStream = previous.m_SubtitleStream;
-        vs.m_SubtitleOn = previous.m_SubtitleOn;
-      }
-    }
-    if (vs != CMediaSettings::GetInstance().GetDefaultVideoSettings())
+    const auto& defaults = CMediaSettings::GetInstance().GetDefaultVideoSettings();
+    vs.m_AudioStream = defaults.m_AudioStream;
+    vs.m_SubtitleStream = defaults.m_SubtitleStream;
+    vs.m_SubtitleOn = defaults.m_SubtitleOn;
+    if (vs != defaults)
     {
       dbs.SetVideoSettings(fileItem, vs);
     }

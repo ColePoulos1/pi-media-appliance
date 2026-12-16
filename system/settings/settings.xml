@@ -518,10 +518,12 @@
     <category id="language" label="14218" help="38106">
       <group id="1" label="14221">
         <setting id="locale.audiolanguage" type="string" label="285" help="36119">
-          <level>0</level>
-          <default>mediadefault</default>
+          <level>4</level>
+          <default>English</default>
           <constraints>
-            <options>audiostreamlanguages</options>
+            <options>
+              <option label="42005">English</option>
+            </options>
           </constraints>
           <control type="list" format="string" />
         </setting>
@@ -533,10 +535,12 @@
       </group>
       <group id="2" label="287">
         <setting id="locale.subtitlelanguage" type="string" label="286" help="36120">
-          <level>0</level>
-          <default>original</default>
+          <level>4</level>
+          <default>English</default>
           <constraints>
-            <options>subtitlestreamlanguages</options>
+            <options>
+              <option label="42005">English</option>
+            </options>
           </constraints>
           <control type="list" format="string" />
         </setting>
@@ -617,36 +621,16 @@
           </constraints>
           <control type="list" format="string" />
         </setting>
-        <setting id="appliance.movielanguage" type="string" label="42005" help="42018">
+        <setting id="appliance.alwayssubtitles" type="boolean" label="42045">
           <level>0</level>
-          <default>ask</default>
-          <constraints>
-            <options>
-              <option label="42007">ask</option>
-              <option label="42008">sub</option>
-              <option label="42009">dub</option>
-            </options>
-          </constraints>
-          <control type="list" format="string" />
-        </setting>
-        <setting id="appliance.tvlanguage" type="string" label="42006" help="42018">
-          <level>0</level>
-          <default>ask</default>
-          <constraints>
-            <options>
-              <option label="42007">ask</option>
-              <option label="42008">sub</option>
-              <option label="42009">dub</option>
-            </options>
-          </constraints>
-          <control type="list" format="string" />
+          <default>false</default>
+          <control type="toggle" />
         </setting>
         <setting id="appliance.animelanguage" type="string" label="42016" help="42018">
           <level>0</level>
-          <default>ask</default>
+          <default>dub</default>
           <constraints>
             <options>
-              <option label="42007">ask</option>
               <option label="42008">sub</option>
               <option label="42009">dub</option>
             </options>

@@ -206,6 +206,16 @@
 			</control>
 		</control>
 	</include>
+	<include name="ApplianceToggle">
+		<control type="image">
+			<visible>!String.IsEmpty(ListItem.Property(ApplianceToggle))</visible>
+			<right>10</right>
+			<centertop>50%</centertop>
+			<width>110</width>
+			<height>70</height>
+			<texture>buttons/radio-button-$INFO[ListItem.Property(ApplianceToggle)].png</texture>
+		</control>
+	</include>
 	<include name="DefaultSimpleListLayout">
 		<param name="align">left</param>
 		<param name="height">70</param>
@@ -257,6 +267,7 @@
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 				</control>
+				<include>ApplianceToggle</include>
 			</itemlayout>
 			<focusedlayout width="$PARAM[width]" height="$PARAM[height]">
 				<control type="image">
@@ -311,6 +322,7 @@
 						<scroll>true</scroll>
 					</control>
 				</control>
+				<include>ApplianceToggle</include>
 			</focusedlayout>
 		</definition>
 	</include>

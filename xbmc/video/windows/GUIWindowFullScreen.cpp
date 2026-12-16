@@ -25,6 +25,7 @@
 #include "settings/DisplaySettings.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
+#include "threads/SingleLock.h"
 #include "utils/StringUtils.h"
 #include "video/ViewModeSettings.h"
 #include "video/dialogs/GUIDialogFullScreenInfo.h"
@@ -82,6 +83,12 @@ bool CGUIWindowFullScreen::OnAction(const CAction &action)
   const auto appPlayer = components.GetComponent<CApplicationPlayer>();
   switch (action.GetID())
   {
+  // JSON-RPC sends directional actions directly, bypassing the remote keymap.
+  case ACTION_MOVE_UP:
+  case ACTION_MOVE_DOWN:
+    if (appPlayer->IsInMenu())
+      return false;
+    [[fallthrough]];
   case ACTION_SHOW_OSD:
     ToggleOSD();
     return true;
@@ -232,7 +239,16 @@ bool CGUIWindowFullScreen::OnMessage(CGUIMessage& message)
 
       CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
 
-      CServiceBroker::GetWinSystem()->GetGfxContext().SetFullScreenVideo(false);
+      auto& graphics = CServiceBroker::GetWinSystem()->GetGfxContext();
+      graphics.SetFullScreenVideo(false);
+      // Subdialogs leave fullscreen active. A real window change ends even paused
+      // video. Cleanup and source replacement already closed the player.
+      if (message.GetParam1() != WINDOW_FULLSCREEN_VIDEO &&
+          CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>()->IsPlayingVideo())
+      {
+        CSingleExit unlock(graphics);
+        g_application.StopPlaying(true);
+      }
 
       return true;
     }
