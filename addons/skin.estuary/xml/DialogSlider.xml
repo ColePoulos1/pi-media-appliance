@@ -13,7 +13,7 @@
 				<top>-30</top>
 				<width>840</width>
 				<height>155</height>
-				<texture>dialogs/dialog-bg-nobo.png</texture>
+				<include>ApplianceDialogSurface</include>
 				<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
 				<bordersize>20</bordersize>
 			</control>
@@ -25,7 +25,7 @@
 				<height>20</height>
 				<aligny>center</aligny>
 				<font>font14</font>
-				<textcolor>button_focus</textcolor>
+				<textcolor>white</textcolor>
 			</control>
 			<control type="label" id="12">
 				<description>Slider Value</description>
@@ -55,7 +55,7 @@
 					<top>65</top>
 					<width>28</width>
 					<height>28</height>
-					<texture flipx="true" colordiffuse="button_focus">overlays/arrowright.png</texture>
+					<texture flipx="true" colordiffuse="FFFFFFFF">overlays/arrowright.png</texture>
 					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
 				</control>
@@ -64,7 +64,7 @@
 					<top>65</top>
 					<width>28</width>
 					<height>28</height>
-					<texture colordiffuse="button_focus">overlays/arrowright.png</texture>
+					<texture colordiffuse="FFFFFFFF">overlays/arrowright.png</texture>
 					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
 				</control>
@@ -79,7 +79,7 @@
 					<onclick>SetFocus(11)</onclick>
 					<onclick>Left</onclick>
 					<onclick>SetFocus(13)</onclick>
-					<texturefocus flipx="true" colordiffuse="button_focus">overlays/arrowright.png</texturefocus>
+					<texturefocus flipx="true" colordiffuse="FFFFFFFF">overlays/arrowright.png</texturefocus>
 					<texturenofocus flipx="true">overlays/arrowright.png</texturenofocus>
 					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
@@ -92,7 +92,7 @@
 					<onclick>SetFocus(11)</onclick>
 					<onclick>Right</onclick>
 					<onclick>SetFocus(14)</onclick>
-					<texturefocus colordiffuse="button_focus">overlays/arrowright.png</texturefocus>
+					<texturefocus colordiffuse="FFFFFFFF">overlays/arrowright.png</texturefocus>
 					<texturenofocus>overlays/arrowright.png</texturenofocus>
 					<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 					<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>

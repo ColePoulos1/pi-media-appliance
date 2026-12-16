@@ -4,29 +4,25 @@
 		<control type="group">
 			<centertop>50%</centertop>
 			<centerleft>50%</centerleft>
-			<height>750</height>
-			<width>1220</width>
+			<height>620</height>
+			<width>960</width>
 			<include content="DialogBackgroundCommons">
-				<param name="width" value="1220" />
-				<param name="height" value="750" />
+				<param name="dismiss_id" value="7" />
+				<param name="dismiss_action" value="noop" />
+				<param name="width" value="960" />
+				<param name="height" value="620" />
 				<param name="header_label" value="" />
 				<param name="header_id" value="1" />
+				<param name="header_right" value="240" />
 			</include>
-			<control type="image">
-				<left>0</left>
-				<top>80</top>
-				<width>920</width>
-				<bottom>2</bottom>
-				<texture border="40">buttons/dialogbutton-nofo.png</texture>
-			</control>
 			<control type="list" id="3">
-				<left>20</left>
+				<left>30</left>
 				<top>100</top>
 				<width>880</width>
-				<bottom>20</bottom>
+				<bottom>30</bottom>
 				<onup>3</onup>
 				<ondown>3</ondown>
-				<onleft>9001</onleft>
+				<onleft condition="Control.IsVisible(5) | Control.IsVisible(8)">9001</onleft>
 				<onright>61</onright>
 				<pagecontrol>61</pagecontrol>
 				<scrolltime>200</scrolltime>
@@ -36,17 +32,18 @@
 				</include>
 			</control>
 			<control type="list" id="6">
-				<left>20</left>
+				<left>30</left>
 				<top>100</top>
 				<width>880</width>
-				<bottom>20</bottom>
+				<bottom>30</bottom>
 				<onup>6</onup>
 				<ondown>6</ondown>
-				<onleft>9001</onleft>
+				<onleft condition="Control.IsVisible(5) | Control.IsVisible(8)">9001</onleft>
 				<onright>61</onright>
 				<pagecontrol>61</pagecontrol>
 				<scrolltime>200</scrolltime>
-				<itemlayout height="125" width="880">
+				<itemlayout height="122" width="880">
+					<include>ApplianceListRow</include>
 					<control type="image">
 						<left>12</left>
 						<top>7</top>
@@ -95,15 +92,8 @@
 						<label>$INFO[ListItem.Label2]</label>
 					</control>
 				</itemlayout>
-				<focusedlayout height="125" width="880">
-					<control type="image">
-						<left>0</left>
-						<top>0</top>
-						<right>0</right>
-						<bottom>0</bottom>
-						<texture colordiffuse="button_focus">lists/focus.png</texture>
-						<animation effect="fade" start="100" end="50" time="0">UnFocus</animation>
-					</control>
+				<focusedlayout height="122" width="880">
+					<include>ApplianceListFocus</include>
 					<control type="image">
 						<left>12</left>
 						<top>7</top>
@@ -134,6 +124,7 @@
 						<visible>ListItem.Property(PVR.IsRemindingTimer)</visible>
 					</control>
 					<control type="label">
+						<include>ApplianceFocusedLabel</include>
 						<left>135</left>
 						<top>0</top>
 						<right>20</right>
@@ -144,6 +135,7 @@
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 					<control type="textbox">
+						<textcolor>FF0D1B30</textcolor>
 						<left>135</left>
 						<top>50</top>
 						<right>20</right>
@@ -154,28 +146,36 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="61">
-				<left>910</left>
+				<left>924</left>
 				<top>100</top>
 				<width>12</width>
-				<bottom>20</bottom>
+				<bottom>30</bottom>
 				<onleft condition="Control.IsVisible(3)">3</onleft>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
-				<onright>9001</onright>
+				<onright condition="Control.IsVisible(5) | Control.IsVisible(8)">9001</onright>
+				<onright>3</onright>
 				<orientation>vertical</orientation>
 			</control>
 			<control type="label">
-				<left>925</left>
-				<bottom>10</bottom>
-				<width>275</width>
+				<right>38</right>
+				<top>24</top>
+				<width>210</width>
 				<height>35</height>
 				<font>font12</font>
 				<align>right</align>
 				<textcolor>grey</textcolor>
+				<visible>Integer.IsGreater(Container(3).NumPages,1) | Integer.IsGreater(Container(6).NumPages,1)</visible>
 				<label>$VAR[SelectLabel]</label>
 			</control>
 			<control type="grouplist" id="9001">
-				<left>920</left>
-				<top>80</top>
+				<centerleft>50%</centerleft>
+				<top>632</top>
+				<width>620</width>
+				<height>100</height>
+				<orientation>horizontal</orientation>
+				<align>center</align>
+				<onup>3</onup>
+				<ondown>3</ondown>
 				<onleft>61</onleft>
 				<itemgap>dialogbuttons_itemgap</itemgap>
 				<onright>3</onright>
@@ -186,10 +186,6 @@
 				<include content="DefaultDialogButton">
 					<param name="id" value="8" />
 					<param name="label" value="" />
-				</include>
-				<include content="DefaultDialogButton">
-					<param name="id" value="7" />
-					<param name="label" value="$LOCALIZE[222]" />
 				</include>
 			</control>
 		</control>

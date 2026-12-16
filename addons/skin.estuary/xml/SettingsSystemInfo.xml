@@ -2,19 +2,7 @@
 <window>
 	<defaultcontrol always="true">95</defaultcontrol>
 	<controls>
-		<include>DefaultBackground</include>
-		<control type="multiimage">
-			<depth>DepthBackground</depth>
-			<include>FullScreenDimensions</include>
-			<aspectratio>scale</aspectratio>
-			<fadetime>600</fadetime>
-			<animation effect="zoom" center="auto" end="102,102" time="0" condition="Integer.IsGreater(System.StereoscopicMode,0)">conditional</animation>
-			<animation effect="fade" start="0" end="100" time="400">WindowOpen</animation>
-			<animation effect="fade" start="100" end="0" time="300">WindowClose</animation>
-			<animation effect="fade" time="400">VisibleChange</animation>
-			<imagepath background="true" colordiffuse="bg_overlay">$INFO[Skin.String(HomeFanart.path)]settings$INFO[Skin.String(HomeFanart.ext)]</imagepath>
-			<visible>!Player.HasMedia + !String.IsEmpty(Skin.String(HomeFanart.path))</visible>
-		</control>
+		<include>ApplianceBackground</include>
 		<control type="group">
 			<left>40</left>
 			<top>133</top>
@@ -114,7 +102,7 @@
 				<top>-3</top>
 				<right>0</right>
 				<height>3</height>
-				<texture colordiffuse="button_focus" border="2">dialogs/separator-grey.png</texture>
+				<texture colordiffuse="40FFFFFF" border="2">dialogs/separator-grey.png</texture>
 			</control>
 			<control type="group" id="102">
 				<description>System Info page that shows a QR code linking to https://kodi.tv/donate/</description>
@@ -147,13 +135,11 @@
 			<top>0</top>
 			<depth>DepthContentPanel</depth>
 			<include>OpenClose_Left</include>
-			<include content="ContentPanel">
-				<param name="width" value="480" />
-			</include>
 			<control type="grouplist" id="9000">
-				<left>0</left>
+				<itemgap>8</itemgap>
+				<left>32</left>
 				<top>130</top>
-				<width>420</width>
+				<width>365</width>
 				<height>100%</height>
 				<onup>9000</onup>
 				<ondown>9000</ondown>
@@ -163,7 +149,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[20037]</label>
 				</control>
 				<control type="button" id="94">
@@ -171,7 +157,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[13277]</label>
 				</control>
 				<control type="button" id="96">
@@ -179,7 +165,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[13279]</label>
 				</control>
 				<control type="button" id="97">
@@ -187,7 +173,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[13280]</label>
 				</control>
 				<control type="button" id="98">
@@ -195,7 +181,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[13281]</label>
 				</control>
 				<control type="button" id="99">
@@ -203,7 +189,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[19191]</label>
 				</control>
 				<control type="button" id="100">
@@ -211,7 +197,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[12389]</label>
 				</control>
 				<control type="button" id="101">
@@ -219,7 +205,7 @@
 					<include content="DefaultSettingButton">
 						<param name="height" value="85" />
 					</include>
-					<width>420</width>
+					<width>365</width>
 					<label>$LOCALIZE[12396]</label>
 				</control>
 			</control>
@@ -238,7 +224,7 @@
 				<top>30</top>
 				<right>0</right>
 				<height>3</height>
-				<texture colordiffuse="button_focus" border="2">dialogs/separator-grey.png</texture>
+				<texture colordiffuse="40FFFFFF" border="2">dialogs/separator-grey.png</texture>
 			</control>
 			<control type="grouplist">
 				<left>420</left>
@@ -311,7 +297,7 @@
 						<height>40</height>
 						<font>font12</font>
 						<label>$INFO[System.BuildVersionShort]$INFO[System.BuildVersionCode, (,)]</label>
-						<textcolor>button_focus</textcolor>
+						<textcolor>white</textcolor>
 						<shadowcolor>black</shadowcolor>
 					</control>
 				</control>
@@ -336,7 +322,7 @@
 						<height>40</height>
 						<font>font12</font>
 						<label>$INFO[System.BuildVersionGit]</label>
-						<textcolor>button_focus</textcolor>
+						<textcolor>white</textcolor>
 						<shadowcolor>black</shadowcolor>
 					</control>
 				</control>
@@ -360,7 +346,7 @@
 						<width>auto</width>
 						<height>40</height>
 						<font>font12</font>
-						<textcolor>button_focus</textcolor>
+						<textcolor>white</textcolor>
 						<shadowcolor>black</shadowcolor>
 					</control>
 				</control>

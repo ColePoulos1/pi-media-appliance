@@ -18,7 +18,8 @@
 					<width>755</width>
 					<height>435</height>
 					<label></label>
-					<texturenofocus border="21">dialogs/dialog-bg.png</texturenofocus>
+					<texturefocus border="35" colordiffuse="FF324763">appliance/round.png</texturefocus>
+					<texturenofocus border="35" colordiffuse="F50D1B30">appliance/round.png</texturenofocus>
 					<onup>50</onup>
 					<ondown>9000</ondown>
 					<onclick>SetProperty(TextViewer_Header,$LOCALIZE[31141] $INFO[ListItem.AddonVersion],home)</onclick>
@@ -117,7 +118,7 @@
 							<top>16</top>
 							<width>393</width>
 							<height>228</height>
-							<texture border="8" colordiffuse="button_focus">buttons/thumbnail_focused.png</texture>
+							<texture border="8" colordiffuse="white">buttons/thumbnail_focused.png</texture>
 						</control>
 					</focusedlayout>
 				</control>
@@ -153,7 +154,7 @@
 									<width>410</width>
 									<height>30</height>
 									<font>font27_narrow</font>
-									<label>$INFO[ListItem.Label,[COLOR button_focus],[/COLOR]]</label>
+									<label>$INFO[ListItem.Label,[COLOR white],[/COLOR]]</label>
 								</control>
 								<control type="label">
 									<left>10</left>
@@ -178,7 +179,7 @@
 									<width>410</width>
 									<height>30</height>
 									<font>font27_narrow</font>
-									<label>$INFO[ListItem.Label,[COLOR button_focus],[/COLOR]]</label>
+									<label>$INFO[ListItem.Label,[COLOR white],[/COLOR]]</label>
 									<scroll>false</scroll>
 								</control>
 								<control type="label">
@@ -305,7 +306,7 @@
 					<width>540</width>
 					<height>540</height>
 					<aspectratio>scale</aspectratio>
-					<texture>dialogs/dialog-bg-nobo.png</texture>
+					<include>ApplianceDialogSurface</include>
 					<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
 					<bordersize>20</bordersize>
 				</control>

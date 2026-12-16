@@ -570,7 +570,14 @@ def check_video_osd(kodi, player):
     kodi.navigate("Left", lambda: kodi.focused(70048))
     kodi.call("Input.Select")
     kodi.wait_until(lambda: kodi.focused(11111))
-    kodi.call("Input.Down")
+    for window, control in ((10124, 11111), (10159, 11106), (10123, 11102)):
+        kodi.navigate("Down", lambda: kodi.focused(control))
+        kodi.call("Input.Select")
+        kodi.wait_until(lambda: kodi.window() == window)
+        assert not kodi.visible(29)  # No standalone Close action in live playback settings.
+        kodi.call("Input.Back")
+        kodi.wait_until(lambda: kodi.window() == 11101 and kodi.focused(control))
+    kodi.call("Input.Up")
     kodi.wait_until(lambda: kodi.focused(11106))
     kodi.call("Input.Up")
     kodi.wait_until(lambda: kodi.focused(11111))

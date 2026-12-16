@@ -5,12 +5,12 @@
 	<controls>
 		<control type="group">
 			<centerleft>50%</centerleft>
-			<width>600</width>
+			<width>660</width>
 			<centertop>50%</centertop>
-			<height>700</height>
+			<height>390</height>
 			<include content="DialogBackgroundCommons">
-				<param name="width" value="600" />
-				<param name="height" value="80" />
+				<param name="width" value="660" />
+				<param name="height" value="390" />
 				<param name="header_label" value="$LOCALIZE[31072]" />
 				<param name="header_id" value="2" />
 			</include>

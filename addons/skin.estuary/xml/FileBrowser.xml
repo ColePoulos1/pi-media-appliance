@@ -9,6 +9,8 @@
 			<width>1300</width>
 			<height>850</height>
 			<include content="DialogBackgroundCommons">
+				<param name="dismiss_id" value="414" />
+				<param name="dismiss_action" value="noop" />
 				<param name="width" value="1300" />
 				<param name="height" value="850" />
 				<param name="header_label" value="" />
@@ -28,10 +30,6 @@
 				<include content="DefaultDialogButton">
 					<param name="id" value="413" />
 					<param name="label" value="$LOCALIZE[186]" />
-				</include>
-				<include content="DefaultDialogButton">
-					<param name="id" value="414" />
-					<param name="label" value="$LOCALIZE[222]" />
 				</include>
 				<include content="DefaultDialogButton">
 					<param name="id" value="415" />
@@ -54,13 +52,6 @@
 				<bordersize>4</bordersize>
 				<texture border="4" background="true">$INFO[ListItem.Icon]</texture>
 			</control>
-			<control type="image">
-				<left>0</left>
-				<top>80</top>
-				<width>980</width>
-				<height>740</height>
-				<texture border="40">buttons/dialogbutton-nofo.png</texture>
-			</control>
 			<control type="panel" id="450">
 				<left>20</left>
 				<top>100</top>
@@ -73,6 +64,7 @@
 				<pagecontrol>60</pagecontrol>
 				<scrolltime>200</scrolltime>
 				<itemlayout height="70" width="940">
+					<include>ApplianceListRow</include>
 					<control type="image">
 						<left>10</left>
 						<top>10</top>
@@ -91,14 +83,7 @@
 					</control>
 				</itemlayout>
 				<focusedlayout height="70" width="940">
-					<control type="image">
-						<left>0</left>
-						<top>0</top>
-						<right>0</right>
-						<height>71</height>
-						<visible>Control.HasFocus(450)</visible>
-						<texture colordiffuse="button_focus">lists/focus.png</texture>
-					</control>
+					<include>ApplianceListFocus</include>
 					<control type="image">
 						<left>10</left>
 						<top>10</top>
@@ -108,6 +93,7 @@
 						<aspectratio>keep</aspectratio>
 					</control>
 					<control type="label">
+						<include>ApplianceFocusedLabel</include>
 						<left>75</left>
 						<top>0</top>
 						<right>20</right>
@@ -129,6 +115,7 @@
 				<pagecontrol>60</pagecontrol>
 				<scrolltime>200</scrolltime>
 				<itemlayout height="70" width="940">
+					<include>ApplianceListRow</include>
 					<control type="image">
 						<left>10</left>
 						<top>10</top>
@@ -147,14 +134,7 @@
 					</control>
 				</itemlayout>
 				<focusedlayout height="70" width="940">
-					<control type="image">
-						<left>0</left>
-						<top>0</top>
-						<right>0</right>
-						<height>71</height>
-						<visible>Control.HasFocus(451)</visible>
-						<texture colordiffuse="button_focus">lists/focus.png</texture>
-					</control>
+					<include>ApplianceListFocus</include>
 					<control type="image">
 						<left>10</left>
 						<top>10</top>
@@ -164,6 +144,7 @@
 						<aspectratio>keep</aspectratio>
 					</control>
 					<control type="label">
+						<include>ApplianceFocusedLabel</include>
 						<left>75</left>
 						<top>0</top>
 						<right>20</right>

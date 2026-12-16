@@ -345,3 +345,560 @@ index 0a8c646..3d1c2d2 100644
              if message == 'exit':
                  self.stopped = True
  
+diff --git a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow.xml b/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow.xml
+--- a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow.xml
++++ b/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow.xml
+@@ -11,9 +11,25 @@
+                 <animation effect="fade" start="100" end="bg_alpha" time="0" condition="Player.HasMedia + String.IsEmpty(Window(videos).Property(PlayingBackgroundMedia))">Conditional</animation>
+                 <animation effect="fade" start="0" end="100" time="300" condition="Window.Previous(fullscreenvideo) | Window.Previous(startup)">WindowOpen</animation>
+-                <texture>bg.jpg</texture>
++                <texture>appliance/background.png</texture>
+
+             </control>
+         </control>
+
++        <control type="button" id="1999">
++            <width>1920</width>
++            <height>1080</height>
++            <texturefocus />
++            <texturenofocus />
++            <onclick>Action(back)</onclick>
++        </control>
++        <control type="button" id="1998">
++            <left>90</left>
++            <top>138</top>
++            <width>1740</width>
++            <height>792</height>
++            <texturefocus />
++            <texturenofocus />
++            <onclick>noop</onclick>
++        </control>
+         <control type="group">
+             <left>110</left>
+@@ -24,5 +40,5 @@
+                 <width>440</width>
+                 <height>792</height>
+-                <texture border="22">dialog-bg.png</texture>
++                <texture border="35" colordiffuse="CA0D1B30">appliance/round.png</texture>
+             </control>
+             <control type="list" id="1000">
+@@ -39,10 +55,10 @@
+                         <height>75</height>
+                         <width>396</width>
+-                        <texture border="2">separator.png</texture>
++                        <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                     </control>
+                     <control type="label">
+                         <left>30</left>
+                         <top>10</top>
+-                        <width>240</width>
++                        <width>340</width>
+                         <height>55</height>
+                         <aligny>center</aligny>
+@@ -57,14 +73,15 @@
+                         <height>75</height>
+                         <width>396</width>
+-                        <texture colordiffuse="FF12B2E7">focus.png</texture>
++                        <texture border="23">appliance/row.png</texture>
++                        <animation effect="fade" start="100" end="55" time="100">UnFocus</animation>
+                     </control>
+                     <control type="label">
+                         <left>30</left>
+                         <top>10</top>
+-                        <width>240</width>
++                        <width>340</width>
+                         <height>55</height>
+                         <aligny>center</aligny>
+                         <font>font24_title</font>
+-                        <textcolor>white</textcolor>
++                        <textcolor>FF0D1B30</textcolor>
+                         <label>$INFO[ListItem.Label]</label>
+                     </control>
+@@ -76,5 +93,5 @@
+                 <width>1300</width>
+                 <height>792</height>
+-                <texture border="22">dialog-bg.png</texture>
++                <texture border="35" colordiffuse="CA0D1B30">appliance/round.png</texture>
+             </control>
+             <control type="image">
+@@ -84,5 +101,5 @@
+                 <width>1256</width>
+                 <height>3</height>
+-                <texture colordiffuse="FF12B2E7" border="2">separator-grey.png</texture>
++                <texture colordiffuse="70FFFFFF" border="2">separator-grey.png</texture>
+             </control>
+             <control type="image">
+@@ -91,5 +108,5 @@
+                 <width>400</width>
+                 <height>3</height>
+-                <texture colordiffuse="FF12B2E7" border="2">separator-grey.png</texture>
++                <texture colordiffuse="70FFFFFF" border="2">separator-grey.png</texture>
+             </control>
+             <control type="image">
+@@ -119,5 +136,5 @@
+                         <width>300</width>
+                         <height>20</height>
+-                        <textcolor>blue</textcolor>
++                        <textcolor>white</textcolor>
+                         <align>left</align>
+                         <aligny>center</aligny>
+@@ -139,5 +156,5 @@
+                         <width>300</width>
+                         <height>20</height>
+-                        <textcolor>blue</textcolor>
++                        <textcolor>white</textcolor>
+                         <align>left</align>
+                         <aligny>center</aligny>
+@@ -159,5 +176,5 @@
+                         <width>300</width>
+                         <height>16</height>
+-                        <textcolor>blue</textcolor>
++                        <textcolor>white</textcolor>
+                         <align>left</align>
+                         <aligny>center</aligny>
+@@ -219,6 +236,6 @@
+                             <control type="image">
+                                 <width>1256</width>
+-                                <height>63</height>
+-                                <texture border="2">separator.png</texture>
++                                <height>57</height>
++                                <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                             </control>
+                             <control type="label">
+@@ -246,6 +263,6 @@
+                             <control type="image">
+                                 <width>1256</width>
+-                                <height>63</height>
+-                                <texture border="2">separator.png</texture>
++                                <height>57</height>
++                                <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                             </control>
+                             <control type="label">
+@@ -255,5 +272,5 @@
+                                 <height>63</height>
+                                 <font>font24_title</font>
+-                                <textcolor>blue</textcolor>
++                                <textcolor>white</textcolor>
+                                 <info>ListItem.Label</info>
+                                 <visible>true</visible>
+@@ -298,12 +315,12 @@
+                             <control type="image">
+                                 <width>1256</width>
+-                                <height>63</height>
++                                <height>57</height>
+                                 <visible>Control.HasFocus(1100)</visible>
+-                                <texture colordiffuse="FF12B2E7">focus.png</texture>
++                                <texture border="23">appliance/row.png</texture>
+                             </control>
+                             <control type="image">
+                                 <width>1256</width>
+-                                <height>63</height>
+-                                <texture border="2">separator.png</texture>
++                                <height>57</height>
++                                <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                                 <visible>!Control.HasFocus(1100)</visible>
+                             </control>
+@@ -313,5 +330,5 @@
+                                 <width>1256</width>
+                                 <height>63</height>
+-                                <textcolor>white</textcolor>
++                                <textcolor>$VAR[NetworkRowTint]</textcolor>
+                                 <info>ListItem.Label</info>
+                             </control>
+@@ -322,5 +339,5 @@
+                                 <width>1256</width>
+                                 <height>63</height>
+-                                <textcolor>white</textcolor>
++                                <textcolor>$VAR[NetworkRowTint]</textcolor>
+                                 <info>ListItem.Property(value)</info>
+                                 <visible>!String.IsEqual(ListItem.Property(Typ), bool) + !String.IsEqual(ListItem.Property(Typ), button)</visible>
+@@ -332,6 +349,6 @@
+                             <control type="image">
+                                 <width>1256</width>
+-                                <height>63</height>
+-                                <texture border="2">separator.png</texture>
++                                <height>57</height>
++                                <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                             </control>
+                             <control type="label">
+@@ -341,5 +358,5 @@
+                                 <height>63</height>
+                                 <font>font24_title</font>
+-                                <textcolor>blue</textcolor>
++                                <textcolor>white</textcolor>
+                                 <info>ListItem.Label</info>
+                                 <visible>true</visible>
+@@ -354,5 +371,5 @@
+                                 <width>100</width>
+                                 <height>60</height>
+-                                <texture>radio-button-off.png</texture>
++                                <texture colordiffuse="$VAR[NetworkRowTint]">radio-button-off.png</texture>
+                                 <visible>String.IsEqual(ListItem.Property(value), 0) | String.IsEqual(ListItem.Property(value), false) | String.IsEmpty(ListItem.Property(value))</visible>
+                             </control>
+@@ -362,5 +379,5 @@
+                                 <width>100</width>
+                                 <height>60</height>
+-                                <texture>radio-button-on.png</texture>
++                                <texture colordiffuse="$VAR[NetworkRowTint]">radio-button-on.png</texture>
+                                 <visible>String.IsEqual(ListItem.Property(value), 1) | String.IsEqual(ListItem.Property(value), true)</visible>
+                             </control>
+@@ -374,5 +391,5 @@
+                                 <width>30</width>
+                                 <height>30</height>
+-                                <texture>do.png</texture>
++                                <texture colordiffuse="$VAR[NetworkRowTint]">do.png</texture>
+                             </control>
+                         </control>
+@@ -393,6 +410,6 @@
+                         <control type="image">
+                             <width>1256</width>
+-                            <height>100</height>
+-                            <texture border="2">separator.png</texture>
++                            <height>94</height>
++                            <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                         </control>
+                         <!-- Icon ethernet -->
+@@ -444,5 +461,5 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>white</textcolor>
+                             <label>$ADDON[service.libreelec.settings 601]: [COLOR=white]$INFO[ListItem.Property(Interface)][/COLOR]</label>
+                             <visible>!String.IsEmpty(ListItem.Property(Interface))</visible>
+@@ -455,5 +472,5 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>white</textcolor>
+                             <visible>String.IsEqual(ListItem.Property(State), online) | String.IsEqual(ListItem.Property(State), ready)</visible>
+                             <label>$ADDON[service.libreelec.settings 602]: [COLOR=white]$INFO[ListItem.Property(Address)][/COLOR]</label>
+@@ -466,5 +483,5 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>white</textcolor>
+                             <label>$ADDON[service.libreelec.settings 603]: [COLOR=white]$INFO[ListItem.Property(Method)][/COLOR]</label>
+                         </control>
+@@ -476,5 +493,5 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>white</textcolor>
+                             <label>$ADDON[service.libreelec.settings 604]: [COLOR=white]$INFO[ListItem.Property(State)][/COLOR]</label>
+                         </control>
+@@ -491,5 +508,5 @@
+                             <righttexture />
+                             <overlaytexture />
+-                            <midtexture colordiffuse="FF12B2E7" border="2">separator-grey.png</midtexture>
++                            <midtexture colordiffuse="70FFFFFF" border="2">separator-grey.png</midtexture>
+                         </control>
+                         <!-- Signal strength value -->
+@@ -549,11 +566,11 @@
+                         <control type="image">
+                             <width>1256</width>
+-                            <height>100</height>
+-                            <texture border="2">separator.png</texture>
++                            <height>94</height>
++                            <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                         </control>
+                         <control type="image">
+                             <width>1256</width>
+-                            <height>100</height>
+-                            <texture colordiffuse="FF12B2E7">focus.png</texture>
++                            <height>94</height>
++                            <texture border="23">appliance/row.png</texture>
+                             <visible>Control.HasFocus(1200)</visible>
+                         </control>
+@@ -566,5 +583,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>String.IsEqual(ListItem.Property(netType), ethernet)</visible>
+-                            <texture>eth.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">eth.png</texture>
+                         </control>
+                         <!-- Icon vpn -->
+@@ -576,5 +593,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>String.IsEqual(ListItem.Property(netType), vpn)</visible>
+-                            <texture>vpn.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">vpn.png</texture>
+                         </control>
+                         <!-- Icon wifi -->
+@@ -586,5 +603,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>String.IsEqual(ListItem.Property(netType), wifi)</visible>
+-                            <texture>wlan.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">wlan.png</texture>
+                         </control>
+                         <!-- Connection Name -->
+@@ -595,5 +612,5 @@
+                             <height>30</height>
+                             <font>font24_title</font>
+-                            <textcolor>white</textcolor>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
+                             <info>ListItem.Label</info>
+                             <visible>true</visible>
+@@ -606,6 +623,6 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
+-                            <label>$ADDON[service.libreelec.settings 601]: [COLOR=white]$INFO[ListItem.Property(Interface)][/COLOR]</label>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
++                            <label>$ADDON[service.libreelec.settings 601]: $INFO[ListItem.Property(Interface)]</label>
+                             <visible>!String.IsEmpty(ListItem.Property(Interface))</visible>
+                         </control>
+@@ -617,7 +634,7 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
+                             <visible>String.IsEqual(ListItem.Property(State), online) | String.IsEqual(ListItem.Property(State), ready)</visible>
+-                            <label>$ADDON[service.libreelec.settings 602]: [COLOR=white]$INFO[ListItem.Property(Address)][/COLOR]</label>
++                            <label>$ADDON[service.libreelec.settings 602]: $INFO[ListItem.Property(Address)]</label>
+                         </control>
+                         <!-- Method -->
+@@ -628,6 +645,6 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
+-                            <label>$ADDON[service.libreelec.settings 603]: [COLOR=white]$INFO[ListItem.Property(Method)][/COLOR]</label>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
++                            <label>$ADDON[service.libreelec.settings 603]: $INFO[ListItem.Property(Method)]</label>
+                         </control>
+                         <!-- State -->
+@@ -638,6 +655,6 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
+-                            <label>$ADDON[service.libreelec.settings 604]: [COLOR=white]$INFO[ListItem.Property(State)][/COLOR]</label>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
++                            <label>$ADDON[service.libreelec.settings 604]: $INFO[ListItem.Property(State)]</label>
+                         </control>
+                         <!-- Signal strength -->
+@@ -653,5 +670,5 @@
+                             <righttexture />
+                             <overlaytexture />
+-                            <midtexture colordiffuse="FF12B2E7" border="2">separator-grey.png</midtexture>
++                            <midtexture colordiffuse="70FFFFFF" border="2">separator-grey.png</midtexture>
+                         </control>
+                         <!-- Signal strength value -->
+@@ -663,5 +680,5 @@
+                             <font>font10</font>
+                             <align>right</align>
+-                            <textcolor>white</textcolor>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
+                             <info>ListItem.Property(Strength)</info>
+                             <visible>String.IsEqual(ListItem.Property(netType), wifi)</visible>
+@@ -675,5 +692,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>String.IsEqual(ListItem.Property(State), online)</visible>
+-                            <texture>connected.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">connected.png</texture>
+                         </control>
+                         <!-- Favorite Symbol (bottom right) -->
+@@ -685,5 +702,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>String.IsEqual(ListItem.Property(Favorite), 1)</visible>
+-                            <texture>favorite.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">favorite.png</texture>
+                         </control>
+                         <!-- Secure Symbol (bottom right) -->
+@@ -695,5 +712,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>Integer.IsEqual(ListItem.Property(Security), 1)</visible>
+-                            <texture>key.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">key.png</texture>
+                         </control>
+                         <!-- Insecure Symbol (bottom right) -->
+@@ -705,5 +722,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>Integer.IsEqual(ListItem.Property(Security), 0)</visible>
+-                            <texture>unlock.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">unlock.png</texture>
+                         </control>
+                     </focusedlayout>
+@@ -868,5 +885,5 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>white</textcolor>
+                             <label>$ADDON[service.libreelec.settings 605]: [COLOR=white]$INFO[ListItem.Property(Address)][/COLOR]</label>
+                         </control>
+@@ -878,5 +895,5 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
++                            <textcolor>white</textcolor>
+                             <label>$ADDON[service.libreelec.settings 32333][COLOR=white]$INFO[ListItem.Property(ConnectedState)][/COLOR]</label>
+                         </control>
+@@ -905,11 +922,11 @@
+                         <control type="image">
+                             <width>1256</width>
+-                            <height>100</height>
+-                            <texture border="2">separator.png</texture>
++                            <height>94</height>
++                            <texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+                         </control>
+                         <control type="image">
+                             <width>1256</width>
+-                            <height>100</height>
+-                            <texture colordiffuse="FF12B2E7">focus.png</texture>
++                            <height>94</height>
++                            <texture border="23">appliance/row.png</texture>
+                             <visible>Control.HasFocus(1300)</visible>
+                         </control>
+@@ -1041,5 +1058,5 @@
+                             <height>30</height>
+                             <font>font24_title</font>
+-                            <textcolor>white</textcolor>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
+                             <info>ListItem.Label</info>
+                             <visible>true</visible>
+@@ -1052,6 +1069,6 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
+-                            <label>$ADDON[service.libreelec.settings 605]: [COLOR=white]$INFO[ListItem.Property(Address)][/COLOR]</label>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
++                            <label>$ADDON[service.libreelec.settings 605]: $INFO[ListItem.Property(Address)]</label>
+                         </control>
+                         <!-- Connected State -->
+@@ -1062,6 +1079,6 @@
+                             <height>20</height>
+                             <font>font12</font>
+-                            <textcolor>blue</textcolor>
+-                            <label>$ADDON[service.libreelec.settings 32333][COLOR=white]$INFO[ListItem.Property(ConnectedState)][/COLOR]</label>
++                            <textcolor>$VAR[NetworkRowTint]</textcolor>
++                            <label>$ADDON[service.libreelec.settings 32333]$INFO[ListItem.Property(ConnectedState)]</label>
+                         </control>
+                         <!-- Paired Symbol (bottom right) -->
+@@ -1073,5 +1090,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>String.IsEqual(ListItem.Property(Paired), 1)</visible>
+-                            <texture>favorite.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">favorite.png</texture>
+                         </control>
+                         <!-- Trusted Symbol (bottom right) -->
+@@ -1083,5 +1100,5 @@
+                             <aspectratio>keep</aspectratio>
+                             <visible>IntegerGreaterThan(ListItem.Property(Trusted), 0)</visible>
+-                            <texture>key.png</texture>
++                            <texture colordiffuse="$VAR[NetworkRowTint]">key.png</texture>
+                         </control>
+                     </focusedlayout>
+@@ -1099,5 +1116,9 @@
+                 <shadowcolor>black</shadowcolor>
+             </control>
++            <!-- oeWindows still looks up both button IDs when switching categories. -->
+             <control type="button" id="1501">
++                <visible>false</visible>
++            </control>
++            <control type="button" id="1500">
+                 <left>1400</left>
+                 <top>810</top>
+@@ -1105,6 +1126,5 @@
+                 <height>75</height>
+                 <visible>true</visible>
+-                <texturefocus border="40" colordiffuse="FF12B2E7">button-fo.png</texturefocus>
+-                <texturenofocus colordiffuse="71FFFFFF" border="40">button-nofo.png</texturenofocus>
++                <include>ApplianceDialogAction</include>
+                 <label />
+                 <font>font13_title</font>
+@@ -1113,24 +1133,6 @@
+                 <onup>1100</onup>
+                 <ondown>1100</ondown>
+-                <onleft>1500</onleft>
+-                <onright>1500</onright>
+-                <visible>!String.IsEmpty(Control.GetLabel(1501))</visible>
+-            </control>
+-            <control type="button" id="1500">
+-                <left>1100</left>
+-                <top>810</top>
+-                <width>300</width>
+-                <height>75</height>
+-                <visible>true</visible>
+-                <texturefocus border="40" colordiffuse="FF12B2E7">button-fo.png</texturefocus>
+-                <texturenofocus colordiffuse="71FFFFFF" border="40">button-nofo.png</texturenofocus>
+-                <label />
+-                <font>font13_title</font>
+-                <textcolor>white</textcolor>
+-                <align>center</align>
+-                <onup>1100</onup>
+-                <ondown>1100</ondown>
+-                <onleft>1501</onleft>
+-                <onright>1501</onright>
++                <onleft>1100</onleft>
++                <onright>1000</onright>
+                 <visible>!String.IsEmpty(Control.GetLabel(1500))</visible>
+             </control>
+@@ -1143,6 +1145,6 @@
+             <width>48</width>
+             <height>24</height>
+-            <texturefocus colordiffuse="FF12A0C7">arrowdown.png</texturefocus>
+-            <texturenofocus colordiffuse="FF12A0C7">arrowdown.png</texturenofocus>
++            <texturefocus colordiffuse="FFFFFFFF">arrowdown.png</texturefocus>
++            <texturenofocus colordiffuse="FFFFFFFF">arrowdown.png</texturenofocus>
+             <animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
+             <animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
+@@ -1157,6 +1159,6 @@
+             <width>48</width>
+             <height>24</height>
+-            <texturefocus colordiffuse="FF12A0C7" flipy="true">arrowdown.png</texturefocus>
+-            <texturenofocus colordiffuse="FF12A0C7" flipy="true">arrowdown.png</texturenofocus>
++            <texturefocus colordiffuse="FFFFFFFF" flipy="true">arrowdown.png</texturefocus>
++            <texturenofocus colordiffuse="FFFFFFFF" flipy="true">arrowdown.png</texturenofocus>
+             <animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
+             <animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
+@@ -1173,6 +1175,6 @@
+             <width>48</width>
+             <height>24</height>
+-            <texturefocus colordiffuse="FF12A0C7">arrowdown.png</texturefocus>
+-            <texturenofocus colordiffuse="FF12A0C7">arrowdown.png</texturenofocus>
++            <texturefocus colordiffuse="FFFFFFFF">arrowdown.png</texturefocus>
++            <texturenofocus colordiffuse="FFFFFFFF">arrowdown.png</texturenofocus>
+             <animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
+             <animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
+@@ -1187,6 +1189,6 @@
+             <width>48</width>
+             <height>24</height>
+-            <texturefocus colordiffuse="FF12A0C7" flipy="true">arrowdown.png</texturefocus>
+-            <texturenofocus colordiffuse="FF12A0C7" flipy="true">arrowdown.png</texturenofocus>
++            <texturefocus colordiffuse="FFFFFFFF" flipy="true">arrowdown.png</texturefocus>
++            <texturenofocus colordiffuse="FFFFFFFF" flipy="true">arrowdown.png</texturenofocus>
+             <animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
+             <animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
+@@ -1203,6 +1205,6 @@
+             <width>48</width>
+             <height>24</height>
+-            <texturefocus colordiffuse="FF12A0C7">arrowdown.png</texturefocus>
+-            <texturenofocus colordiffuse="FF12A0C7">arrowdown.png</texturenofocus>
++            <texturefocus colordiffuse="FFFFFFFF">arrowdown.png</texturefocus>
++            <texturenofocus colordiffuse="FFFFFFFF">arrowdown.png</texturenofocus>
+             <animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
+             <animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
+@@ -1217,6 +1219,6 @@
+             <width>48</width>
+             <height>24</height>
+-            <texturefocus colordiffuse="FF12A0C7" flipy="true">arrowdown.png</texturefocus>
+-            <texturenofocus colordiffuse="FF12A0C7" flipy="true">arrowdown.png</texturenofocus>
++            <texturefocus colordiffuse="FFFFFFFF" flipy="true">arrowdown.png</texturefocus>
++            <texturenofocus colordiffuse="FFFFFFFF" flipy="true">arrowdown.png</texturenofocus>
+             <animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
+             <animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
+@@ -1227,17 +1229,4 @@
+         </control>
+
+-        <!-- Mouse back button -->
+-        <control type="button" id="1999">
+-            <left>1800</left>
+-            <top>980</top>
+-            <width>48</width>
+-            <height>48</height>
+-            <texturefocus>icon_button_back.png</texturefocus>
+-            <texturenofocus colordiffuse="71FFFFFF">icon_button_back.png</texturenofocus>
+-            <onclick>Back</onclick>
+-            <visible>system.getbool(input.enablemouse)</visible>
+-            <visible>true</visible>
+-            <font></font>
+-        </control>
+     </controls>
+ </window>

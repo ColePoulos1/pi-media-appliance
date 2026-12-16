@@ -272,7 +272,7 @@
 				<centertop>50%</centertop>
 				<width>80</width>
 				<height>80</height>
-				<texture colordiffuse="button_focus">spinner.png</texture>
+				<texture colordiffuse="FFFFFFFF">spinner.png</texture>
 				<animation effect="rotate" center="auto" end="-360" time="1000" loop="true" condition="true">Conditional</animation>
 			</control>
 		</control>

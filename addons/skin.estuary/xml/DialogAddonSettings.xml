@@ -9,6 +9,8 @@
 			<width>1820</width>
 			<include>Animation_DialogPopupVisible</include>
 			<include content="DialogBackgroundCommons">
+				<param name="dismiss_id" value="29" />
+				<param name="dismiss_action" value="noop" />
 				<param name="width" value="1820" />
 				<param name="height" value="900" />
 				<param name="header_label" value="" />
@@ -35,7 +37,7 @@
 				<align>center</align>
 				<aligny>center</aligny>
 				<font>font25_title</font>
-				<texturenofocus border="40">buttons/dialogbutton-nofo.png</texturenofocus>
+				<include>ApplianceDialogAction</include>
 			</control>
 			<control type="image">
 				<left>410</left>
@@ -45,6 +47,7 @@
 				<texture border="40">buttons/dialogbutton-nofo.png</texture>
 			</control>
 			<control type="grouplist" id="5">
+				<itemgap>8</itemgap>
 				<description>control area</description>
 				<left>429</left>
 				<top>100</top>
@@ -64,7 +67,7 @@
 				<height>70</height>
 				<font>font12</font>
 				<align>justify</align>
-				<textcolor>button_focus</textcolor>
+				<textcolor>white</textcolor>
 				<autoscroll time="3000" delay="5000" repeat="5000">true</autoscroll>
 			</control>
 			<control type="button" id="7">
@@ -115,10 +118,6 @@
 					<param name="label" value="" />
 				</include>
 				<include content="DefaultDialogButton">
-					<param name="id" value="29" />
-					<param name="label" value="" />
-				</include>
-				<include content="DefaultDialogButton">
 					<param name="id" value="30" />
 					<param name="label" value="" />
 				</include>
@@ -133,7 +132,7 @@
 				<onclick>SettingsLevelChange</onclick>
 				<textoffsetx>100</textoffsetx>
 				<textoffsety>0</textoffsety>
-				<texturenofocus />
+				<include>ApplianceDialogAction</include>
 				<radioposx>40</radioposx>
 				<radioposy>0</radioposy>
 				<radiowidth>40</radiowidth>
@@ -142,9 +141,9 @@
 				<onright>5</onright>
 				<onup>3</onup>
 				<ondown>3</ondown>
-				<textureradioonfocus>icons/settings.png</textureradioonfocus>
+				<textureradioonfocus colordiffuse="FF0D1B30">icons/settings.png</textureradioonfocus>
 				<textureradioonnofocus>icons/settings.png</textureradioonnofocus>
-				<textureradioofffocus>icons/settings.png</textureradioofffocus>
+				<textureradioofffocus colordiffuse="FF0D1B30">icons/settings.png</textureradioofffocus>
 				<textureradiooffnofocus>icons/settings.png</textureradiooffnofocus>
 			</control>
 			<control type="scrollbar" id="60">

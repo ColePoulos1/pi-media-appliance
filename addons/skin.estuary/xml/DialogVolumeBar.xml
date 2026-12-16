@@ -19,7 +19,7 @@
 				<top>5</top>
 				<width>88</width>
 				<height>88</height>
-				<texture>osd/buffer-bg.png</texture>
+				<texture colordiffuse="E60D1B30">appliance/round.png</texture>
 				<visible>Window.IsActive(fullscreenvideo) | Window.IsActive(FullscreenGame) | Window.IsActive(slideshow)</visible>
 			</control>
 			<control type="image">

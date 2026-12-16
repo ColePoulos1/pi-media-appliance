@@ -67,8 +67,7 @@
 						<height>74</height>
 						<label></label>
 						<font></font>
-						<texturefocus colordiffuse="button_focus">osd/fullscreen/buttons/button-fo.png</texturefocus>
-						<texturenofocus />
+						<include>ApplianceOSDButtonBackground</include>
 						<onleft>601</onleft>
 						<onright>603</onright>
 						<onup>87</onup>
@@ -81,7 +80,7 @@
 						<width>74</width>
 						<height>74</height>
 						<animation center="38,38" effect="zoom" end="100" reversible="false" start="95" time="480" tween="back" condition="Control.HasFocus(602)">Conditional</animation>
-						<texture colordiffuse="white">$VAR[PlayerControlsPlayImageVar]</texture>
+						<texture colordiffuse="$VAR[OSDPlayTint]">$VAR[PlayerControlsPlayImageVar]</texture>
 					</control>
 				</control>
 				<control type="radiobutton" id="603">
@@ -106,18 +105,17 @@
 					<visible>Player.ChapterCount | MusicPlayer.HasNext | PVR.IsTimeShift</visible>
 				</control>
 				<control type="radiobutton" id="608">
-					<textureradioonfocus colordiffuse="white">osd/fullscreen/buttons/record-white.png</textureradioonfocus>
+					<textureradioonfocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/record-white.png</textureradioonfocus>
 					<textureradioonnofocus>osd/fullscreen/buttons/record-white.png</textureradioonnofocus>
-					<textureradioofffocus colordiffuse="white">osd/fullscreen/buttons/record.png</textureradioofffocus>
+					<textureradioofffocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/record.png</textureradioofffocus>
 					<textureradiooffnofocus>osd/fullscreen/buttons/record.png</textureradiooffnofocus>
-					<texturefocus colordiffuse="button_focus">osd/fullscreen/buttons/button-fo.png</texturefocus>
+					<include>ApplianceOSDButtonBackground</include>
 					<width>76</width>
 					<animation center="38,38" effect="zoom" end="100" reversible="false" start="95" time="480" tween="back">Focus</animation>
 					<height>76</height>
 					<radiowidth>74</radiowidth>
 					<radioheight>74</radioheight>
 					<font></font>
-					<texturenofocus />
 					<radioposx>1</radioposx>
 					<radioposy>0</radioposy>
 					<selected>!PVR.IsRecordingPlayingChannel</selected>
@@ -188,8 +186,7 @@
 						<height>74</height>
 						<label></label>
 						<font></font>
-						<texturefocus colordiffuse="button_focus">osd/fullscreen/buttons/button-fo.png</texturefocus>
-						<texturenofocus />
+						<include>ApplianceOSDButtonBackground</include>
 						<onleft>70052</onleft>
 						<onright>70054</onright>
 						<onup>87</onup>
@@ -202,24 +199,23 @@
 						<width>74</width>
 						<height>74</height>
 						<animation center="38,38" effect="zoom" end="100" reversible="false" start="95" time="480" tween="back" condition="Control.HasFocus(70053)">Conditional</animation>
-						<texture colordiffuse="white">$VAR[PlayerControlsRepeatImageVar]</texture>
+						<texture colordiffuse="$VAR[OSDRepeatTint]">$VAR[PlayerControlsRepeatImageVar]</texture>
 					</control>
 				</control>
 				<control type="radiobutton" id="70054">
-					<textureradioonfocus colordiffuse="white">osd/fullscreen/buttons/random-on.png</textureradioonfocus>
+					<textureradioonfocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/random-on.png</textureradioonfocus>
 					<textureradioonnofocus>osd/fullscreen/buttons/random-on.png</textureradioonnofocus>
-					<textureradioofffocus colordiffuse="white">osd/fullscreen/buttons/random-off.png</textureradioofffocus>
+					<textureradioofffocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/random-off.png</textureradioofffocus>
 					<textureradiooffnofocus>osd/fullscreen/buttons/random-off.png</textureradiooffnofocus>
 					<textureradioondisabled colordiffuse="disabled">osd/fullscreen/buttons/random-on.png</textureradioondisabled>
 					<textureradiooffdisabled colordiffuse="disabled">osd/fullscreen/buttons/random-off.png</textureradiooffdisabled>
-					<texturefocus colordiffuse="button_focus">osd/fullscreen/buttons/button-fo.png</texturefocus>
+					<include>ApplianceOSDButtonBackground</include>
 					<width>76</width>
 					<animation center="38,38" effect="zoom" end="100" reversible="false" start="95" time="480" tween="back">Focus</animation>
 					<height>76</height>
 					<radiowidth>74</radiowidth>
 					<radioheight>74</radioheight>
 					<font></font>
-					<texturenofocus />
 					<radioposx>1</radioposx>
 					<radioposy>0</radioposy>
 					<selected>Playlist.IsRandom</selected>
@@ -287,8 +283,8 @@
 				<onup>8010</onup>
 				<ondown>650</ondown>
 				<texturesliderbar colordiffuse="00FFFFFF">osd/progress/nub_leftright.png</texturesliderbar>
-				<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
-				<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
+				<textureslidernib>buttons/slider-nib.png</textureslidernib>
+				<textureslidernibfocus>osd/progress/nub_leftright.png</textureslidernibfocus>
 				<info>Player.Progress</info>
 				<onup>201</onup>
 				<ondown>200</ondown>
@@ -303,8 +299,8 @@
 				<onup>8010</onup>
 				<ondown>650</ondown>
 				<texturesliderbar colordiffuse="00FFFFFF">osd/progress/nub_leftright.png</texturesliderbar>
-				<textureslidernib colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernib>
-				<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
+				<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
+				<textureslidernibfocus>osd/progress/nub_leftright.png</textureslidernibfocus>
 				<info>Player.Progress</info>
 				<onup>201</onup>
 				<ondown>200</ondown>
@@ -319,8 +315,8 @@
 				<onup>8010</onup>
 				<ondown>650</ondown>
 				<texturesliderbar colordiffuse="00FFFFFF">osd/progress/nub_leftright.png</texturesliderbar>
-				<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
-				<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
+				<textureslidernib>buttons/slider-nib.png</textureslidernib>
+				<textureslidernibfocus>osd/progress/nub_leftright.png</textureslidernibfocus>
 				<info>PVR.TimeshiftProgressPlayPos</info>
 				<onup>201</onup>
 				<ondown>200</ondown>
@@ -335,8 +331,8 @@
 				<onup>8010</onup>
 				<ondown>650</ondown>
 				<texturesliderbar colordiffuse="00FFFFFF">osd/progress/nub_leftright.png</texturesliderbar>
-				<textureslidernib colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernib>
-				<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
+				<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
+				<textureslidernibfocus>osd/progress/nub_leftright.png</textureslidernibfocus>
 				<info>PVR.TimeshiftProgressPlayPos</info>
 				<onup>201</onup>
 				<ondown>200</ondown>

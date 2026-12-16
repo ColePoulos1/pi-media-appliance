@@ -11,6 +11,35 @@
 		<texturefocus border="35">appliance/round.png</texturefocus>
 		<texturenofocus border="35" colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
 	</include>
+	<include name="ApplianceDialogSurface">
+		<texture border="35" colordiffuse="F50D1B30">appliance/round.png</texture>
+	</include>
+	<include name="ApplianceFocusedLabel">
+		<textcolor>FF0D1B30</textcolor>
+		<selectedcolor>FF0D1B30</selectedcolor>
+	</include>
+	<include name="ApplianceRowButton">
+		<focusedcolor>FF0D1B30</focusedcolor>
+		<texturefocus border="23">appliance/row.png</texturefocus>
+		<texturenofocus border="23" colordiffuse="20FFFFFF">appliance/row.png</texturenofocus>
+	</include>
+	<include name="ApplianceListRow">
+		<control type="image">
+			<top>4</top>
+			<bottom>4</bottom>
+			<width>100%</width>
+			<texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+		</control>
+	</include>
+	<include name="ApplianceListFocus">
+		<control type="image">
+			<top>4</top>
+			<bottom>4</bottom>
+			<width>100%</width>
+			<texture border="23">appliance/row.png</texture>
+			<animation effect="fade" start="100" end="55" time="100">UnFocus</animation>
+		</control>
+	</include>
 	<include name="ApplianceSetupButton">
 		<width>540</width>
 		<height>88</height>

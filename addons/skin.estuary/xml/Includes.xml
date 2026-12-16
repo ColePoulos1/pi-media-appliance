@@ -206,23 +206,32 @@
 			</control>
 		</control>
 	</include>
-	<include name="ApplianceToggle">
+	<include name="ApplianceSelectionIndicator">
+		<control type="image">
+			<visible>ListItem.IsSelected + String.IsEmpty(ListItem.Property(ApplianceToggle))</visible>
+			<right>20</right>
+			<centertop>50%</centertop>
+			<width>12</width>
+			<height>12</height>
+			<texture colordiffuse="$PARAM[tint]">appliance/round.png</texture>
+		</control>
 		<control type="image">
 			<visible>!String.IsEmpty(ListItem.Property(ApplianceToggle))</visible>
 			<right>10</right>
 			<centertop>50%</centertop>
 			<width>110</width>
 			<height>70</height>
-			<texture>buttons/radio-button-$INFO[ListItem.Property(ApplianceToggle)].png</texture>
+			<texture colordiffuse="$PARAM[tint]">buttons/radio-button-$INFO[ListItem.Property(ApplianceToggle)].png</texture>
 		</control>
 	</include>
 	<include name="DefaultSimpleListLayout">
 		<param name="align">left</param>
 		<param name="height">70</param>
 		<param name="font">font13</param>
-		<param name="fontcolor">grey</param>
+		<param name="fontcolor">white</param>
 		<definition>
 			<itemlayout width="$PARAM[width]" height="$PARAM[height]">
+				<include>ApplianceListRow</include>
 				<control type="group">
 					<visible>ListItem.Property(PVR.IsRecordingTimer) | ListItem.Property(PVR.IsRemindingTimer)</visible>
 					<control type="image">
@@ -244,12 +253,13 @@
 					<control type="label">
 						<left>80</left>
 						<top>0</top>
-						<right>20</right>
+						<right>48</right>
 						<bottom>0</bottom>
 						<align>$PARAM[align]</align>
 						<font>$PARAM[font]</font>
 						<aligny>center</aligny>
 						<textcolor>$PARAM[fontcolor]</textcolor>
+						<selectedcolor>FFFFFFFF</selectedcolor>
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 				</control>
@@ -258,26 +268,22 @@
 					<control type="label">
 						<left>20</left>
 						<top>0</top>
-						<right>20</right>
+						<right>48</right>
 						<bottom>0</bottom>
 						<align>$PARAM[align]</align>
 						<font>$PARAM[font]</font>
 						<aligny>center</aligny>
 						<textcolor>$PARAM[fontcolor]</textcolor>
+						<selectedcolor>FFFFFFFF</selectedcolor>
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 				</control>
-				<include>ApplianceToggle</include>
+				<include content="ApplianceSelectionIndicator">
+					<param name="tint" value="FFFFFFFF" />
+				</include>
 			</itemlayout>
 			<focusedlayout width="$PARAM[width]" height="$PARAM[height]">
-				<control type="image">
-					<left>0</left>
-					<top>0</top>
-					<right>0</right>
-					<bottom>0</bottom>
-					<texture colordiffuse="button_focus">lists/focus.png</texture>
-					<animation effect="fade" start="100" end="50" time="0">UnFocus</animation>
-				</control>
+				<include>ApplianceListFocus</include>
 				<control type="group">
 					<visible>ListItem.Property(PVR.IsRecordingTimer) | ListItem.Property(PVR.IsRemindingTimer)</visible>
 					<control type="image">
@@ -297,9 +303,10 @@
 						<visible>ListItem.Property(PVR.IsRemindingTimer)</visible>
 					</control>
 					<control type="label">
+						<include>ApplianceFocusedLabel</include>
 						<left>80</left>
 						<top>0</top>
-						<right>20</right>
+						<right>48</right>
 						<bottom>0</bottom>
 						<align>$PARAM[align]</align>
 						<font>$PARAM[font]</font>
@@ -311,9 +318,10 @@
 				<control type="group">
 					<visible>!ListItem.Property(PVR.IsRecordingTimer) + !ListItem.Property(PVR.IsRemindingTimer)</visible>
 					<control type="label">
+						<include>ApplianceFocusedLabel</include>
 						<left>20</left>
 						<top>0</top>
-						<right>20</right>
+						<right>48</right>
 						<bottom>0</bottom>
 						<align>$PARAM[align]</align>
 						<font>$PARAM[font]</font>
@@ -322,7 +330,9 @@
 						<scroll>true</scroll>
 					</control>
 				</control>
-				<include>ApplianceToggle</include>
+				<include content="ApplianceSelectionIndicator">
+					<param name="tint" value="FF0D1B30" />
+				</include>
 			</focusedlayout>
 		</definition>
 	</include>
@@ -820,8 +830,8 @@
 				<top>$PARAM[down_posy]</top>
 				<width>48</width>
 				<height>24</height>
-				<texturefocus colordiffuse="button_focus">overlays/arrowdown.png</texturefocus>
-				<texturenofocus colordiffuse="button_focus">overlays/arrowdown.png</texturenofocus>
+				<texturefocus colordiffuse="FFFFFFFF">overlays/arrowdown.png</texturefocus>
+				<texturenofocus colordiffuse="80FFFFFF">overlays/arrowdown.png</texturenofocus>
 				<animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
 				<animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 				<animation effect="zoom" start="100,100" end="100,0" center="auto" time="200">WindowClose</animation>
@@ -835,8 +845,8 @@
 				<top>$PARAM[up_posy]</top>
 				<width>48</width>
 				<height>24</height>
-				<texturefocus colordiffuse="button_focus" flipy="true">overlays/arrowdown.png</texturefocus>
-				<texturenofocus colordiffuse="button_focus" flipy="true">overlays/arrowdown.png</texturenofocus>
+				<texturefocus colordiffuse="FFFFFFFF" flipy="true">overlays/arrowdown.png</texturefocus>
+				<texturenofocus colordiffuse="80FFFFFF" flipy="true">overlays/arrowdown.png</texturenofocus>
 				<animation effect="zoom" start="100,0" end="100,100" center="auto" time="200" delay="10">VisibleChange</animation>
 				<animation effect="zoom" start="100,0" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 				<animation effect="zoom" start="100,100" end="100,0" center="auto" time="200">WindowClose</animation>
@@ -858,7 +868,7 @@
 				<top>$PARAM[posy]</top>
 				<width>28</width>
 				<height>28</height>
-				<texture flipx="true" colordiffuse="button_focus">overlays/arrowright.png</texture>
+				<texture flipx="true" colordiffuse="FFFFFFFF">overlays/arrowright.png</texture>
 				<animation effect="zoom" start="0,100" end="100,100" center="auto" time="200">VisibleChange</animation>
 				<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 				<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
@@ -870,7 +880,7 @@
 				<top>$PARAM[posy]</top>
 				<width>28</width>
 				<height>28</height>
-				<texture colordiffuse="button_focus">overlays/arrowright.png</texture>
+				<texture colordiffuse="FFFFFFFF">overlays/arrowright.png</texture>
 				<animation effect="zoom" start="0,100" end="100,100" center="auto" time="200">VisibleChange</animation>
 				<animation effect="zoom" start="0,100" end="100,100" delay="500" center="auto" time="200">WindowOpen</animation>
 				<animation effect="zoom" start="100,100" end="0,100" center="auto" time="200">WindowClose</animation>
@@ -900,91 +910,65 @@
 		</definition>
 	</include>
 	<include name="DialogBackgroundCommons">
-		<control type="image">
-			<left>-2000</left>
-			<top>-2000</top>
-			<width>6000</width>
-			<height>6000</height>
-			<animation effect="fade" time="300">VisibleChange</animation>
-			<animation effect="fade" start="0" end="100" time="300">WindowOpen</animation>
-			<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
-			<texture colordiffuse="80FFFFFF">colors/black.png</texture>
-			<visible>$PARAM[darken_bg]</visible>
-		</control>
-		<control type="button">
-			<left>-2000</left>
-			<top>-2000</top>
-			<width>6000</width>
-			<height>6000</height>
-			<texturefocus />
-			<texturenofocus />
-			<onclick>Action(close)</onclick>
-		</control>
-		<control type="group">
-			<width>$PARAM[width]</width>
-			<height>$PARAM[height]</height>
+		<!-- Some native dialogs route cancellation through a specific control ID. -->
+		<param name="dismiss_id">0</param>
+		<param name="dismiss_action">Action(back)</param>
+		<param name="header_right">40</param>
+		<definition>
 			<control type="image">
-				<left>0</left>
-				<top>0</top>
-				<right>0</right>
-				<bottom>0</bottom>
-				<texture colordiffuse="dialog_tint">colors/white.png</texture>
+				<left>-2000</left>
+				<top>-2000</top>
+				<width>6000</width>
+				<height>6000</height>
+				<animation effect="fade" time="300">VisibleChange</animation>
+				<animation effect="fade" start="0" end="100" time="300">WindowOpen</animation>
+				<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
+				<texture colordiffuse="80FFFFFF">colors/black.png</texture>
+				<visible>$PARAM[darken_bg]</visible>
 			</control>
-			<control type="image">
-				<left>0</left>
-				<top>0</top>
-				<right>0</right>
-				<height>70</height>
-				<texture colordiffuse="button_focus" border="2">colors/white70.png</texture>
-			</control>
-			<control type="label" id="$PARAM[header_id]">
-				<left>40</left>
-				<top>0</top>
-				<right>100</right>
-				<height>70</height>
-				<font>font32_title</font>
-				<label>$PARAM[header_label]</label>
-				<aligny>center</aligny>
-				<shadowcolor>black</shadowcolor>
-			</control>
-			<control type="button" id="22002">
-				<description>button overlay to avoid closing in dialog area</description>
-				<left>0</left>
-				<top>0</top>
-				<right>0</right>
-				<bottom>0</bottom>
+			<control type="button" id="$PARAM[dismiss_id]">
+				<left>-2000</left>
+				<top>-2000</top>
+				<width>6000</width>
+				<height>6000</height>
 				<texturefocus />
 				<texturenofocus />
-				<onclick>noop</onclick>
+				<textcolor>00FFFFFF</textcolor>
+				<focusedcolor>00FFFFFF</focusedcolor>
+				<onclick>$PARAM[dismiss_action]</onclick>
 			</control>
-			<control type="radiobutton">
-				<right>10</right>
-				<top>11</top>
-				<width>48</width>
-				<height>48</height>
-				<radiowidth>48</radiowidth>
-				<radioheight>48</radioheight>
-				<texturefocus />
-				<texturenofocus />
-				<label></label>
-				<textureradioofffocus colordiffuse="EEFFFFFF">dialogs/close.png</textureradioofffocus>
-				<textureradiooffnofocus colordiffuse="EEFFFFFF">special://xbmc/media/vendor_icon.png</textureradiooffnofocus>
-				<textureradioonfocus colordiffuse="EEFFFFFF">dialogs/close.png</textureradioonfocus>
-				<textureradioonnofocus colordiffuse="EEFFFFFF">special://xbmc/media/vendor_icon.png</textureradioonnofocus>
-				<onclick>Action(close)</onclick>
-				<visible>!Skin.HasSetting(touchmode)</visible>
+			<control type="group">
+				<width>$PARAM[width]</width>
+				<height>$PARAM[height]</height>
+				<control type="image">
+					<left>0</left>
+					<top>0</top>
+					<right>0</right>
+					<bottom>0</bottom>
+					<include>ApplianceDialogSurface</include>
+				</control>
+				<control type="label" id="$PARAM[header_id]">
+					<left>40</left>
+					<top>0</top>
+					<right>$PARAM[header_right]</right>
+					<height>80</height>
+					<font>font32_title</font>
+					<label>$PARAM[header_label]</label>
+					<aligny>center</aligny>
+					<shadowcolor>black</shadowcolor>
+				</control>
+				<control type="button" id="22002">
+					<description>button overlay to avoid closing in dialog area</description>
+					<left>0</left>
+					<top>0</top>
+					<right>0</right>
+					<bottom>0</bottom>
+					<texturefocus />
+					<texturenofocus />
+					<onclick>noop</onclick>
+				</control>
 			</control>
-			<control type="button">
-				<right>10</right>
-				<top>11</top>
-				<width>48</width>
-				<height>48</height>
-				<texturefocus>dialogs/close.png</texturefocus>
-				<texturenofocus>dialogs/close.png</texturenofocus>
-				<onclick>Action(close)</onclick>
-				<visible>Skin.HasSetting(touchmode)</visible>
-			</control>
-		</control>
+		</definition>
 	</include>
 	<include name="TopBar">
 		<param name="sublabel">$INFO[Container.SortMethod,$LOCALIZE[31022]: ,  ∙  ]$INFO[Container.CurrentItem,, / ]$INFO[Container.NumItems]</param>
@@ -1440,7 +1424,7 @@
 				<height>15</height>
 				<info>Player.Progress</info>
 				<texturebg border="3" colordiffuse="80FFFFFF">colors/white50.png</texturebg>
-				<midtexture colordiffuse="button_focus">colors/white.png</midtexture>
+				<midtexture colordiffuse="FFFFFFFF">colors/white.png</midtexture>
 			</control>
 			<control type="button" id="87">
 				<include>HiddenObject</include>
@@ -1459,7 +1443,7 @@
 				<height>25</height>
 				<texturesliderbar colordiffuse="00FFFFFF">osd/progress/nub_leftright.png</texturesliderbar>
 				<textureslidernib>osd/progress/nub_leftright.png</textureslidernib>
-				<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
+				<textureslidernibfocus colordiffuse="FFFFFFFF">osd/progress/nub_leftright.png</textureslidernibfocus>
 				<info>Player.Progress</info>
 				<action>seek</action>
 				<visible>!Control.HasFocus(87) + Player.SeekEnabled</visible>
@@ -1470,8 +1454,8 @@
 				<width>$PARAM[width]</width>
 				<height>25</height>
 				<texturesliderbar colordiffuse="00FFFFFF">osd/progress/nub_leftright.png</texturesliderbar>
-				<textureslidernib colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernib>
-				<textureslidernibfocus colordiffuse="button_focus">osd/progress/nub_leftright.png</textureslidernibfocus>
+				<textureslidernib colordiffuse="FFFFFFFF">osd/progress/nub_leftright.png</textureslidernib>
+				<textureslidernibfocus colordiffuse="FFFFFFFF">osd/progress/nub_leftright.png</textureslidernibfocus>
 				<info>Player.Progress</info>
 				<action>seek</action>
 				<visible>Control.HasFocus(87) + Player.SeekEnabled</visible>
@@ -1627,9 +1611,8 @@
 				<left>-5</left>
 				<width>410</width>
 				<height>270</height>
-				<texture>dialogs/dialog-bg-nobo.png</texture>
-				<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
-				<bordersize>20</bordersize>
+				<texture border="55" colordiffuse="20FFFFFF">appliance/panel.png</texture>
+				<bordersize>4</bordersize>
 			</control>
 			<control type="image">
 				<centerleft>50%</centerleft>
@@ -1642,52 +1625,44 @@
 			</control>
 			<control type="label">
 				<left>25</left>
-				<top>190</top>
+				<top>180</top>
 				<width>350</width>
-				<height>400</height>
+				<height>58</height>
 				<label>$INFO[ListItem.Label]</label>
 				<align>center</align>
 			</control>
 		</itemlayout>
-		<focusedlayout height="230" width="400">
+		<focusedlayout height="260" width="400">
 			<control type="group">
 				<depth>DepthContentPopout</depth>
 				<animation type="Focus" reversible="false">
-					<effect type="zoom" center="200,140" start="100" end="110" time="250" tween="sine" />
+					<effect type="zoom" center="200,140" start="100" end="104" time="250" tween="sine" />
 				</animation>
 				<animation type="UnFocus" reversible="false">
-					<effect type="zoom" center="200,140" start="110" end="100" time="250" tween="sine" />
+					<effect type="zoom" center="200,140" start="104" end="100" time="250" tween="sine" />
 				</animation>
 				<control type="image">
 					<left>-5</left>
 					<width>410</width>
 					<height>270</height>
-					<texture>dialogs/dialog-bg-nobo.png</texture>
-					<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
-					<bordersize>20</bordersize>
-				</control>
-				<control type="image">
-					<left>-5</left>
-					<width>410</width>
-					<height>270</height>
-					<texture colordiffuse="button_focus">colors/grey.png</texture>
-					<bordersize>20</bordersize>
-					<include>Animation_FocusTextureFade</include>
+					<texture border="55">appliance/panel.png</texture>
+					<bordersize>4</bordersize>
 				</control>
 				<control type="image">
 					<centerleft>50%</centerleft>
 					<top>30</top>
 					<width>240</width>
 					<height>160</height>
-					<texture>$INFO[ListItem.Icon]</texture>
+					<texture colordiffuse="FF0D1B30">$INFO[ListItem.Icon]</texture>
 					<align>center</align>
 					<aspectratio>scale</aspectratio>
 				</control>
 				<control type="label">
+					<include>ApplianceFocusedLabel</include>
 					<left>25</left>
-					<top>190</top>
+					<top>180</top>
 					<width>350</width>
-					<height>400</height>
+					<height>58</height>
 					<label>$INFO[ListItem.Label]</label>
 					<align>center</align>
 				</control>

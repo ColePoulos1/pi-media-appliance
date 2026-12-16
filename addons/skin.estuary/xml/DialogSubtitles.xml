@@ -94,6 +94,7 @@
 					<pagecontrol>73</pagecontrol>
 					<scrolltime>200</scrolltime>
 					<itemlayout width="920" height="100">
+						<include>ApplianceListRow</include>
 						<control type="image">
 							<left>25</left>
 							<top>5</top>
@@ -147,13 +148,7 @@
 						</control>
 					</itemlayout>
 					<focusedlayout width="920" height="100">
-						<control type="image">
-							<left>0</left>
-							<right>0</right>
-							<bottom>0</bottom>
-							<texture colordiffuse="button_focus">lists/focus.png</texture>
-							<visible>Control.HasFocus(120)</visible>
-						</control>
+						<include>ApplianceListFocus</include>
 						<control type="image">
 							<left>25</left>
 							<top>5</top>
@@ -163,12 +158,12 @@
 							<aspectratio>keep</aspectratio>
 						</control>
 						<control type="label">
+							<include>ApplianceFocusedLabel</include>
 							<left>0</left>
 							<top>20</top>
 							<width>100</width>
 							<height>100</height>
 							<font>font12</font>
-							<textcolor>grey</textcolor>
 							<align>center</align>
 							<aligny>center</aligny>
 							<label>$INFO[ListItem.Label]</label>
@@ -190,6 +185,7 @@
 							<visible>ListItem.property(sync)</visible>
 						</control>
 						<control type="textbox">
+							<textcolor>FF0D1B30</textcolor>
 							<left>130</left>
 							<width>645</width>
 							<height>100</height>
@@ -237,7 +233,7 @@
 					<align>center</align>
 					<font>font30_title</font>
 					<aligny>top</aligny>
-					<textcolor>button_focus</textcolor>
+					<textcolor>white</textcolor>
 					<shadowcolor>black</shadowcolor>
 					<wrapmultiline>true</wrapmultiline>
 				</control>

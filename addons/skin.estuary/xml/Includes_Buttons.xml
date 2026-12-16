@@ -1,20 +1,23 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<include name="ApplianceOSDButtonBackground">
+		<texturefocus>appliance/round.png</texturefocus>
+		<texturenofocus colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
+	</include>
 	<include name="OSDButton">
-		<textureradioonfocus colordiffuse="white">$PARAM[texture]</textureradioonfocus>
+		<textureradioonfocus colordiffuse="FF0D1B30">$PARAM[texture]</textureradioonfocus>
 		<textureradioonnofocus>$PARAM[texture]</textureradioonnofocus>
-		<textureradioofffocus colordiffuse="white">$PARAM[texture]</textureradioofffocus>
+		<textureradioofffocus colordiffuse="FF0D1B30">$PARAM[texture]</textureradioofffocus>
 		<textureradiooffnofocus>$PARAM[texture]</textureradiooffnofocus>
 		<textureradioondisabled colordiffuse="disabled">$PARAM[texture]</textureradioondisabled>
 		<textureradiooffdisabled colordiffuse="disabled">$PARAM[texture]</textureradiooffdisabled>
-		<texturefocus colordiffuse="button_focus">osd/fullscreen/buttons/button-fo.png</texturefocus>
+		<include>ApplianceOSDButtonBackground</include>
 		<width>76</width>
 		<animation center="38,38" effect="zoom" end="100" reversible="false" start="95" time="480" tween="back">Focus</animation>
 		<height>76</height>
 		<radiowidth>74</radiowidth>
 		<radioheight>74</radioheight>
 		<font></font>
-		<texturenofocus />
 		<radioposx>1</radioposx>
 		<radioposy>0</radioposy>
 	</include>
@@ -55,23 +58,8 @@
 			<height>$PARAM[height]</height>
 			<aligny>center</aligny>
 			<invalidcolor>invalid</invalidcolor>
-			<selectedcolor>selected</selectedcolor>
-			<texturefocus colordiffuse="button_focus">lists/focus.png</texturefocus>
-			<texturenofocus />
-		</definition>
-	</include>
-	<include name="DialogSettingButton">
-		<param name="height">70</param>
-		<param name="textoffsetx">40</param>
-		<definition>
-			<textoffsetx>$PARAM[textoffsetx]</textoffsetx>
-			<top>0</top>
-			<height>$PARAM[height]</height>
-			<aligny>center</aligny>
-			<invalidcolor>invalid</invalidcolor>
-			<selectedcolor>selected</selectedcolor>
-			<texturefocus colordiffuse="button_focus">lists/focus.png</texturefocus>
-			<texturenofocus colordiffuse="dialog_tint">colors/white.png</texturenofocus>
+			<selectedcolor>white</selectedcolor>
+			<include>ApplianceRowButton</include>
 		</definition>
 	</include>
 	<include name="DefaultSettingLabel">
@@ -85,20 +73,21 @@
 		<textcolor>grey</textcolor>
 	</include>
 	<include name="SettingsItemCommon">
-		<texturenofocus border="40">buttons/dialogbutton-nofo.png</texturenofocus>
-		<texturefocus border="40" colordiffuse="button_focus">buttons/dialogbutton-fo.png</texturefocus>
+		<focusedcolor>FF0D1B30</focusedcolor>
+		<texturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
+		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
 		<height>100</height>
 		<aligny>center</aligny>
 		<textoffsetx>40</textoffsetx>
-		<alttexturefocus border="40" colordiffuse="button_focus">buttons/dialogbutton-fo.png</alttexturefocus>
-		<alttexturenofocus border="40">buttons/dialogbutton-nofo.png</alttexturenofocus>
+		<alttexturefocus border="59">buttons/roundbutton-fo.png</alttexturefocus>
+		<alttexturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</alttexturenofocus>
 	</include>
 	<include name="SettingsLabelCommon">
 		<height>50</height>
 		<font>font12</font>
 		<textoffsetx>30</textoffsetx>
 		<textoffsety>10</textoffsety>
-		<textcolor>button_focus</textcolor>
+		<textcolor>white</textcolor>
 	</include>
 	<include name="DefaultDialogButton">
 		<param name="width">300</param>
@@ -118,8 +107,7 @@
 				<onclick>$PARAM[onclick]</onclick>
 				<wrapmultiline>$PARAM[wrapmultiline]</wrapmultiline>
 				<align>center</align>
-				<texturefocus border="40" colordiffuse="button_focus">buttons/dialogbutton-fo.png</texturefocus>
-				<texturenofocus border="40">buttons/dialogbutton-nofo.png</texturenofocus>
+				<include>ApplianceDialogAction</include>
 				<visible>$PARAM[visible]</visible>
 				<enable>$PARAM[enable]</enable>
 			</control>
@@ -145,22 +133,26 @@
 				<wrapmultiline>$PARAM[wrapmultiline]</wrapmultiline>
 				<align>center</align>
 				<aligny>center</aligny>
-				<texturefocus border="40" colordiffuse="button_focus">buttons/dialogbutton-fo.png</texturefocus>
-				<texturenofocus border="40">buttons/dialogbutton-nofo.png</texturenofocus>
-				<alttexturefocus border="40" colordiffuse="button_focus">buttons/dialogbutton-fo.png</alttexturefocus>
-				<alttexturenofocus border="40" colordiffuse="button_alt_focus">buttons/dialogbutton-fo.png</alttexturenofocus>
+				<include>ApplianceDialogAction</include>
+				<alttexturefocus border="59">buttons/roundbutton-fo.png</alttexturefocus>
+				<alttexturenofocus border="59" colordiffuse="50FFFFFF">buttons/roundbutton-fo.png</alttexturenofocus>
 				<usealttexture>$PARAM[usealttexture]</usealttexture>
 				<visible>$PARAM[visible]</visible>
 				<enable>$PARAM[enable]</enable>
 			</control>
 		</definition>
 	</include>
+	<!-- The transparent rim keeps overlapping keyboard and dialog hit areas apart. -->
+	<include name="ApplianceDialogAction">
+		<focusedcolor>FF0D1B30</focusedcolor>
+		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
+		<texturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
+	</include>
 	<include name="KeyboardButton">
 		<width>120</width>
 		<height>120</height>
 		<textoffsety>27</textoffsety>
-		<texturefocus colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
-		<texturenofocus />
+		<include>ApplianceDialogAction</include>
 		<align>center</align>
 		<aligny>top</aligny>
 		<font>font45</font>
@@ -356,23 +348,17 @@
 		</definition>
 	</include>
 	<include name="ButtonMenuList">
-		<left>0</left>
+		<left>30</left>
 		<top>80</top>
 		<width>600</width>
-		<height>700</height>
+		<height>280</height>
 		<onleft>9000</onleft>
 		<onright>9000</onright>
 		<onup>9000</onup>
 		<ondown>9000</ondown>
 		<orientation>vertical</orientation>
 		<itemlayout height="70" width="600">
-			<control type="image">
-				<left>0</left>
-				<top>0</top>
-				<width>600</width>
-				<height>70</height>
-				<texture colordiffuse="dialog_tint">colors/white.png</texture>
-			</control>
+			<include>ApplianceListRow</include>
 			<control type="label">
 				<left>0</left>
 				<textoffsetx>20</textoffsetx>
@@ -381,26 +367,14 @@
 				<height>70</height>
 				<align>center</align>
 				<aligny>center</aligny>
-				<textcolor>grey</textcolor>
+				<textcolor>white</textcolor>
 				<label>$INFO[ListItem.Label]</label>
 			</control>
 		</itemlayout>
 		<focusedlayout height="70" width="600">
-			<control type="image">
-				<left>0</left>
-				<top>0</top>
-				<width>600</width>
-				<height>70</height>
-				<texture colordiffuse="dialog_tint">colors/white.png</texture>
-			</control>
-			<control type="image">
-				<left>0</left>
-				<top>0</top>
-				<width>600</width>
-				<height>70</height>
-				<texture colordiffuse="button_focus">lists/focus.png</texture>
-			</control>
+			<include>ApplianceListFocus</include>
 			<control type="label">
+				<textcolor>FF0D1B30</textcolor>
 				<left>0</left>
 				<textoffsetx>20</textoffsetx>
 				<top>0</top>
