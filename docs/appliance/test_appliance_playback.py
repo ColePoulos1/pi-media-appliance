@@ -907,13 +907,23 @@ def home_check(userdata, port, phase):
             if phase == "first":
                 kodi.wait_until(lambda: kodi.visible(126))
                 kodi.navigate("Down", lambda: kodi.focused(26))
-                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "5")
+                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "4")
                 assert kodi.label("Container(26).ListItem.Label") == title
                 kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "See more")
                 press(26)
                 kodi.wait_until(lambda: kodi.focused(20))
                 assert kodi.label("Window.Property(ApplianceSection)") == "Local Media"
-                assert kodi.label("Container(20).NumItems") == "4"
+                assert kodi.label("Container(20).NumItems") == "3"
+                kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == "Fixture Show")
+                press(20)
+                kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "2")
+                assert kodi.label("Container(20).ListItem.Label") == "S01E01  First"
+                kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == "S01E02  Second")
+                press(20, 12003)
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.focused(20))
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Fixture Show")
                 kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == unmatched.stem)
                 press(20, 12003)
                 kodi.call("Input.Back")
@@ -946,7 +956,12 @@ def home_check(userdata, port, phase):
                 kodi.navigate("Down", lambda: kodi.focused(13))
                 assert kodi.visible(113) and not kodi.visible(112)
                 assert kodi.label("Container(13).ListItem.Label") == title
+                progress = kodi.label("Container(13).ListItem.PercentPlayed")
+                assert int(progress) > 0
+                assert kodi.label("Container(26).ListItem.PercentPlayed") == progress
                 press(13, 12003)
+                kodi.wait_until(lambda: kodi.visible(5018))
+                assert kodi.label("ListItem.PercentPlayed") == progress
                 press(8)
                 player = kodi.start()
                 assert abs(kodi.position(player) - saved["resume"]["position"]) <= 2
@@ -1043,7 +1058,11 @@ def home_check(userdata, port, phase):
                     assert kodi.call("Settings.SetSettingValue", setting=setting, value=2)
                 kodi.navigate("Down", lambda: kodi.focused(12))
                 assert kodi.label("Container(12).ListItem.Label") == "Second"
+                progress = kodi.label("Container(12).ListItem.PercentPlayed")
+                assert int(progress) > 0
                 press(12, 12003)
+                kodi.wait_until(lambda: kodi.visible(5018))
+                assert kodi.label("ListItem.PercentPlayed") == progress
                 press(8)
                 player = kodi.start()
                 assert abs(kodi.position(player) - 24) <= 2
@@ -1053,7 +1072,9 @@ def home_check(userdata, port, phase):
                 focus_settings()
                 kodi.navigate("Down", lambda: kodi.focused(13))
                 kodi.navigate("Right", lambda: kodi.label("Container(13).ListItem.Title") == "Second")
-                assert int(kodi.label("Container(13).ListItem.PercentPlayed")) > 0
+                progress = kodi.label("Container(13).ListItem.PercentPlayed")
+                assert int(progress) > 0
+                assert kodi.label("Container(12).ListItem.PercentPlayed") == progress
                 count = int(kodi.label("Container(13).NumItems"))
                 press(13, 12003)
                 kodi.navigate("Right", lambda: kodi.focused(17))
@@ -1063,7 +1084,17 @@ def home_check(userdata, port, phase):
                 assert kodi.label("Container(12).ListItem.Label") == "Second"
                 assert next(item for item in episodes() if item["episodeid"] == episode["episodeid"]
                             )["resume"]["position"] == 0
-                print("Home restart: reset episode progress while preserving Saved")
+                assert kodi.label("Container(12).ListItem.PercentPlayed") == "0"
+                kodi.navigate("Down", lambda: kodi.focused(26))
+                kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "Fixture Show")
+                remaining = kodi.label("Container(26).ListItem.PercentPlayed")
+                assert 0 < int(remaining) < int(progress)
+                press(26)
+                kodi.wait_until(lambda: kodi.focused(20))
+                assert kodi.label("Container(20).ListItem.PercentPlayed") == remaining
+                kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == "S01E02  Second")
+                assert kodi.label("Container(20).ListItem.PercentPlayed") == "0"
+                print("Home restart: episode reset retained Saved and another episode's progress")
                 print("Home restart: added a local copy after remote playback and resumed from Saved")
             print(f"Home {phase}: indexed movie and episodes, detail, bookmark and local-first play")
         finally:
@@ -1462,6 +1493,19 @@ def remote_settings_check(userdata, port, host, phase):
 
 
 def catalog_check(userdata, port):
+    # Keep artwork requests on the disposable profile, including when the
+    # desktop has no network. Use distinct portrait and landscape test cards.
+    with sqlite3.connect(next((userdata / "Database").glob("Textures*.db"))) as db:
+        for name in ("season", "still1", "still2", "fixture", "series"):
+            width, height = (320, 180) if name.startswith("still") else (240, 360)
+            image = name + ".jpg"
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                            "-i", f"testsrc2=size={width}x{height}", "-frames:v", "1",
+                            "-threads", "1", str(userdata / "Thumbnails" / image)], check=True)
+            url = "https://image.tmdb.org/t/p/w500/" + image
+            row = db.execute("INSERT INTO texture(url, cachedurl) VALUES (?, ?)", (url, image))
+            db.execute("INSERT INTO sizes(idtexture, size, width, height, usecount) VALUES (?, 1, ?, ?, 0)",
+                       (row.lastrowid, width, height))
     # Unlike trending, TMDb's single-type lists omit media_type.
     feeds = {("/3/discover/movie", ""): 24, ("/3/tv/popular", ""): 25,
              ("/3/discover/movie", "28"): 33, ("/3/discover/movie", "35"): 34,
@@ -1470,10 +1514,17 @@ def catalog_check(userdata, port):
     movie = {"id": 900000010, "media_type": "movie", "title": "Catalog Movie",
              "release_date": "2026-01-01", "runtime": 120, "original_language": "en"}
     show = {"id": 900000011, "media_type": "tv", "name": "Catalog Show",
-            "seasons": [{"id": 900000012, "name": "Season 1", "season_number": 1}],
+            "seasons": [{"id": 900000012, "name": "Season 1", "season_number": 1,
+                         "poster_path": "/season.jpg"}],
             "original_language": "ja", "genres": [{"id": 16}]}
     episodes = [{"id": 900000013 + i, "name": name, "season_number": 1, "episode_number": i,
-                 "runtime": 24} for i, name in enumerate(("Arrival", "Return"), start=1)]
+                 "runtime": 24, "still_path": f"/still{i}.jpg"}
+                for i, name in enumerate(("Arrival", "Return"), start=1)]
+
+    local_movie = dict(movie, id=900000051, title="Local Movie", poster_path="/fixture.jpg")
+    local_show = dict(show, id=900000052, name="Local Show", poster_path="/series.jpg")
+    local_episodes = [dict(row, id=900000053 + i) for i, row in enumerate(episodes)]
+    lookups = Counter()
 
     class CatalogProvider(Provider):
         def do_GET(self):
@@ -1495,6 +1546,20 @@ def catalog_check(userdata, port):
                     cards.clear()
                     self.server.empty_requested.set()
                 response = {"page": page, "total_pages": 2 if feed == 38 else 1, "results": cards}
+            elif url.path == "/3/search/movie":
+                if params["query"] == ["local movie"]:
+                    assert params["primary_release_year"] == ["2026"], params
+                    response = {"results": [local_movie, dict(local_movie, id=1, release_date="2000-01-01")]}
+                else:
+                    assert params["query"] == ["ambiguous"], params
+                    response = {"results": [{"id": i, "title": "Ambiguous"} for i in (2, 3)]}
+            elif url.path == "/3/search/tv":
+                assert params["query"] == ["local show"], params
+                lookups["show"] += 1
+                response = {"results": [local_show]}
+            elif url.path == "/3/tv/900000052/season/1":
+                lookups["season"] += 1
+                response = {"episodes": local_episodes}
             elif url.path == "/3/search/multi":
                 query, = params["query"]
                 if query == "stale":
@@ -1533,6 +1598,7 @@ def catalog_check(userdata, port):
         def search(query):
             kodi.wait_until(lambda: kodi.focused(11))
             select(10103)
+            assert not kodi.label("Control.GetLabel(312).index(1)")
             kodi.request("Input.SendText", text=query, done=True)
             kodi.wait_until(lambda: kodi.window() == 10000)
 
@@ -1641,34 +1707,57 @@ def catalog_check(userdata, port):
             focus_title("Catalog Show")
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
-            kodi.navigate("Up", lambda: kodi.focused(22))
-            assert kodi.label("Control.GetLabel(22)") == "Unsave"
-            select(10000)
-            kodi.wait_until(lambda: kodi.label("Control.GetLabel(22)") == "Save")
+            assert not kodi.visible(22)
+            kodi.call("Input.Up")
+            kodi.wait_until(lambda: kodi.focused(11))
             kodi.navigate("Down", lambda: kodi.focused(20))
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "1. Arrival")
             assert kodi.label("Window.Property(ApplianceSection)") == "Catalog Show - Season 1"
             for index, episode in enumerate(episodes):
                 focus_title(f"{index + 1}. {episode['name']}")
+                assert kodi.label("Container(20).ListItem.Property(ApplianceEpisodeCard)") == "true"
+                assert "season.jpg" in kodi.label("Container(20).ListItem.Art(poster)")
+                assert f"still{index + 1}.jpg" in kodi.label("Container(20).ListItem.Art(thumb)")
                 select(12003)
                 kodi.navigate("Right", lambda: kodi.focused(16))
                 if index == 0:
-                    assert kodi.label("Control.GetLabel(16)").startswith("Save show")
+                    assert kodi.label("Control.GetLabel(16)").startswith("Unsave show")
+                    select(12003)
+                    kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Save show"))
                     select(12003)
                 kodi.wait_until(lambda: kodi.label("Control.GetLabel(16)").startswith("Unsave show"))
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.window() == 10000)
 
-            for _ in range(3):
+            second = next(item["episodeid"] for item in records("Episodes")
+                          if item["uniqueid"]["tmdb"] == str(episodes[1]["id"]))
+            kodi.call("VideoLibrary.SetEpisodeDetails", episodeid=second,
+                      resume={"position": 360.0, "total": 1440.0})
+            for label in ("Season 1", "Catalog Show"):
                 kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == label)
+                assert kodi.label("Container(20).ListItem.PercentPlayed") == "25", label
+            kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             assert kodi.label("Container(12).NumItems") == "2"
             assert kodi.label("Control.GetLabel(11)") == "Search"
             kodi.navigate("Down", lambda: kodi.focused(12))
             kodi.navigate("Left", lambda: kodi.label("Container(12).ListItem.Label") == "Catalog Show")
+            assert kodi.label("Container(12).ListItem.PercentPlayed") == "25"
             select(10000)
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
+
+            select(10000)
+            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "1. Arrival")
+            assert kodi.label("Container(20).ListItem.PercentPlayed") in ("", "0")
+            focus_title("2. Return")
+            assert kodi.label("Container(20).ListItem.PercentPlayed") == "25"
+            kodi.call("VideoLibrary.SetEpisodeDetails", episodeid=second,
+                      resume={"position": 0.0, "total": 1440.0})
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
+            assert kodi.label("Container(20).ListItem.PercentPlayed") in ("", "0")
 
             assert len(records("TVShows")) == 1
             indexed = records("Episodes")
@@ -1693,7 +1782,42 @@ def catalog_check(userdata, port):
                 else:
                     kodi.tracks(player, "jpn", 240, "eng")
                 kodi.stop(player)
-            print("Catalog: scrolling shelves, pagination, stale search, saved titles and episode language")
+            # Import files for titles never opened from the catalog. Mimic an
+            # earlier scan which left the movie in the unmatched list.
+            folder = userdata.parent / "Catalog Fixture Files"
+            season = folder / "Local Show" / "Season 01"
+            season.mkdir(parents=True)
+            film = folder / "Local.Movie.2026.1080p.mkv"
+            ambiguous = folder / "Ambiguous.mkv"
+            for path in (film, ambiguous, season / "S01E01.mkv", season / "Local.Show.1x02.mkv"):
+                path.touch()
+            folders = root / "folders.json"
+            write_json(folders, {str(folder) + "/": {"unmatched": {str(film): True}}})
+            kodi.wait_until(lambda: kodi.window() == 10000)
+            if kodi.label("Window.Property(ApplianceAtHome)") != "true":
+                kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
+            kodi.navigate("Up", lambda: kodi.focused(11))
+            kodi.navigate("Right", lambda: kodi.focused(14))
+            select(12000)
+            kodi.wait_until(lambda: kodi.label() == "Media folders")
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() == "Add folder")
+            kodi.navigate("Down", lambda: folder.name in kodi.label())
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() == "Rescan folder")
+            select(10000)
+            kodi.wait_until(lambda: len(records("Episodes")) == 4)
+            kodi.wait_until(lambda: str(ambiguous) in folders.read_text())
+            assert json.loads(folders.read_text())[str(folder) + "/"]["unmatched"] == {str(ambiguous): True}
+            assert lookups == {"show": 1, "season": 1}, lookups
+            movies = kodi.call("VideoLibrary.GetMovies", properties=["uniqueid", "art"])["movies"]
+            imported, = [item for item in movies if item["uniqueid"]["tmdb"] == "900000051"]
+            assert imported["label"] == "Local Movie" and "fixture.jpg" in imported["art"]["poster"]
+            for row in local_episodes:
+                entry = json.loads((root / "index" / f"episode-tmdb-{row['id']}.json").read_text())
+                assert entry["seriesId"] == "tmdb:900000052" and len(entry["local"]) == 1
+            print("Catalog: shelves, search, saved titles, episode language and local metadata")
         finally:
             provider.release.set()
             provider.shutdown()
@@ -2042,7 +2166,9 @@ def cached_discovery_check(userdata, port, public=False):
     episode = library / "episode-tmdb-900000052.s01e02.mkv"
     uncached = library / "movie-tmdb-900000053.mkv"
     ambiguous = library / "episode-tmdb-900000054.s01e02.mkv"
-    for anchor in (movie, episode, uncached, ambiguous):
+    wider = library / "episode-tmdb-900000057.s01e02.mkv"
+    empty = library / "episode-tmdb-900000058.s01e02.mkv"
+    for anchor in (movie, episode, uncached, ambiguous, wider, empty):
         anchor.touch()
     write_json(root / "index.json", {
         "movie:tmdb:900000051": {"query": "Cache Movie (2026)", "title": "Cache Movie"},
@@ -2051,6 +2177,10 @@ def cached_discovery_check(userdata, port, public=False):
         "movie:tmdb:900000053": {"query": "Cold Movie", "title": "Cold Movie"},
         "episode:tmdb:900000054": {"query": "Double Show", "title": "Return", "episode": "s01e02",
                                   "seriesId": "tmdb:900000056"},
+        "episode:tmdb:900000057": {"query": "Wider Show", "title": "Return", "episode": "s01e02",
+                                  "seriesId": "tmdb:900000059"},
+        "episode:tmdb:900000058": {"query": "Empty Show", "title": "Return", "episode": "s01e02",
+                                  "seriesId": "tmdb:900000060"},
     })
     source = root / "synthetic.mkv"
     subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
@@ -2064,6 +2194,8 @@ def cached_discovery_check(userdata, port, public=False):
         "c" * 40: ["Cold.Movie.1080p.WEB-DL.mkv"],
         "d" * 40: ["Double.Show.S01E02.Return.mkv", "second/Double.Show.S01E02.Return.mkv"],
         "e" * 40: ["Cache.Show.S01E02.Return.1080p.WEB-DL.mkv"],
+        "f" * 40: ["Wider.Show.Season.1.Episode.2.Return.mkv"],
+        "1" * 40: ["Empty.Show.S1.E2.Return.mkv"],
     }
     cache = {
         hash_: {"hash": hash_, "files": [
@@ -2089,15 +2221,26 @@ def cached_discovery_check(userdata, port, public=False):
             if url.path == "/api/torznab":
                 assert public and "Authorization" not in self.headers and "X-Api-Key" not in self.headers
                 assert query["limit"] == ["50"]
-                title_id, = query["tmdbid"]
-                episode = query.get("ep", [""])[0]
-                queries.append((title_id, episode))
-                if title_id in ("900000055", "900000056"):
-                    assert query["t"] == ["tvsearch"] and query["season"] == ["1"]
+                if "q" in query:
+                    terms, = query["q"]
+                    queries.append(terms)
+                    assert query["t"] == ["tvsearch"]
+                    digits = {"Wider Show s01e02": "d", "Wider Show s01": "",
+                              "Wider Show Season 1": "f", "Empty Show s01e02": "",
+                              "Empty Show s01": "1", "Empty Show Season 1": "",
+                              "Double Show s01e02": "d", "Double Show s01": "d",
+                              "Double Show Season 1": "d"}[terms]
                 else:
-                    assert query["t"] == ["movie"]
-                digits = {"900000051": "a", "900000055": "e" if episode == "2" else "b", "900000053": "c",
-                          "900000056": "d"}[title_id]
+                    title_id, = query["tmdbid"]
+                    episode = query.get("ep", [""])[0]
+                    queries.append((title_id, episode))
+                    if title_id in ("900000055", "900000056", "900000059", "900000060"):
+                        assert query["t"] == ["tvsearch"] and query["season"] == ["1"]
+                    else:
+                        assert query["t"] == ["movie"]
+                    digits = {"900000051": "a", "900000055": "e" if episode == "2" else "b",
+                              "900000053": "c", "900000056": "d", "900000059": "d",
+                              "900000060": ""}[title_id]
                 rss = ElementTree.Element("rss", {"xmlns:torznab": "http://torznab.com/schemas/2015/feed"})
                 channel = ElementTree.SubElement(rss, "channel")
                 for digit in digits:
@@ -2112,7 +2255,8 @@ def cached_discovery_check(userdata, port, public=False):
                 assert "Authorization" not in self.headers and "X-Api-Key" not in self.headers
                 digits = {"Cache Movie (2026)": "a", "Cache Show s01e02": "e",
                           "Cache Show s01": "be", "Cold Movie": "c",
-                          "Double Show s01e02": "d", "Double Show s01": "d"}[terms]
+                          "Double Show s01e02": "d", "Double Show s01": "d",
+                          "Double Show Season 1": "d"}[terms]
                 results = [{"infohash": digit * 40, "title": releases[digit * 40][-1],
                             "size": 40_000_000_000} for digit in digits]
                 body = {"success": True, "results": results}
@@ -2120,7 +2264,9 @@ def cached_discovery_check(userdata, port, public=False):
             elif url.path == "/api/v1/search":
                 assert self.headers["X-Api-Key"] == "synthetic-prowlarr"
                 optional.append(query["query"][0])
-                if optional[-1] == "Cache Show":
+                if optional[-1] in ("Double Show", "Double Show s01"):
+                    self.reply(200, b"[]", "application/json")
+                elif optional[-1] == "Cache Show":
                     body = [{"infoHash": "b" * 40, "title": "Cache.Show.S01.720p.WEB-DL"}]
                     self.reply(200, json.dumps(body).encode(), "application/json")
                 else:
@@ -2128,6 +2274,8 @@ def cached_discovery_check(userdata, port, public=False):
             elif url.path.endswith("/checkcached"):
                 assert query["list_files"] == ["true"] and query["format"] == ["object"]
                 assert len(query["hash"]) == len(set(query["hash"]))
+                if "d" * 40 in query["hash"]:
+                    self.server.calls["ambiguous-cache"] += 1
                 if public and "b" * 40 in query["hash"]:
                     self.server.calls["episode-cache"] += 1
                     if self.server.calls["episode-cache"] == 1:
@@ -2229,8 +2377,23 @@ def cached_discovery_check(userdata, port, public=False):
                     kodi.wait_until(lambda: kodi.window() != 12000)
                     assert kodi.call("Player.GetActivePlayers") == []
                 assert len(additions) == 3 and len(resolutions) == 5
-                assert optional == ["Cache Movie (2026)", "Cache Show", "Cold Movie", "Double Show"]
+                assert optional == ["Cache Movie (2026)", "Cache Show", "Cold Movie",
+                                    "Double Show", "Double Show s01"], optional
+                assert provider.calls["ambiguous-cache"] == 1
                 print("Uncached and ambiguous releases ended without acquisition or resolution.")
+                if public:
+                    for anchor in (wider, empty):
+                        player = kodi.play(anchor, timeout=20)
+                        kodi.stop(player)
+                    assert additions[-2:] == ["f" * 40, "1" * 40], additions
+                    assert provider.calls["ambiguous-cache"] == 2
+                    assert optional[-2:] == ["Wider Show", "Empty Show"], optional
+                    assert queries[-10:] == [
+                        ("900000059", "2"), ("900000059", ""), "Wider Show s01e02",
+                        "Wider Show s01", "Wider Show Season 1", ("900000060", "2"),
+                        ("900000060", ""), "Empty Show s01e02", "Empty Show s01",
+                        "Empty Show Season 1"], queries
+                    print("Empty and unconfirmed ID searches recovered exact episodes by season name.")
                 kodi.call("Application.Quit")
         finally:
             provider.shutdown()

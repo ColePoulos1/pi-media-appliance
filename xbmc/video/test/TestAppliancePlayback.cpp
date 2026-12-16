@@ -525,6 +525,38 @@ TEST(TestAppliancePlayback, AcceptsMissingEpisodeTitleOnlyWithExactShowAndMarker
   }
 }
 
+TEST(TestAppliancePlayback, VerifiesAlternateEpisodeLabelsAndPackRoots)
+{
+  CVariant episode;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({"episode":"s01e02","title":"Return","query":"Show"})",
+                                        episode));
+  CVariant files;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"id":1,"name":"Show.Season.1.Episode.3.Return.mkv"},
+    {"id":2,"name":"Show.01x02-03.mkv"},
+    {"id":3,"name":"Show.S1.E2.Arrival.1080p.mkv"},
+    {"id":4,"name":"Show.Season.2.Episode.2.Return.mkv"},
+    {"id":5,"name":"Show.S1E2E3.mkv"},
+    {"id":6,"name":"Season 2/Show.S1.E2.Return.mkv"},
+    {"id":7,"name":"S1.E2.Return.mkv"}
+  ])", files));
+  EXPECT_TRUE(SelectFile(files, episode).isNull());
+  EXPECT_TRUE(SelectFile(files, episode, "Other.Show.S01.1080p").isNull());
+  EXPECT_TRUE(SelectFile(files, episode, "Show.S02.1080p").isNull());
+  EXPECT_EQ(SelectFile(files, episode, "Show.S01.Complete.1080p")["id"].asInteger(-1), 7);
+
+  for (const auto* name : {"Show.Season.1.Episode.2.Return.720p.mkv", "Show.01x02.mkv",
+                           "Show.S1.Ep2.mkv", "Show/Season 01/1x2.Return.mkv"})
+  {
+    auto pack = files;
+    CVariant member;
+    member["id"] = 8;
+    member["name"] = name;
+    pack.push_back(member);
+    EXPECT_EQ(SelectFile(pack, episode)["id"].asInteger(-1), 8) << name;
+  }
+}
+
 TEST(TestAppliancePlayback, MovieIdentityDoesNotDependOnMemberBytes)
 {
   CVariant movie;

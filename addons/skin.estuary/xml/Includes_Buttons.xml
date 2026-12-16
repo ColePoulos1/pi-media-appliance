@@ -302,6 +302,10 @@
 			<control type="radiobutton" id="$PARAM[id]">
 				<width>$PARAM[width]</width>
 				<height>142</height>
+				<onleft>$PARAM[onleft]</onleft>
+				<onright>$PARAM[onright]</onright>
+				<onup>$PARAM[onup]</onup>
+				<ondown>$PARAM[ondown]</ondown>
 				<align>center</align>
 				<aligny>top</aligny>
 				<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>

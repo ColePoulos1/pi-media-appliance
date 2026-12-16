@@ -26,10 +26,6 @@
 		<value condition="Control.HasFocus(14)">FF0D0F13</value>
 		<value>white</value>
 	</variable>
-	<variable name="ApplianceStatus">
-		<value condition="!String.IsEmpty(Window.Property(ApplianceImport))">$INFO[Window.Property(ApplianceImport)]</value>
-		<value condition="Player.HasMedia">$INFO[Player.Title]</value>
-	</variable>
 	<variable name="ApplianceCardArt">
 		<value condition="!String.IsEmpty(ListItem.Art(poster))">$INFO[ListItem.Art(poster)]</value>
 		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
@@ -62,6 +58,21 @@
 				<texture background="true">$VAR[ApplianceCardArt]</texture>
 				<aspectratio>scale</aspectratio>
 				<visible>!String.IsEqual(ListItem.Property(appliance.more),true)</visible>
+			</control>
+			<control type="group">
+				<visible>String.IsEqual(ListItem.Property(ApplianceEpisodeCard),true) + !String.IsEmpty(ListItem.Art(thumb))</visible>
+				<control type="image">
+					<width>224</width>
+					<height>336</height>
+					<texture colordiffuse="AAFFFFFF">colors/black.png</texture>
+				</control>
+				<control type="image">
+					<left>11</left>
+					<width>202</width>
+					<height>336</height>
+					<aspectratio>keep</aspectratio>
+					<texture background="true">$INFO[ListItem.Art(thumb)]</texture>
+				</control>
 			</control>
 			<control type="image">
 				<left>14</left>
@@ -135,7 +146,7 @@
 				<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
 				<midtexture colordiffuse="FF55C7FF">colors/white.png</midtexture>
 				<info>ListItem.PercentPlayed</info>
-				<visible>String.IsEqual(ListItem.Property(ApplianceProgress),true)</visible>
+				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 			</control>
 			<control type="image">
 				<width>224</width>

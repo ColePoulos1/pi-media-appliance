@@ -164,29 +164,6 @@
 						<font>font32_title</font>
 						<label>$INFO[Window.Property(ApplianceSection)]</label>
 					</control>
-					<control type="button" id="22">
-						<left>1486</left>
-						<top>-12</top>
-						<width>258</width>
-						<height>120</height>
-						<texturefocus border="59" colordiffuse="button_focus">buttons/roundbutton-fo.png</texturefocus>
-						<texturenofocus border="59" colordiffuse="30FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
-						<textoffsetx>76</textoffsetx>
-						<font>font12</font>
-						<label>$INFO[Window.Property(ApplianceShowFavorite)]</label>
-						<visible>!String.IsEmpty(Window.Property(ApplianceShowFavorite))</visible>
-						<onup>14</onup>
-						<onleft>11</onleft>
-						<ondown>20</ondown>
-					</control>
-					<control type="image">
-						<left>1503</left>
-						<top>11</top>
-						<width>74</width>
-						<height>74</height>
-						<texture>osd/fullscreen/buttons/bookmarks.png</texture>
-						<visible>Control.IsVisible(22)</visible>
-					</control>
 					<control type="label">
 						<top>90</top>
 						<height>65</height>
@@ -197,8 +174,7 @@
 						<width>1750</width>
 						<height>800</height>
 						<orientation>vertical</orientation>
-						<onup condition="!String.IsEmpty(Window.Property(ApplianceShowFavorite))">22</onup>
-						<onup condition="String.IsEmpty(Window.Property(ApplianceShowFavorite))">11</onup>
+						<onup>11</onup>
 						<onleft>noop</onleft>
 						<onright>noop</onright>
 						<include content="ApplianceCardLayouts">
@@ -212,7 +188,26 @@
 				<width>1600</width>
 				<height>38</height>
 				<font>font12</font>
-				<label>$VAR[ApplianceStatus]</label>
+				<visible>String.IsEmpty(Window.Property(ApplianceImport)) + Player.HasMedia</visible>
+				<label>$INFO[Player.Title]</label>
+			</control>
+			<control type="group">
+				<left>-98</left>
+				<top>994</top>
+				<visible>!String.IsEmpty(Window.Property(ApplianceImport))</visible>
+				<control type="image">
+					<width>1920</width>
+					<height>68</height>
+					<texture colordiffuse="FF075AAA">colors/white.png</texture>
+				</control>
+				<control type="label">
+					<left>98</left>
+					<width>1724</width>
+					<height>68</height>
+					<aligny>center</aligny>
+					<font>font14</font>
+					<label>$INFO[Window.Property(ApplianceImport)]</label>
+				</control>
 			</control>
 		</control>
 		<control type="group" id="41">

@@ -76,6 +76,8 @@ private:
   CFileItemList m_titles;
   std::map<int, CFileItemList> m_shelves;
   std::map<int, CVariant> m_feeds;
+  // Position and duration for catalog cards, including asynchronously loaded shelves.
+  std::map<std::string, std::pair<double, double>> m_catalogProgress;
   size_t m_nextShelf{0};
   bool m_feedFailed{false};
   std::chrono::steady_clock::time_point m_feedExpiry{};

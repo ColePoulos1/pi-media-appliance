@@ -363,7 +363,22 @@ size_t ReleaseSuffix(const std::string& stem)
   return std::regex_search(stem, match, suffix) ? match.position() : std::string::npos;
 }
 
-bool MatchesFile(const CVariant& file, const CVariant& entry)
+std::string TitleWords(std::string text)
+{
+  // Catalog punctuation is often replaced with separators in a release name.
+  for (char& ch : text)
+  {
+    if (ch == ':' || ch == ',' || ch == '!' || ch == '?' || ch == '[' || ch == ']' ||
+        ch == '(' || ch == ')')
+      ch = ' ';
+  }
+  StringUtils::Replace(text, "'", "");
+  return Words(std::move(text));
+}
+
+bool MatchesFile(const CVariant& file,
+                 const CVariant& entry,
+                 const std::string& torrentRoot = {})
 {
   std::string path = file["name"].asString();
   if (path.size() > 4096)
@@ -373,20 +388,8 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
   if (name.size() > 255 || !URIUtils::HasExtension(name, VIDEO_EXTENSIONS))
     return false;
 
-  const auto titleWords = [](std::string text)
-  {
-    // Catalog punctuation is often replaced with separators in a release name.
-    for (char& ch : text)
-    {
-      if (ch == ':' || ch == ',' || ch == '!' || ch == '?' || ch == '[' || ch == ']' ||
-          ch == '(' || ch == ')')
-        ch = ' ';
-    }
-    StringUtils::Replace(text, "'", "");
-    return Words(std::move(text));
-  };
-  std::string stem = titleWords(name.substr(0, name.rfind('.')));
-  const std::string title = titleWords(entry["title"].asString());
+  std::string stem = TitleWords(name.substr(0, name.rfind('.')));
+  const std::string title = TitleWords(entry["title"].asString());
   const std::string episode = Words(entry["episode"].asString());
   if (title.empty())
     return false;
@@ -405,7 +408,7 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
   {
     static const std::regex year(R"( [0-9]{4}$)");
     const auto& movie = title;
-    const std::string query = titleWords(entry["query"].asString());
+    const std::string query = TitleWords(entry["query"].asString());
     const bool queryAddsYear = query.size() == movie.size() + 5 &&
                                query.compare(0, movie.size(), movie) == 0 &&
                                std::regex_search(query, year);
@@ -418,53 +421,75 @@ bool MatchesFile(const CVariant& file, const CVariant& entry)
     return std::regex_search(expected, year) && dash != std::string::npos && dash < dot &&
            dot - dash <= 25 && dot > dash + 1 &&
            name.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", dash + 1) == dot &&
-           titleWords(name.substr(0, dash)) == expected;
+           TitleWords(name.substr(0, dash)) == expected;
   }
 
   static const std::regex episodeNumber("s[0-9]{2}e[0-9]{2,3}");
   if (!std::regex_match(episode, episodeNumber))
     return false;
 
-  const auto series = titleWords(entry["query"].asString());
+  const auto series = TitleWords(entry["query"].asString());
   if (series.empty())
     return false;
 
+  // The cache and account can disagree on whether the torrent's root is
+  // included in the member path. Use the same directory evidence for both.
+  if (!torrentRoot.empty() && torrentRoot.size() <= 255 &&
+      torrentRoot.find_first_of("/\\") == std::string::npos &&
+      !StringUtils::StartsWith(path, torrentRoot + "/"))
+    path = torrentRoot + "/" + path;
   const auto components = StringUtils::Split(path, '/');
-  const auto parent = components.size() < 2 ? "" : titleWords(components[components.size() - 2]);
+  auto parent = components.size() < 2 ? "" : TitleWords(components[components.size() - 2]);
   if (parent == "sample" || parent == "samples" || parent == "trailers")
     return false;
+  if (const auto quality = ReleaseSuffix(parent); quality != std::string::npos)
+    parent.resize(quality);
 
-  // Many releases omit the episode title entirely. Require an exact series
-  // and season/episode marker, and reject any conflicting title or range.
+  // Accept alternate punctuation, padding and season labels, but consume
+  // the whole marker. A second episode or conflicting title is never a match.
   const auto season = episode.substr(1, 2);
   const auto number = episode.substr(4);
-  const auto alternate = std::to_string(std::stoi(season)) + "x" + number;
-  const auto matchesEpisode = [&](const std::string& prefix)
+  const auto seasonValue = std::stoi(season);
+  const auto episodeValue = std::stoi(number);
+  const auto matchesEpisode = [&](std::string_view text)
   {
-    return stem == prefix + episode || stem == prefix + episode + " " + title ||
-           stem == prefix + alternate || stem == prefix + alternate + " " + title;
+    static const std::regex marker(
+        R"((?:s(?:eason)? ?([0-9]{1,2}) ?e(?:p(?:isode)?)? ?([0-9]{1,3})|([0-9]{1,2})x([0-9]{1,3})))");
+    std::match_results<std::string_view::const_iterator> match;
+    if (!std::regex_match(text.begin(), text.end(), match, marker))
+      return false;
+    const int index = match[1].matched ? 1 : 3;
+    return std::stoi(match[index].str()) == seasonValue &&
+           std::stoi(match[index + 1].str()) == episodeValue;
   };
-  if (matchesEpisode(series + " "))
-    return true;
 
-  // Packs often put the show and season in directories instead of repeating
-  // them in each file. Bare episode numbers still need a title and season.
-  if (components.size() < 2)
-    return false;
-  const auto seasonLabel = "season " + std::to_string(std::stoi(season));
-  const auto seasonPadded = "season " + season;
-  const auto seasonCode = "s" + season;
+  // A bare marker is meaningful only with the exact series in its path.
+  // A number alone additionally requires the season and the episode title.
   const bool underSeries =
-      components.size() >= 3 && titleWords(components[components.size() - 3]) == series;
-  const bool seasonFolder =
-      (underSeries && (parent == seasonCode || parent == seasonLabel || parent == seasonPadded)) ||
-      parent == series + " " + seasonCode || parent == series + " " + seasonLabel ||
-      parent == series + " " + seasonPadded;
-  const bool showFolder = parent == series || seasonFolder;
-  if (showFolder && matchesEpisode(""))
+      components.size() >= 3 && TitleWords(components[components.size() - 3]) == series;
+  const bool seriesPrefix = StringUtils::StartsWith(parent, series + " ");
+  const auto folder = seriesPrefix ? parent.substr(series.size() + 1) : parent;
+  static const std::regex seasonFolderPattern(R"(s(?:eason)? ?([0-9]{1,2})(?: complete)?)");
+  std::smatch folderMatch;
+  const bool seasonFolder = std::regex_match(folder, folderMatch, seasonFolderPattern);
+  if (seasonFolder && std::stoi(folderMatch[1].str()) != seasonValue)
+    return false;
+  const bool namedSeason = seasonFolder && (underSeries || seriesPrefix);
+  const bool namedFile = StringUtils::StartsWith(stem, series + " ");
+  if (!namedFile && parent != series && !namedSeason)
+    return false;
+
+  std::string_view marker = stem;
+  if (namedFile)
+    marker.remove_prefix(series.size() + 1);
+  if (matchesEpisode(marker))
     return true;
-  return seasonFolder && (stem == number + " " + title || stem == "e" + number + " " + title ||
-                          stem == std::to_string(std::stoi(number)) + " " + title);
+  if (!StringUtils::EndsWith(stem, " " + title) || marker.size() <= title.size() + 1)
+    return false;
+  marker.remove_suffix(title.size() + 1);
+  return matchesEpisode(marker) ||
+         (namedSeason && (marker == number || marker == "e" + number ||
+                          marker == std::to_string(episodeValue)));
 }
 
 int64_t ReadId(const CVariant& value)
@@ -994,6 +1019,152 @@ std::string MovieNfoFromFilename(const std::string& name)
   return printer.CStr();
 }
 
+// A scan can encounter hundreds of episodes of the same show. Reuse search
+// and season responses within this scan, and stop querying an offline catalog.
+class FolderCatalog
+{
+public:
+  struct Match
+  {
+    CVariant details;
+    CVariant series;
+  };
+
+  Match Lookup(const std::string& path, const std::string& folder)
+  {
+    if (!m_enabled)
+      return {};
+    std::string name = URIUtils::GetFileName(path);
+    URIUtils::RemoveExtension(name);
+    if (name.empty() || name.size() > 255)
+      return {};
+    const auto stem = Words(name);
+    static const std::regex clip(R"((^| )(sample|trailer|preview|featurette)( |$))");
+    if (std::regex_search(stem, clip))
+      return {};
+
+    static const std::regex marker(
+        R"((?:^|[ ._-])(?:s([0-9]{1,2})[ ._-]*e|([0-9]{1,2})x)([0-9]{1,3})(?:[ ._-]|$))",
+        std::regex::icase);
+    std::smatch parts;
+    const bool episode = std::regex_search(name, parts, marker);
+    // Never treat the series ID on a pack or a multi-episode file as a movie ID.
+    static const std::regex showMarker(R"((?:^| )(?:s[0-9]+|[0-9]+x[0-9]+|season *[0-9]+))");
+    if (!episode && std::regex_search(stem, showMarker))
+      return {};
+    int season = 0;
+    int number = 0;
+    if (episode)
+    {
+      season = std::stoi(parts[1].matched ? parts[1].str() : parts[2].str());
+      number = std::stoi(parts[3].str());
+      static const std::regex range(R"(^(?:e?[0-9]{1,3}|s[0-9]+e[0-9]+)(?: |$))");
+      // An ID after the episode marker could refer to the episode itself.
+      if (number == 0 || std::regex_search(Words(parts.suffix().str()), range) ||
+          CUtil::HasFilenameIdentifier(parts.suffix().str()))
+        return {};
+      name = parts.prefix().str();
+      StringUtils::Trim(name, " ._-");
+      if (name.empty())
+      {
+        std::string directory = URIUtils::GetDirectory(path);
+        URIUtils::RemoveSlashAtEnd(directory);
+        static const std::regex seasonFolder(R"((?:season *|s)([0-9]{1,2}))");
+        const auto parent = Words(URIUtils::GetFileName(directory));
+        if (std::regex_match(parent, parts, seasonFolder))
+        {
+          if (std::stoi(parts[1].str()) != season || URIUtils::PathEquals(directory, folder, true))
+            return {};
+          directory = URIUtils::GetDirectory(directory);
+          URIUtils::RemoveSlashAtEnd(directory);
+        }
+        name = URIUtils::GetFileName(directory);
+      }
+    }
+    std::string provider, id;
+    CVariant result;
+    if (CUtil::GetFilenameIdentifier(name, provider, id))
+    {
+      if (provider != "tmdb" || !ValidTmdbId(id))
+        return {};
+      result = Fetch(std::string(episode ? "/tv/" : "/movie/") + id);
+      if (std::to_string(ReadId(result["id"])) != id)
+        return {};
+    }
+    else
+    {
+      std::string title, display, year;
+      CUtil::CleanString(name + ".mkv", title, display, year, true);
+      title = TitleWords(title);
+      if (title.empty() || title.size() > 255)
+        return {};
+      std::string route = std::string(episode ? "/search/tv" : "/search/movie") +
+                          "?query=" + CURL::Encode(title);
+      if (!year.empty())
+        route += std::string(episode ? "&first_air_date_year=" : "&primary_release_year=") + year;
+      const auto& response = Fetch(route);
+      const auto& rows = response["results"];
+      if (!rows.isArray() || response["total_pages"].asInteger() > 1)
+        return {};
+      for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+      {
+        const auto& row = *it;
+        if (ReadId(row["id"]) <= 0 ||
+            (TitleWords(row[episode ? "name" : "title"].asString()) != title &&
+             TitleWords(row[episode ? "original_name" : "original_title"].asString()) != title) ||
+            (!year.empty() &&
+             row[episode ? "first_air_date" : "release_date"].asString().substr(0, 4) != year))
+          continue;
+        if (result.isObject() && ReadId(result["id"]) != ReadId(row["id"]))
+          return {};
+        result = row;
+      }
+    }
+    if (!result.isObject() || !episode)
+      return {result, {}};
+
+    const auto& response = Fetch(StringUtils::Format("/tv/{}/season/{}", ReadId(result["id"]), season));
+    const auto& episodes = response["episodes"];
+    if (episodes.isArray())
+    {
+      for (auto it = episodes.begin_array(); it != episodes.end_array(); ++it)
+        if (ReadId((*it)["season_number"]) == season && ReadId((*it)["episode_number"]) == number)
+        {
+          auto details = *it;
+          details["season_poster_path"] = response["poster_path"];
+          return {details, result};
+        }
+    }
+    return {};
+  }
+
+private:
+  const CVariant& Fetch(const std::string& route)
+  {
+    if (const auto it = m_cache.find(route); it != m_cache.end())
+      return it->second;
+    if (m_cache.size() >= 16)
+      m_cache.clear();
+    bool configured = false;
+    auto& response = m_cache[route];
+    response = QueryCatalog(route, std::atomic_bool{false}, configured);
+    if (!configured || (!response.isObject() && ++m_failures >= 2))
+      m_enabled = false;
+    return response;
+  }
+
+  bool m_enabled{!IsLocalOnly()};
+  int m_failures{0};
+  std::map<std::string, CVariant> m_cache;
+};
+
+// The caller holds titleIndexMutex. Share a scan's anchor map instead of
+// recursively enumerating the entire private library for every new episode.
+std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
+                                             const CVariant& series,
+                                             const std::string& root,
+                                             std::map<std::string, std::string>& anchors);
+
 bool SaveDocument(const std::string& path, const CVariant& document)
 {
   std::string json;
@@ -1194,12 +1365,17 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
   CVariant folders = ReadJson(root + "folders.json");
   auto& sourceRecord = folders[folder];
   std::map<std::string, CVariant> known;
+  std::map<std::string, std::string> indexedPaths;
   for (const auto& [key, path] : anchorPaths)
   {
     const auto title = GetTitle(CFileItem(path, false), library);
-    known.emplace(key, LoadIndexEntry(title, root));
+    const auto& row = known.emplace(key, LoadIndexEntry(title, root)).first->second;
+    const auto& copies = row["local"];
+    for (auto it = copies.begin_array(); it != copies.end_array(); ++it)
+      indexedPaths.emplace(LocalPath(*it), key);
   }
 
+  FolderCatalog catalog;
   std::set<std::string> scanPaths;
   for (const auto& file : files)
   {
@@ -1211,7 +1387,41 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
     const auto manual = std::as_const(sourceRecord)["manual"][path].asString();
     std::string nfo = ReadState(URIUtils::ReplaceExtension(path, ".nfo"));
     if (nfo.empty() && manual.empty())
+    {
+      // A previously indexed copy is still usable when a rescan is offline.
+      const auto existing = indexedPaths.find(path);
+      if (existing != indexedPaths.end() &&
+          !CUtil::HasFilenameIdentifier(URIUtils::GetFileName(path)))
+      {
+        const auto title = GetTitle(CFileItem(anchorPaths.at(existing->second), false), library);
+        if (AddLocalCopy(root, title, folder, path, LoadIndexEntry(title, root)))
+          sourceRecord["unmatched"].erase(path);
+        continue;
+      }
+      if (root != CSpecialProtocol::TranslatePath(ROOT))
+        return {};
+      // Only send a cleaned title or explicit ID to the catalog. Never hold
+      // the shared index lock while waiting for a network response.
+      lock.unlock();
+      const auto match = catalog.Lookup(path, folder);
+      lock.lock();
+      if (match.details.isObject())
+      {
+        if (root != CSpecialProtocol::TranslatePath(ROOT))
+          return {};
+        if (const auto item = StoreCatalogTitle(match.details, match.series, root, anchorPaths))
+        {
+          const auto matched = GetTitle(*item, library);
+          if (!matched.key.empty() &&
+              AddLocalCopy(root, matched, folder, path, LoadIndexEntry(matched, root)))
+          {
+            sourceRecord["unmatched"].erase(path);
+            continue;
+          }
+        }
+      }
       nfo = MovieNfoFromFilename(URIUtils::GetFileName(path));
+    }
     CVideoInfoTag tag;
     CVideoInfoTag show;
     Title title;
@@ -1526,6 +1736,19 @@ std::shared_ptr<CFileItem> FavoriteTarget(const CFileItem& item)
 
 std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVariant& series)
 {
+  const std::string root = CSpecialProtocol::TranslatePath(ROOT);
+  std::unique_lock lock(titleIndexMutex);
+  auto anchors = FindAnchors(root + "library/");
+  return StoreCatalogTitle(details, series, root, anchors);
+}
+
+namespace
+{
+std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
+                                             const CVariant& series,
+                                             const std::string& root,
+                                             std::map<std::string, std::string>& anchors)
+{
   const bool episode = series.isObject();
   const auto id = ReadId(details["id"]);
   const auto seriesId = ReadId(series["id"]);
@@ -1538,13 +1761,10 @@ std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVari
                    season < 0 || season > 99 || number <= 0 || number > 999)))
     return {};
 
-  const std::string root = CSpecialProtocol::TranslatePath(ROOT);
   const std::string library = root + "library/";
   const std::string type = episode ? "episode" : "movie";
   const std::string key = type + ":tmdb:" + std::to_string(id);
   const std::string marker = episode ? StringUtils::Format("s{:02}e{:02}", season, number) : "";
-  std::unique_lock lock(titleIndexMutex);
-  auto anchors = FindAnchors(library);
   CVideoDatabase database;
   if (!database.Open())
     return {};
@@ -1650,6 +1870,22 @@ std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVari
     if (libraryId < 0)
       return {};
   }
+  else
+  {
+    const auto image = CatalogImage(details[episode ? "still_path" : "poster_path"]);
+    const auto type = episode ? MediaTypeEpisode : MediaTypeMovie;
+    const auto artType = episode ? "thumb" : "poster";
+    if (!image.empty() && database.GetArtForItem(libraryId, type, artType).empty())
+      database.SetArtForItem(libraryId, type, artType, image);
+  }
+
+  const auto seasonPoster = CatalogImage(details["season_poster_path"]);
+  if (episode && !seasonPoster.empty())
+  {
+    const int seasonId = database.GetSeasonId(showId, season);
+    if (seasonId >= 0 && database.GetArtForItem(seasonId, MediaTypeSeason, "poster").empty())
+      database.SetArtForItem(seasonId, MediaTypeSeason, "poster", seasonPoster);
+  }
 
   const bool found = episode ? database.GetEpisodeInfo(title.path, tag, libraryId)
                              : database.GetMovieInfo(title.path, tag, libraryId);
@@ -1659,11 +1895,11 @@ std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVari
   std::map<std::string, std::string> art;
   if (database.GetArtForItem(libraryId, tag.m_type, art))
     item->SetArt(art);
+  if (episode && !seasonPoster.empty())
+    item->SetArt("season.poster", seasonPoster);
   return item;
 }
 
-namespace
-{
 struct AccountResponse
 {
   CVariant body;
@@ -1964,7 +2200,9 @@ std::vector<FileCandidate> LocalFiles(const CVariant& entry, const Title& title)
   return files;
 }
 
-static CVariant MatchingMember(const CVariant& files, const CVariant& entry)
+static CVariant MatchingMember(const CVariant& files,
+                               const CVariant& entry,
+                               const std::string& torrentRoot)
 {
   CVariant selected;
   if (!files.isArray())
@@ -1972,7 +2210,7 @@ static CVariant MatchingMember(const CVariant& files, const CVariant& entry)
 
   for (auto it = files.begin_array(); it != files.end_array(); ++it)
   {
-    if (!MatchesFile(*it, entry))
+    if (!MatchesFile(*it, entry, torrentRoot))
       continue;
     if (!selected.isNull())
       return {};
@@ -1981,9 +2219,11 @@ static CVariant MatchingMember(const CVariant& files, const CVariant& entry)
   return selected;
 }
 
-CVariant SelectFile(const CVariant& files, const CVariant& entry)
+CVariant SelectFile(const CVariant& files,
+                    const CVariant& entry,
+                    const std::string& torrentRoot)
 {
-  const auto selected = MatchingMember(files, entry);
+  const auto selected = MatchingMember(files, entry, torrentRoot);
   return ReadId(selected["id"]) >= 0 ? selected : CVariant{};
 }
 
@@ -2062,97 +2302,52 @@ CVariant ProviderJson(const std::string& url,
 }
 
 CVariant SearchPublicReleases(const std::string& base,
-                             const std::string& titleKey,
-                             const CVariant& entry,
-                             const std::atomic_bool& cancelled,
-                             ProviderIssue& issue)
+                              const std::string& parameters,
+                              const std::atomic_bool& cancelled,
+                              ProviderIssue& issue)
 {
-  const std::string episode = entry["episode"].asString();
-  const std::string series = entry["seriesId"].asString();
-  static const std::regex movieId(R"(movie:tmdb:([1-9][0-9]{0,9}))");
-  static const std::regex seriesId(R"(tmdb:([1-9][0-9]{0,9}))");
-  static const std::regex episodeNumber(R"(s([0-9]{2,3})e([0-9]{2,3}))");
-  std::smatch id;
-  std::smatch number;
   const std::string route = base + "/api/torznab?limit=" + std::to_string(RELEASE_LIMIT);
-  std::string request;
-  if (episode.empty() && std::regex_match(titleKey, id, movieId))
-    request = "&t=movie&tmdbid=" + id[1].str();
-  else if (std::regex_match(series, id, seriesId) && std::regex_match(episode, number, episodeNumber))
-    request = "&t=tvsearch&tmdbid=" + id[1].str() + "&season=" +
-              std::to_string(std::stoi(number[1].str()));
-
-  const auto search = [&](const std::string& parameters) -> CVariant
+  const auto start = PlaybackClock::now();
+  const auto reply = Request(route + parameters, cancelled, {}, {}, nullptr, 5000, MAX_RESPONSE);
+  const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                           PlaybackClock::now() - start).count();
+  CLog::Log(LOGDEBUG, "Appliance: public discovery HTTP {} in {} ms", reply.status, elapsed);
+  tinyxml2::XMLDocument document;
+  const tinyxml2::XMLElement* channel = nullptr;
+  if (reply.status == 200 &&
+      document.Parse(reply.body.data(), reply.body.size()) == tinyxml2::XML_SUCCESS)
   {
-    const auto start = PlaybackClock::now();
-    const auto reply = Request(route + parameters, cancelled, {}, {}, nullptr, 5000, MAX_RESPONSE);
-    const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
-                             PlaybackClock::now() - start).count();
-    CLog::Log(LOGDEBUG, "Appliance: public discovery HTTP {} in {} ms", reply.status, elapsed);
-    tinyxml2::XMLDocument document;
-    const tinyxml2::XMLElement* channel = nullptr;
-    if (reply.status == 200 &&
-        document.Parse(reply.body.data(), reply.body.size()) == tinyxml2::XML_SUCCESS)
-    {
-      const auto* rss = document.FirstChildElement("rss");
-      if (rss)
-        channel = rss->FirstChildElement("channel");
-    }
-    if (!channel || channel->FirstChildElement("error"))
-    {
-      issue = reply.status == 429 ? ProviderIssue::Throttled
-              : reply.timedOut    ? ProviderIssue::TimedOut
-                                  : ProviderIssue::SearchFailed;
-      return {};
-    }
-
-    CVariant releases(CVariant::VariantTypeArray);
-    for (auto* row = channel->FirstChildElement("item"); row && releases.size() < RELEASE_LIMIT;
-         row = row->NextSiblingElement("item"))
-    {
-      const auto* name = row->FirstChildElement("title");
-      if (!name || !name->GetText())
-        continue;
-      CVariant release(CVariant::VariantTypeObject);
-      release["title"] = name->GetText();
-      if (const auto* size = row->FirstChildElement("size"))
-        release["size"] = size->Unsigned64Text();
-      for (auto* attribute = row->FirstChildElement("torznab:attr"); attribute;
-           attribute = attribute->NextSiblingElement("torznab:attr"))
-      {
-        if (attribute->Attribute("name", "infohash") && attribute->Attribute("value"))
-          release["infoHash"] = attribute->Attribute("value");
-      }
-      releases.push_back(std::move(release));
-    }
-    return releases;
-  };
-  if (!request.empty())
-  {
-    if (!episode.empty())
-    {
-      CVariant standalone = search(request + "&ep=" + std::to_string(std::stoi(number[2].str())));
-      if (cancelled || standalone.size() >= RELEASE_LIMIT || issue == ProviderIssue::Throttled)
-        return standalone;
-      const CVariant season = search(request);
-      if (!standalone.isArray())
-        return season;
-      for (auto it = season.begin_array();
-           it != season.end_array() && standalone.size() < RELEASE_LIMIT; ++it)
-        standalone.push_back(*it);
-      if (!standalone.empty() || !season.isArray())
-        return standalone;
-    }
-    else
-    {
-      CVariant releases = search(request);
-      if (!releases.isArray() || !releases.empty())
-        return releases;
-    }
+    const auto* rss = document.FirstChildElement("rss");
+    if (rss)
+      channel = rss->FirstChildElement("channel");
   }
-  const std::string query = entry["query"].asString() + (episode.empty() ? "" : " " + episode);
-  return search((episode.empty() ? "&t=movie" : "&t=tvsearch") + std::string("&q=") +
-                CURL::Encode(query));
+  if (!channel || channel->FirstChildElement("error"))
+  {
+    issue = reply.status == 429 ? ProviderIssue::Throttled
+            : reply.timedOut    ? ProviderIssue::TimedOut
+                                : ProviderIssue::SearchFailed;
+    return {};
+  }
+  CVariant releases(CVariant::VariantTypeArray);
+  for (auto* row = channel->FirstChildElement("item"); row && releases.size() < RELEASE_LIMIT;
+       row = row->NextSiblingElement("item"))
+  {
+    const auto* name = row->FirstChildElement("title");
+    if (!name || !name->GetText())
+      continue;
+    CVariant release(CVariant::VariantTypeObject);
+    release["title"] = name->GetText();
+    if (const auto* size = row->FirstChildElement("size"))
+      release["size"] = size->Unsigned64Text();
+    for (auto* attribute = row->FirstChildElement("torznab:attr"); attribute;
+         attribute = attribute->NextSiblingElement("torznab:attr"))
+    {
+      if (attribute->Attribute("name", "infohash") && attribute->Attribute("value"))
+        release["infoHash"] = attribute->Attribute("value");
+    }
+    releases.push_back(std::move(release));
+  }
+  return releases;
 }
 
 int64_t AcquireCached(const std::string& base,
@@ -2247,11 +2442,20 @@ int ProviderMessage(ProviderIssue issue)
   return 0;
 }
 
-std::vector<FileCandidate> Discover(const CVariant& entry,
-                                    const CVariant& providers,
-                                    const std::string& titleKey,
-                                    const std::atomic_bool& cancelled,
-                                    ProviderIssue& issue)
+struct DiscoveryState
+{
+  std::set<std::string> checked;
+  bool searchBuiltIn{true};
+  bool searchProwlarr{true};
+};
+
+static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
+                                               const CVariant& providers,
+                                               const std::string& titleKey,
+                                               const std::atomic_bool& cancelled,
+                                               ProviderIssue& issue,
+                                               bool wider,
+                                               DiscoveryState& state)
 {
   const std::string fixture = PlaybackFixture(providers);
   issue = ProviderIssue::NoDiscovery;
@@ -2305,7 +2509,7 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
             hash = MagnetInfoHash(reply.redirect);
         }
       }
-      if (hash.empty())
+      if (hash.empty() || state.checked.count(hash))
         continue;
       FileEvidence evidence = NameEvidence(release["title"].asString(), true);
       evidence.reportedBy = provider;
@@ -2317,42 +2521,103 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
     CLog::Log(LOGDEBUG, "Appliance: {} returned {} releases, {} proxy requests, {} distinct hashes so far",
               provider, count, proxyRequests, releaseEvidence.size());
   };
+  const std::string episode = entry["episode"].asString();
+  const std::string series = entry["seriesId"].asString();
+  static const std::regex movieId(R"(movie:tmdb:([1-9][0-9]{0,9}))");
+  static const std::regex seriesId(R"(tmdb:([1-9][0-9]{0,9}))");
+  static const std::regex episodeNumber(R"(s([0-9]{2})e([0-9]{2,3}))");
+  std::smatch id;
+  std::smatch number;
+  const bool numbered = std::regex_match(episode, number, episodeNumber);
+  const bool bySeries = numbered && std::regex_match(series, id, seriesId);
+  const auto season = numbered ? std::to_string(std::stoi(number[1].str())) : "";
+  const auto standalone = episode.empty() ? query : query + " " + episode;
+  const auto seasonCode = query + " " + episode.substr(0, 3);
   const bool bitsearch = CEnvironment::getenv("APPLIANCE_BITSEARCH_EVALUATION") == "1";
-  if ((fixture.empty() && !bitsearch) || publicFixture)
-    addReleases(SearchPublicReleases(fixture.empty() ? PUBLIC_DISCOVERY : fixture, titleKey, entry,
-                                    cancelled, issue),
-                "therarbg");
-  if (cacheFixture || (fixture.empty() && bitsearch))
+  if (state.searchBuiltIn && ((fixture.empty() && !bitsearch) || publicFixture))
+  {
+    const auto search = [&](const std::string& parameters)
+    {
+      if (!cancelled && issue != ProviderIssue::Throttled)
+        addReleases(SearchPublicReleases(fixture.empty() ? PUBLIC_DISCOVERY : fixture, parameters,
+                                         cancelled, issue),
+                    "therarbg");
+    };
+    if (wider)
+    {
+      if (bySeries)
+        search("&t=tvsearch&q=" + CURL::Encode(standalone));
+      search("&t=tvsearch&q=" + CURL::Encode(seasonCode));
+      search("&t=tvsearch&q=" + CURL::Encode(query + " Season " + season));
+    }
+    else if (bySeries)
+    {
+      const auto request = "&t=tvsearch&tmdbid=" + id[1].str() + "&season=" + season;
+      search(request + "&ep=" + std::to_string(std::stoi(number[2].str())));
+      search(request);
+    }
+    else if (episode.empty() && std::regex_match(titleKey, id, movieId))
+    {
+      search("&t=movie&tmdbid=" + id[1].str());
+      if (issue == ProviderIssue::NoReleases && !releasesSeen)
+        search("&t=movie&q=" + CURL::Encode(query));
+    }
+    else
+      search(std::string(episode.empty() ? "&t=movie&q=" : "&t=tvsearch&q=") +
+             CURL::Encode(standalone));
+  }
+  if (state.searchBuiltIn && (cacheFixture || (fixture.empty() && bitsearch)))
   {
     const auto search = [&](const std::string& terms)
     {
-      return ProviderJson((cacheFixture ? fixture : BITSEARCH) + "/api/v1/search?limit=" +
-                         std::to_string(RELEASE_LIMIT) + "&q=" + CURL::Encode(terms),
-                     cancelled, {}, "bitsearch", ProviderIssue::SearchFailed, issue);
+      if (cancelled || issue == ProviderIssue::Throttled)
+        return;
+      const auto reply = ProviderJson((cacheFixture ? fixture : BITSEARCH) +
+                                          "/api/v1/search?limit=" + std::to_string(RELEASE_LIMIT) +
+                                          "&q=" + CURL::Encode(terms),
+                                      cancelled, {}, "bitsearch", ProviderIssue::SearchFailed, issue);
+      if (reply["success"].asBoolean())
+        addReleases(reply["results"], "bitsearch");
     };
-    const std::string episode = entry["episode"].asString();
-    const CVariant standalone = search(episode.empty() ? query : query + " " + episode);
-    if (standalone["success"].asBoolean())
-      addReleases(standalone["results"], "bitsearch");
-    if (!episode.empty())
+    if (wider)
+      search(query + " Season " + season);
+    else
     {
-      const CVariant season = search(query + " " + episode.substr(0, 3));
-      if (season["success"].asBoolean())
-        addReleases(season["results"], "bitsearch");
+      search(standalone);
+      if (!episode.empty())
+        search(seasonCode);
     }
   }
-  if (!prowlarr.empty() && (legacyFixture || !apiKey.empty()))
-    addReleases(ProviderJson(prowlarr + "/api/v1/search?type=search&limit=" +
-                            std::to_string(RELEASE_LIMIT) + "&query=" + CURL::Encode(query),
-                        cancelled, apiKey.empty() ? "" : "X-Api-Key: " + apiKey,
-                        "prowlarr", ProviderIssue::SearchFailed, issue, 15000),
-                "prowlarr");
+  // A failed provider must not block name fallback on the healthy one, or
+  // be queried again after a timeout, authentication failure or rate limit.
+  state.searchBuiltIn = issue == ProviderIssue::NoReleases;
+  if (state.searchProwlarr && !prowlarr.empty() && (legacyFixture || !apiKey.empty()) && !cancelled)
+  {
+    auto optionalIssue = ProviderIssue::NoDiscovery;
+    const auto releases = ProviderJson(prowlarr + "/api/v1/search?type=search&limit=" +
+                                            std::to_string(RELEASE_LIMIT) + "&query=" +
+                                            CURL::Encode(wider ? seasonCode : query),
+                                        cancelled, apiKey.empty() ? "" : "X-Api-Key: " + apiKey,
+                                        "prowlarr", ProviderIssue::SearchFailed, optionalIssue,
+                                        wider ? 5000 : 15000);
+    state.searchProwlarr = releases.isArray();
+    if (state.searchProwlarr)
+    {
+      if (!state.searchBuiltIn)
+        issue = ProviderIssue::NoDiscovery;
+      addReleases(releases, "prowlarr");
+    }
+    else if (!state.searchBuiltIn)
+      issue = optionalIssue;
+  }
   if (releaseEvidence.empty())
   {
     if (releasesSeen && issue == ProviderIssue::NoReleases)
       issue = ProviderIssue::NoHashes;
     return {};
   }
+  for (const auto& [hash, evidence] : releaseEvidence)
+    state.checked.insert(hash);
   issue = ProviderIssue::Uncached;
 
   const std::string base = (fixture.empty() ? TORBOX : fixture) + std::string(TORBOX_TORRENTS);
@@ -2405,7 +2670,7 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
       if (!TorrentReady(torrent) || !torrent["files"].isArray() || torrent["files"].empty())
         continue;
       inAccount.insert(hash);
-      const CVariant selected = SelectFile(torrent["files"], entry);
+      const CVariant selected = SelectFile(torrent["files"], entry, torrent["name"].asString());
       if (issue == ProviderIssue::Uncached)
         issue = ProviderIssue::Member;
       if (!selected.isNull())
@@ -2428,7 +2693,8 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
           continue;
         if (issue == ProviderIssue::Uncached)
           issue = ProviderIssue::Member;
-        const CVariant selected = MatchingMember(it->second["files"], entry);
+        const CVariant selected =
+            MatchingMember(it->second["files"], entry, it->second["name"].asString());
         if (!selected.isNull())
           addCandidate(hash, selected, it->second, -1);
       }
@@ -2455,6 +2721,30 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
   if (!candidates.empty())
     issue = ProviderIssue::NoIssue;
   return candidates;
+}
+
+std::vector<FileCandidate> Discover(const CVariant& entry,
+                                    const CVariant& providers,
+                                    const std::string& titleKey,
+                                    const std::atomic_bool& cancelled,
+                                    ProviderIssue& issue)
+{
+  DiscoveryState state;
+  auto files = DiscoverPass(entry, providers, titleKey, cancelled, issue, false, state);
+  // Keep the same cancellation token and playback deadline. Alternate search
+  // terms may reveal a pack, but never change the requested episode identity.
+  static const std::regex marker("s[0-9]{2}e[0-9]{2,3}");
+  if (cancelled || !files.empty() || !std::regex_match(entry["episode"].asString(), marker) ||
+      (issue != ProviderIssue::NoReleases && issue != ProviderIssue::NoHashes &&
+       issue != ProviderIssue::Uncached && issue != ProviderIssue::Member))
+    return files;
+
+  ProviderIssue fallback{};
+  files = DiscoverPass(entry, providers, titleKey, cancelled, fallback, true, state);
+  if (!files.empty() || fallback == ProviderIssue::Member ||
+      (fallback == ProviderIssue::Uncached && issue != ProviderIssue::Member))
+    issue = fallback;
+  return files;
 }
 
 std::string Resolve(const CVariant& providers,
@@ -2506,7 +2796,7 @@ std::string Resolve(const CVariant& providers,
         return {};
       if (TorrentReady(torrent) && torrent["files"].isArray() && !torrent["files"].empty())
       {
-        selected = SelectFile(torrent["files"], entry);
+        selected = SelectFile(torrent["files"], entry, torrent["name"].asString());
         member = MemberPath(selected, torrent);
         break;
       }

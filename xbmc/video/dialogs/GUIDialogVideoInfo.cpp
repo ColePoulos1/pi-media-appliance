@@ -558,8 +558,9 @@ void CGUIDialogVideoInfo::Update()
 
   // Check for resumability
   const bool resumable = m_movieItem->GetVideoInfoTag()->GetResumePoint().IsPartWay();
-  m_movieItem->SetProperty("ApplianceResume",
-                           resumable && !KODI::APPLIANCE::GetTitle(*m_movieItem).key.empty());
+  const bool applianceItem = m_movieItem->GetProperty("ApplianceDownloaded").asBoolean() ||
+                             !KODI::APPLIANCE::GetTitle(*m_movieItem).key.empty();
+  m_movieItem->SetProperty("ApplianceResume", resumable && applianceItem);
   SetProperty("ApplianceCanReset", m_movieItem->GetProperty("ApplianceResume"));
   if (resumable)
     CONTROL_ENABLE(CONTROL_BTN_RESUME);

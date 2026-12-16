@@ -253,7 +253,9 @@ std::shared_ptr<CFileItem> FavoriteTarget(const CFileItem& title);
 int FavoriteActionLabel(const CFileItem& target, bool fromEpisode = false);
 std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVariant& series);
 std::vector<FileCandidate> LocalFiles(const CVariant& entry, const Title& title);
-CVariant SelectFile(const CVariant& files, const CVariant& entry);
+CVariant SelectFile(const CVariant& files,
+                    const CVariant& entry,
+                    const std::string& torrentRoot = {});
 enum class ProviderIssue
 {
   NoIssue,

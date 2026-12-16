@@ -82,6 +82,7 @@
 			</control>
 			<control type="group">
 				<include>OpenClose_Right</include>
+				<animation effect="slide" end="0,-152" time="0" condition="Integer.IsEqual(Container(50).NumItems,0) + String.IsEmpty(ListItem.Art(tvshow.banner)) + String.IsEmpty(ListItem.Art(banner))">Conditional</animation>
 				<left>620</left>
 				<top>-30</top>
 				<control type="group" id="140">
@@ -273,26 +274,6 @@
 						<param name="altlabel" value="$LOCALIZE[564]: $INFO[ListItem.DBType]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.DBType)" />
 					</include>
-				</control>
-				<control type="group">
-					<visible>Integer.IsEqual(Container(50).NumItems,0) + String.IsEmpty(ListItem.Art(tvshow.banner)) + String.IsEmpty(ListItem.Art(banner))</visible>
-					<control type="image">
-						<left>0</left>
-						<top>164</top>
-						<width>1245</width>
-						<height>328</height>
-						<texture border="21">dialogs/dialog-bg.png</texture>
-					</control>
-					<control type="textbox">
-						<left>17</left>
-						<top>185</top>
-						<width>1210</width>
-						<height>283</height>
-						<align>center</align>
-						<aligny>center</aligny>
-						<font>font36_title</font>
-						<label>$LOCALIZE[31079]</label>
-					</control>
 				</control>
 				<control type="image">
 					<left>77</left>
@@ -536,13 +517,31 @@
 					<align>center</align>
 					<orientation>horizontal</orientation>
 					<scrolltime tween="quadratic">200</scrolltime>
-					<include content="InfoDialogToggleButton">
-						<param name="id" value="8" />
-						<param name="icon_on" value="icons/filemanager.png" />
-						<param name="icon_off" value="icons/infodialogs/play.png" />
-						<param name="selected" value="String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,set)" />
-						<param name="label" value="$VAR[VideoInfoPlayButtonLabelVar]" />
-					</include>
+					<control type="group" id="5008">
+						<width>262</width>
+						<height>142</height>
+						<include content="InfoDialogToggleButton">
+							<param name="id" value="8" />
+							<param name="onleft" value="6" />
+							<param name="onright" value="16" />
+							<param name="onup" value="140" />
+							<param name="ondown" value="SetFocus(50,0)" />
+							<param name="icon_on" value="icons/filemanager.png" />
+							<param name="icon_off" value="icons/infodialogs/play.png" />
+							<param name="selected" value="String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,set)" />
+							<param name="label" value="$VAR[VideoInfoPlayButtonLabelVar]" />
+						</include>
+						<control type="progress" id="5018">
+							<left>40</left>
+							<top>114</top>
+							<width>182</width>
+							<height>6</height>
+							<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
+							<midtexture colordiffuse="FF55C7FF">colors/white.png</midtexture>
+							<info>ListItem.PercentPlayed</info>
+							<visible>String.IsEqual(ListItem.Property(ApplianceResume),true)</visible>
+						</control>
+					</control>
 					<include content="InfoDialogButton">
 						<param name="id" value="16" />
 						<param name="icon_x" value="88" />
