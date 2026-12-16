@@ -1019,6 +1019,11 @@ std::string MovieNfoFromFilename(const std::string& name)
   return printer.CStr();
 }
 
+bool CacheSeriesResponse(const std::string& root,
+                         int showId,
+                         int season,
+                         const CVariant& response);
+
 // A scan can encounter hundreds of episodes of the same show. Reuse search
 // and season responses within this scan, and stop querying an offline catalog.
 class FolderCatalog
@@ -1087,7 +1092,8 @@ public:
     {
       if (provider != "tmdb" || !ValidTmdbId(id))
         return {};
-      result = Fetch(std::string(episode ? "/tv/" : "/movie/") + id);
+      result = Fetch(std::string(episode ? "/tv/" : "/movie/") + id,
+                     episode && id.size() <= 9 ? std::stoi(id) : 0);
       if (std::to_string(ReadId(result["id"])) != id)
         return {};
     }
@@ -1123,7 +1129,10 @@ public:
     if (!result.isObject() || !episode)
       return {result, {}};
 
-    const auto& response = Fetch(StringUtils::Format("/tv/{}/season/{}", ReadId(result["id"]), season));
+    const auto showId = ReadId(result["id"]);
+    const auto& response =
+        Fetch(StringUtils::Format("/tv/{}/season/{}", showId, season),
+              showId > 0 && showId <= 999999999 ? static_cast<int>(showId) : 0, season);
     const auto& episodes = response["episodes"];
     if (episodes.isArray())
     {
@@ -1139,15 +1148,18 @@ public:
   }
 
 private:
-  const CVariant& Fetch(const std::string& route)
+  const CVariant& Fetch(const std::string& route, int showId = 0, int season = -1)
   {
     if (const auto it = m_cache.find(route); it != m_cache.end())
       return it->second;
     if (m_cache.size() >= 16)
       m_cache.clear();
-    bool configured = false;
+    const auto root = CSpecialProtocol::TranslatePath(ROOT);
+    bool configured;
     auto& response = m_cache[route];
     response = QueryCatalog(route, std::atomic_bool{false}, configured);
+    if (showId > 0)
+      CacheSeriesResponse(root, showId, season, response);
     if (!configured || (!response.isObject() && ++m_failures >= 2))
       m_enabled = false;
     return response;
@@ -1161,9 +1173,10 @@ private:
 // The caller holds titleIndexMutex. Share a scan's anchor map instead of
 // recursively enumerating the entire private library for every new episode.
 std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
-                                             const CVariant& series,
-                                             const std::string& root,
-                                             std::map<std::string, std::string>& anchors);
+                                            const CVariant& series,
+                                            const std::string& root,
+                                            std::map<std::string, std::string>& anchors,
+                                            std::pair<int, std::string>* storedShow = nullptr);
 
 bool SaveDocument(const std::string& path, const CVariant& document)
 {
@@ -1671,6 +1684,55 @@ CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelle
   return GetJson(endpoint, cancelled, "Authorization: Bearer " + credential);
 }
 
+namespace
+{
+std::string SeriesCachePath(const std::string& root, int showId, int season)
+{
+  const auto suffix = season < 0 ? "" : "-season-" + std::to_string(season);
+  return StringUtils::Format("{}catalog/tv-{}{}.json", root, showId, suffix);
+}
+
+bool CacheSeriesResponse(const std::string& root, int showId, int season, const CVariant& response)
+{
+  const bool valid = season < 0
+                         ? response["id"].asInteger() == showId && response["seasons"].isArray()
+                         : response["season_number"].asInteger(-1) == season &&
+                               response["episodes"].isArray();
+  if (!valid || root != CSpecialProtocol::TranslatePath(ROOT))
+    return false;
+
+  std::unique_lock lock(titleIndexMutex);
+  SaveDocument(SeriesCachePath(root, showId, season), response);
+  return true;
+}
+} // namespace
+
+CVariant CachedSeries(int showId, int season)
+{
+  return ReadJson(SeriesCachePath(ROOT, showId, season));
+}
+
+CVariant QuerySeries(int showId, int season, const std::atomic_bool& cancelled, bool* refreshed)
+{
+  if (refreshed)
+    *refreshed = false;
+  if (!IsLocalOnly() && !cancelled)
+  {
+    const auto root = CSpecialProtocol::TranslatePath(ROOT);
+    const auto suffix = season < 0 ? "" : "/season/" + std::to_string(season);
+    bool configured;
+    const CVariant result = QueryCatalog(StringUtils::Format("/tv/{}{}", showId, suffix),
+                                         cancelled, configured);
+    if (!cancelled && CacheSeriesResponse(root, showId, season, result))
+    {
+      if (refreshed)
+        *refreshed = true;
+      return result;
+    }
+  }
+  return cancelled ? CVariant{} : CachedSeries(showId, season);
+}
+
 std::string CatalogImage(const CVariant& path)
 {
   const std::string image = path.asString();
@@ -1742,12 +1804,24 @@ std::shared_ptr<CFileItem> SaveCatalogTitle(const CVariant& details, const CVari
   return StoreCatalogTitle(details, series, root, anchors);
 }
 
+bool SaveCatalogEpisodes(const std::vector<CVariant>& episodes, const CVariant& series)
+{
+  const std::string root = CSpecialProtocol::TranslatePath(ROOT);
+  std::unique_lock lock(titleIndexMutex);
+  auto anchors = FindAnchors(root + "library/");
+  std::pair<int, std::string> show{-1, {}};
+  return std::all_of(episodes.begin(), episodes.end(),
+                     [&](const CVariant& episode)
+                     { return StoreCatalogTitle(episode, series, root, anchors, &show) != nullptr; });
+}
+
 namespace
 {
 std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
-                                             const CVariant& series,
-                                             const std::string& root,
-                                             std::map<std::string, std::string>& anchors)
+                                            const CVariant& series,
+                                            const std::string& root,
+                                            std::map<std::string, std::string>& anchors,
+                                            std::pair<int, std::string>* storedShow)
 {
   const bool episode = series.isObject();
   const auto id = ReadId(details["id"]);
@@ -1771,7 +1845,12 @@ std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
 
   std::string directory = library + "movies/";
   int showId = -1;
-  if (episode)
+  if (episode && storedShow && storedShow->first >= 0)
+  {
+    showId = storedShow->first;
+    directory = storedShow->second;
+  }
+  else if (episode)
   {
     directory = library + "shows/tv-tmdb-" + std::to_string(seriesId) + "/";
     CFileItemList shows;
@@ -1806,6 +1885,8 @@ std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
       if (showId < 0)
         return {};
     }
+    if (storedShow)
+      *storedShow = {showId, directory};
   }
 
   const auto [anchor, inserted] = anchors.emplace(

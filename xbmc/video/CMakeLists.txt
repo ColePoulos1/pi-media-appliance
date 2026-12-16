@@ -1,5 +1,6 @@
 set(SOURCES AppliancePlayback.cpp
             ApplianceTorrent.cpp
+            ApplianceWatch.cpp
             Bookmark.cpp
             ContextMenus.cpp
             GUIViewStateVideo.cpp
@@ -21,6 +22,7 @@ set(SOURCES AppliancePlayback.cpp
 
 set(HEADERS AppliancePlayback.h
             ApplianceTorrent.h
+            ApplianceWatch.h
             Bookmark.h
             ContextMenus.h
             Episode.h

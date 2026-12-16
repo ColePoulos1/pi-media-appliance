@@ -14,6 +14,7 @@
 #include "interfaces/IAnnouncer.h"
 #include "utils/Job.h"
 #include "utils/Variant.h"
+#include "video/ApplianceWatch.h"
 
 #include <atomic>
 #include <chrono>
@@ -48,7 +49,7 @@ private:
     Show,
     Season,
     Movie,
-    FavoriteMovie
+    MovieMenu
   };
 
   void OnDeinitWindow(int nextWindowID) override;
@@ -61,12 +62,18 @@ private:
                        int control, bool browsing);
   void RequestNextShelf();
   void CancelShelves();
-  void OpenCatalogItem(const CFileItem& item, bool favorite);
-  void BrowseShow(int id);
+  void OpenCatalogItem(const CFileItem& item, bool context);
+  void BrowseShow(int id, int season = -1, bool local = false);
+  bool BrowseLocalShow(int id, int season, bool downloadedOnly);
+  void BrowseSeason(int season);
+  void ShowWatchMenu(const CFileItem& item);
   void OnFavoritesUpdated(const CFavouritesService::FavouritesUpdated&);
   void BindCards(int control, CFileItemList& current, const CFileItemList& cards,
                  const std::string& restore = {});
-  void RequestCatalog(CatalogRequest request, const std::string& route);
+  void RequestCatalog(CatalogRequest request,
+                      const std::string& route,
+                      int showId = 0,
+                      int season = -1);
   void CancelCatalog();
   void OpenApplianceSettings();
   void OpenMediaFolders();
@@ -76,8 +83,8 @@ private:
   CFileItemList m_titles;
   std::map<int, CFileItemList> m_shelves;
   std::map<int, CVariant> m_feeds;
-  // Position and duration for catalog cards, including asynchronously loaded shelves.
-  std::map<std::string, std::pair<double, double>> m_catalogProgress;
+  std::map<std::string, KODI::APPLIANCE::WatchProgress> m_catalogProgress;
+  std::map<std::string, CFileItemPtr> m_libraryTitles;
   size_t m_nextShelf{0};
   bool m_feedFailed{false};
   std::chrono::steady_clock::time_point m_feedExpiry{};
@@ -89,6 +96,7 @@ private:
   std::string m_restoreCard;
   std::string m_showCard;
   std::string m_seasonCard;
+  int m_openSeason{-1};
   int m_originShelf{11};
   int m_trendingError{0};
   std::string m_search;

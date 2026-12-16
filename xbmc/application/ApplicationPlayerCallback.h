@@ -48,5 +48,8 @@ protected:
   std::atomic<int64_t> m_closedAppliancePosition{0};
 
 private:
-  void SaveBookmark(const CFileItem& file, const CBookmark& bookmark, bool recovering);
+  void SaveBookmark(const CFileItem& file,
+                    const CBookmark& bookmark,
+                    bool recovering,
+                    bool ended = false);
 };

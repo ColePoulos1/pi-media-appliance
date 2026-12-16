@@ -35,6 +35,93 @@
 		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),tv)">icons/sidemenu/tv.png</value>
 		<value>icons/sidemenu/videos.png</value>
 	</variable>
+	<include name="ApplianceWatchBadges">
+		<param name="download_x">10</param>
+		<param name="watched_x">166</param>
+		<param name="top">10</param>
+		<definition>
+			<control type="group">
+				<left>$PARAM[download_x]</left>
+				<top>$PARAM[top]</top>
+				<visible>String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
+				<control type="image">
+					<left>-8</left>
+					<top>-8</top>
+					<width>64</width>
+					<height>64</height>
+					<texture colordiffuse="EB071524">buttons/roundbutton-fo.png</texture>
+				</control>
+				<control type="image">
+					<left>22</left>
+					<top>9</top>
+					<width>4</width>
+					<height>20</height>
+					<texture>colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>12</left>
+					<top>18</top>
+					<width>24</width>
+					<height>13</height>
+					<texture>overlays/arrowdown.png</texture>
+				</control>
+				<control type="image">
+					<left>12</left>
+					<top>34</top>
+					<width>24</width>
+					<height>4</height>
+					<texture>colors/white.png</texture>
+				</control>
+			</control>
+			<control type="group">
+				<left>$PARAM[watched_x]</left>
+				<top>$PARAM[top]</top>
+				<visible>String.IsEqual(ListItem.Property(ApplianceWatched),true)</visible>
+				<control type="image">
+					<left>-8</left>
+					<top>-8</top>
+					<width>64</width>
+					<height>64</height>
+					<texture colordiffuse="EB071524">buttons/roundbutton-fo.png</texture>
+				</control>
+				<control type="image">
+					<left>10</left>
+					<top>10</top>
+					<width>28</width>
+					<height>3</height>
+					<texture>colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>10</left>
+					<top>35</top>
+					<width>28</width>
+					<height>3</height>
+					<texture>colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>10</left>
+					<top>13</top>
+					<width>3</width>
+					<height>22</height>
+					<texture>colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>35</left>
+					<top>13</top>
+					<width>3</width>
+					<height>22</height>
+					<texture>colors/white.png</texture>
+				</control>
+				<control type="image">
+					<left>14</left>
+					<top>14</top>
+					<width>20</width>
+					<height>20</height>
+					<texture>OverlayWatched.png</texture>
+				</control>
+			</control>
+		</definition>
+	</include>
 	<include name="ApplianceTitleCard">
 		<param name="focused">false</param>
 		<definition>
@@ -106,39 +193,7 @@
 				<texture>colors/white.png</texture>
 				<visible>String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 			</control>
-			<control type="group">
-				<left>10</left>
-				<top>10</top>
-				<visible>String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
-				<control type="image">
-					<left>-8</left>
-					<top>-8</top>
-					<width>64</width>
-					<height>64</height>
-					<texture colordiffuse="EB071524">buttons/roundbutton-fo.png</texture>
-				</control>
-				<control type="image">
-					<left>22</left>
-					<top>9</top>
-					<width>4</width>
-					<height>20</height>
-					<texture>colors/white.png</texture>
-				</control>
-				<control type="image">
-					<left>12</left>
-					<top>18</top>
-					<width>24</width>
-					<height>13</height>
-					<texture>overlays/arrowdown.png</texture>
-				</control>
-				<control type="image">
-					<left>12</left>
-					<top>34</top>
-					<width>24</width>
-					<height>4</height>
-					<texture>colors/white.png</texture>
-				</control>
-			</control>
+			<include>ApplianceWatchBadges</include>
 			<control type="progress">
 				<top>336</top>
 				<width>224</width>

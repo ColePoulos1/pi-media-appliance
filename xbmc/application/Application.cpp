@@ -2526,6 +2526,15 @@ void CApplication::CancelAppliancePlayback()
   }
 }
 
+void CApplication::ClearApplianceStops(int profileId, const std::set<std::string>& titles)
+{
+  if (m_applianceHistory)
+  {
+    for (const auto& title : titles)
+      m_applianceHistory->Started(profileId, title);
+  }
+}
+
 int64_t CApplication::CloseApplianceSource()
 {
   m_applianceSourceToken = 0;

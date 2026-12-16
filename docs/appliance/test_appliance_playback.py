@@ -916,12 +916,16 @@ def home_check(userdata, port, phase):
                 assert kodi.label("Container(20).NumItems") == "3"
                 kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == "Fixture Show")
                 press(20)
+                kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
+                press(20)
                 kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "2")
                 assert kodi.label("Container(20).ListItem.Label") == "S01E01  First"
                 kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == "S01E02  Second")
                 press(20, 12003)
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.focused(20))
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Fixture Show")
                 kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == unmatched.stem)
@@ -1071,27 +1075,29 @@ def home_check(userdata, port, phase):
                 kodi.wait_until(lambda: kodi.window() == 10000)
                 focus_settings()
                 kodi.navigate("Down", lambda: kodi.focused(13))
-                kodi.navigate("Right", lambda: kodi.label("Container(13).ListItem.Title") == "Second")
+                kodi.navigate("Left", lambda: kodi.label("Container(13).ListItem.Title") == "Second")
                 progress = kodi.label("Container(13).ListItem.PercentPlayed")
                 assert int(progress) > 0
                 assert kodi.label("Container(12).ListItem.PercentPlayed") == progress
-                count = int(kodi.label("Container(13).NumItems"))
                 press(13, 12003)
                 kodi.navigate("Right", lambda: kodi.focused(17))
-                assert kodi.label("Control.GetLabel(17)").startswith("Reset progress")
+                assert kodi.label("Control.GetLabel(17)").startswith("Reset to unwatched")
                 press(17, 10000)
-                kodi.wait_until(lambda: int(kodi.label("Container(13).NumItems")) == count - 1)
+                kodi.wait_until(lambda: kodi.label("Container(13).ListItem.Title") == "First")
                 assert kodi.label("Container(12).ListItem.Label") == "Second"
                 assert next(item for item in episodes() if item["episodeid"] == episode["episodeid"]
                             )["resume"]["position"] == 0
                 assert kodi.label("Container(12).ListItem.PercentPlayed") == "0"
                 kodi.navigate("Down", lambda: kodi.focused(26))
                 kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "Fixture Show")
-                remaining = kodi.label("Container(26).ListItem.PercentPlayed")
-                assert 0 < int(remaining) < int(progress)
+                # The offline import has no catalog episode count yet.
+                assert kodi.label("Container(26).ListItem.PercentPlayed") == "0"
+                assert kodi.label("Container(26).ListItem.Property(ApplianceWatched)") != "true"
                 press(26)
-                kodi.wait_until(lambda: kodi.focused(20))
-                assert kodi.label("Container(20).ListItem.PercentPlayed") == remaining
+                kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
+                press(20)
+                kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "S01E01  First")
+                assert 0 < int(kodi.label("Container(20).ListItem.PercentPlayed")) < int(progress)
                 kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == "S01E02  Second")
                 assert kodi.label("Container(20).ListItem.PercentPlayed") == "0"
                 print("Home restart: episode reset retained Saved and another episode's progress")
@@ -1514,8 +1520,9 @@ def catalog_check(userdata, port):
     movie = {"id": 900000010, "media_type": "movie", "title": "Catalog Movie",
              "release_date": "2026-01-01", "runtime": 120, "original_language": "en"}
     show = {"id": 900000011, "media_type": "tv", "name": "Catalog Show",
+            "number_of_seasons": 1, "number_of_episodes": 2,
             "seasons": [{"id": 900000012, "name": "Season 1", "season_number": 1,
-                         "poster_path": "/season.jpg"}],
+                         "episode_count": 2, "poster_path": "/season.jpg"}],
             "original_language": "ja", "genres": [{"id": 16}]}
     episodes = [{"id": 900000013 + i, "name": name, "season_number": 1, "episode_number": i,
                  "runtime": 24, "still_path": f"/still{i}.jpg"}
@@ -1709,6 +1716,8 @@ def catalog_check(userdata, port):
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
             assert not kodi.visible(22)
             kodi.call("Input.Up")
+            kodi.wait_until(lambda: kodi.focused(21))
+            kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(11))
             kodi.navigate("Down", lambda: kodi.focused(20))
             kodi.request("Input.Select")
@@ -1737,14 +1746,14 @@ def catalog_check(userdata, port):
             for label in ("Season 1", "Catalog Show"):
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == label)
-                assert kodi.label("Container(20).ListItem.PercentPlayed") == "25", label
+                assert kodi.label("Container(20).ListItem.PercentPlayed") == "13", label
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             assert kodi.label("Container(12).NumItems") == "2"
             assert kodi.label("Control.GetLabel(11)") == "Search"
             kodi.navigate("Down", lambda: kodi.focused(12))
             kodi.navigate("Left", lambda: kodi.label("Container(12).ListItem.Label") == "Catalog Show")
-            assert kodi.label("Container(12).ListItem.PercentPlayed") == "25"
+            assert kodi.label("Container(12).ListItem.PercentPlayed") == "13"
             select(10000)
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
 
@@ -1820,6 +1829,258 @@ def catalog_check(userdata, port):
             print("Catalog: shelves, search, saved titles, episode language and local metadata")
         finally:
             provider.release.set()
+            provider.shutdown()
+
+
+def watch_status_check(userdata, port):
+    root = userdata / "appliance"
+    providers = root / "providers.json"
+    movie = {"id": 900000101, "title": "Watch Fixture Movie", "media_type": "movie"}
+    series = {"id": 900000102, "name": "Watch Fixture Show", "media_type": "tv",
+              "number_of_seasons": 2, "number_of_episodes": 5,
+              "seasons": [{"id": 900000103 + n, "name": f"Season {n}", "season_number": n,
+                           "episode_count": count} for n, count in ((1, 3), (2, 2))]}
+    seasons = {
+        n: {"season_number": n, "episodes": [
+            {"id": 900000110 + n * 10 + e, "name": f"Chapter {n}.{e}",
+             "season_number": n, "episode_number": e, "runtime": 40}
+            for e in range(1, count + 1)]}
+        for n, count in ((1, 3), (2, 2))
+    }
+
+    class WatchProvider(Provider):
+        def do_GET(self):
+            path = urlsplit(self.path).path
+            responses = {
+                "/3/discover/movie": {"results": [movie]},
+                "/3/tv/popular": {"results": [series]},
+                f"/3/movie/{movie['id']}": movie,
+                f"/3/tv/{series['id']}": series,
+                **{f"/3/tv/{series['id']}/season/{n}": season for n, season in seasons.items()},
+            }
+            response = responses.get(path, {"results": []})
+            if self.server.incomplete and path.endswith("/season/2"):
+                response = {"season_number": 2, "episodes": seasons[2]["episodes"][:1]}
+            self.reply(200, json.dumps(response).encode(), "application/json")
+
+    with (ThreadingHTTPServer(("127.0.0.1", 0), WatchProvider) as provider,
+          socket.create_connection(("127.0.0.1", port), timeout=10) as connection):
+        provider.incomplete = False
+        Thread(target=provider.serve_forever, daemon=True).start()
+        kodi = Kodi(connection)
+        online = {"accountMode": "online", "catalogFixture": f"http://127.0.0.1:{provider.server_port}"}
+        write_json(providers, online)
+        media = userdata.parent / "Watch Fixture.mkv"
+        subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                        "-i", "color=red:size=160x90:rate=10", "-t", "40", "-c:v", "mpeg4",
+                        "-g", "10", str(media)], check=True)
+
+        def card(control, field="Label"):
+            return kodi.label(f"Container({control}).ListItem.{field}")
+
+        def focus(control, direction="Down"):
+            kodi.navigate(direction, lambda: kodi.focused(control))
+
+        def select(window=10000):
+            kodi.call("Input.Select")
+            kodi.wait_until(lambda: kodi.window() == window)
+
+        def back(check):
+            kodi.call("Input.Back")
+            kodi.wait_until(check)
+
+        def menu_action(index, context=True, window=10000):
+            if context:
+                kodi.call("Input.ContextMenu")
+            else:
+                kodi.call("Input.Select")
+            kodi.wait_until(lambda: kodi.window() == 10106)
+            focus(1001 + index)
+            select(window)
+
+        def records(kind):
+            props = ["uniqueid", "playcount", "resume", "lastplayed"]
+            entries = kodi.call(f"VideoLibrary.Get{kind}", properties=props).get(kind.lower(), [])
+            return {int(item["uniqueid"]["tmdb"]): item for item in entries}
+
+        def details(control, label):
+            kodi.wait_until(lambda: card(control) == label)
+            select(12003)
+
+        def item_action(button, window=10000):
+            focus(button, "Right")
+            select(window)
+
+        def connect_media(kind, tmdb_id):
+            path = root / "index" / f"{kind}-tmdb-{tmdb_id}.json"
+            entry = json.loads(path.read_text(encoding="utf-8"))
+            write_json(path, dict(entry, local=[str(media)]))
+
+        def update(kind, tmdb_id, seconds, hour):
+            db_id = records(kind + "s")[tmdb_id][kind.lower() + "id"]
+            kodi.call(f"VideoLibrary.Set{kind}Details", **{kind.lower() + "id": db_id},
+                      lastplayed=f"2000-01-01 {hour:02}:00:00", playcount=0,
+                      resume={"position": seconds, "total": 40})
+
+        try:
+            kodi.call("GUI.ActivateWindow", window="settings")
+            kodi.wait_until(lambda: kodi.window() != 10000)
+            kodi.call("Input.Home")
+            kodi.wait_until(lambda: kodi.visible(124) and kodi.visible(125))
+            focus(24)
+            details(24, movie["title"])
+            connect_media("movie", movie["id"])
+            item_action(16, 12003)
+            back(lambda: kodi.focused(24))
+            focus(25)
+            menu_action(0)  # Save the whole show.
+            select()
+            kodi.wait_until(lambda: card(20) == "Season 1")
+            select()
+            kodi.wait_until(lambda: card(20) == "1. Chapter 1.1")
+
+            episode_ids = [ep["id"] for ep in seasons[1]["episodes"]]
+            for i, tmdb_id in enumerate(episode_ids[:2], start=1):
+                label = f"{i}. Chapter 1.{i}"
+                kodi.navigate("Right", lambda: card(20) == label)
+                details(20, label)
+                connect_media("episode", tmdb_id)
+                back(lambda: kodi.focused(20))
+
+            update("Episode", episode_ids[0], 10, 12)
+            update("Episode", episode_ids[1], 30, 10)
+            update("Movie", movie["id"], 20, 11)
+            back(lambda: card(20) == "Season 1")
+            assert card(20, "PercentPlayed") == "33"  # (0.25 + 0.75) / 3
+            back(lambda: kodi.focused(25))
+            assert card(25, "PercentPlayed") == "20"  # The unindexed season still counts.
+            focus(13, "Up")
+            kodi.wait_until(lambda: card(13).endswith("Chapter 1.1"))
+            assert card(13, "PercentPlayed") == "25"
+            assert kodi.label("Container(13).NumItems") == "3"  # Two cards and See more.
+            kodi.navigate("Right", lambda: card(13) == movie["title"])
+            assert card(13, "PercentPlayed") == "50"
+            kodi.navigate("Left", lambda: card(13).endswith("Chapter 1.1"))
+            select(12003)
+            kodi.wait_until(lambda: kodi.visible(5018))
+            kodi.request("Input.Select")
+            player = kodi.start()
+            assert abs(kodi.position(player) - 10) <= 2
+            kodi.seek(player, 38)
+            assert kodi.wait_for("Player.OnStop")["end"] is True
+            kodi.wait_until(lambda: kodi.window() == 10000)
+            kodi.wait_until(lambda: records("Episodes")[episode_ids[0]]["playcount"] == 1)
+            assert records("Episodes")[episode_ids[0]]["resume"]["position"] == 0
+
+            focus(13)
+            kodi.navigate("Left", lambda: card(13) == movie["title"])
+            kodi.navigate("Right", lambda: card(13).endswith("Chapter 1.2"))
+            select(12003)
+            item_action(17)  # Reset a partial episode.
+            kodi.wait_until(lambda: card(13).endswith("Season 1"))
+            assert card(13, "PercentPlayed") == "33"
+            assert records("Episodes")[episode_ids[1]]["resume"]["position"] == 0
+            select()
+            kodi.wait_until(lambda: card(20) == "1. Chapter 1.1")
+            assert card(20, "Property(ApplianceWatched)") == "true"
+            assert card(20, "Property(ApplianceDownloaded)") == "true"
+            previous_activity = records("Episodes")[episode_ids[0]]["lastplayed"]
+
+            # The season was browsed online, so the full cached inventory can
+            # mark a never-indexed episode without a network request.
+            write_json(providers, {"accountMode": "local"})
+            focus(21, "Up")
+            menu_action(0, context=False)
+            kodi.wait_until(lambda: len(records("Episodes")) == 3)
+            marked = records("Episodes")
+            assert set(marked) == set(episode_ids)
+            assert all(ep["playcount"] == 1 and ep["resume"]["position"] == 0 for ep in marked.values())
+            assert marked[episode_ids[0]]["lastplayed"] == previous_activity
+            assert marked[episode_ids[1]]["lastplayed"] == marked[episode_ids[2]]["lastplayed"]
+            back(lambda: card(20) == "Season 1")
+            assert card(20, "Property(ApplianceWatched)") == "true"
+            assert card(20, "Property(ApplianceDownloaded)") == "true"
+            back(lambda: kodi.focused(13))
+            kodi.wait_until(lambda: card(13) == series["name"])
+            assert card(13, "PercentPlayed") == "60"
+
+            # Without season 2 in the cache, an offline whole-show action errors.
+            menu_action(1, window=12002)
+            assert records("Episodes") == marked
+            back(lambda: kodi.window() == 10000)
+
+            # A short online response must also leave the entire scope untouched.
+            write_json(providers, online)
+            provider.incomplete = True
+            menu_action(1, window=12002)
+            assert records("Episodes") == marked
+            back(lambda: kodi.window() == 10000)
+            provider.incomplete = False
+            menu_action(1)
+            kodi.wait_until(lambda: len(records("Episodes")) == 5)
+            assert all(ep["playcount"] == 1 for ep in records("Episodes").values())
+            kodi.wait_until(lambda: card(13) == movie["title"])
+            focus(12, "Up")
+            kodi.navigate("Right", lambda: card(12) == series["name"])
+            assert card(12, "Property(ApplianceWatched)") == "true"
+            assert card(12, "Property(ApplianceDownloaded)") == "true"
+
+            # Reset a season offline, including a watched episode with a bookmark.
+            ep = records("Episodes")[episode_ids[0]]
+            kodi.call("VideoLibrary.SetEpisodeDetails", episodeid=ep["episodeid"],
+                      resume={"position": 10, "total": 40})
+            write_json(providers, {"accountMode": "local"})
+            select()
+            kodi.wait_until(lambda: card(20) == "Season 1")
+            menu_action(1)
+            kodi.wait_until(lambda: records("Episodes")[episode_ids[0]]["playcount"] == 0)
+            after_reset = records("Episodes")
+            assert all(after_reset[id]["resume"]["position"] == 0 and
+                       after_reset[id]["playcount"] == 0 and not after_reset[id]["lastplayed"]
+                       for id in episode_ids)
+            assert all(ep["playcount"] == 1 for id, ep in after_reset.items() if id not in episode_ids)
+            focus(21, "Up")
+            menu_action(2, context=False)
+            kodi.wait_until(lambda: all(ep["playcount"] == 0 for ep in records("Episodes").values()))
+            back(lambda: kodi.focused(12))
+            assert card(12) == series["name"]
+            assert card(12, "Property(ApplianceWatched)") == "false"
+            assert all(not ep["lastplayed"] for ep in records("Episodes").values())
+
+            kodi.navigate("Left", lambda: card(12) == movie["title"])
+            select(12003)
+            item_action(18)  # Mark a partial movie watched without losing Saved.
+            kodi.wait_until(lambda: card(12, "Property(ApplianceWatched)") == "true")
+            assert card(12, "Property(ApplianceDownloaded)") == "true"
+            assert kodi.label("Container(13).NumItems") in ("", "0")
+            watched_movie = records("Movies")[movie["id"]]
+            assert watched_movie["playcount"] == 1 and watched_movie["resume"]["position"] == 0
+            select(12003)
+            item_action(17)
+            kodi.wait_until(lambda: card(12, "Property(ApplianceWatched)") == "false")
+            reset_movie = records("Movies")[movie["id"]]
+            assert reset_movie["playcount"] == 0 and not reset_movie["lastplayed"]
+            assert len(kodi.call("Favourites.GetFavourites")["favourites"]) == 2
+
+            # Reset a just-stopped title before Kodi's quick-replay window expires.
+            select(12003)
+            kodi.request("Input.Select")
+            player = kodi.start()
+            kodi.seek(player, 12)
+            kodi.stop(player)
+            kodi.wait_until(lambda: records("Movies")[movie["id"]]["resume"]["position"] > 10)
+            kodi.wait_until(lambda: kodi.window() == 10000 and card(12) == movie["title"])
+            focus(12)
+            select(12003)
+            item_action(17)
+            kodi.wait_until(lambda: records("Movies")[movie["id"]]["resume"]["position"] == 0)
+            select(12003)
+            kodi.request("Input.Select")
+            player = kodi.start()
+            assert kodi.position(player) <= 2
+            kodi.stop(player)
+            print("Watch status: progress, activity, EOF, bulk catalog and offline actions, and Saved")
+        finally:
             provider.shutdown()
 
 
@@ -2409,6 +2670,7 @@ if __name__ == "__main__":
     parser.add_argument("--home-phase", choices=["first", "restart"])
     parser.add_argument("--account-phase", choices=["first", "online-restart", "local-restart"])
     parser.add_argument("--catalog", action="store_true")
+    parser.add_argument("--watch-status", action="store_true")
     parser.add_argument("--smb-folder", action="store_true")
     parser.add_argument("--remote-settings", nargs="?", const="full", choices=["full", "first", "restart"],
                         help="Use first and restart across Kodi launches to verify persistence")
@@ -2433,6 +2695,8 @@ if __name__ == "__main__":
         account_check(userdata, args.port, args.account_phase)
     elif args.catalog:
         catalog_check(userdata, args.port)
+    elif args.watch_status:
+        watch_status_check(userdata, args.port)
     elif args.smb_folder:
         smb_folder_check(userdata, args.port)
     elif args.remote_settings:

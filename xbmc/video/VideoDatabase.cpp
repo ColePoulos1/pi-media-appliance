@@ -6684,6 +6684,49 @@ CDateTime CVideoDatabase::SetPlayCount(const CFileItem& item, int count, const C
   return {};
 }
 
+bool CVideoDatabase::SetApplianceWatched(const CFileItem& item, bool watched)
+{
+  const int id = watched ? AddFile(item) : GetFileId(item);
+  return id >= 0 ? SetApplianceWatched(std::set<int>{id}, watched) : !watched && !item.IsVideoDb();
+}
+
+bool CVideoDatabase::SetApplianceWatched(const std::set<int>& files, bool watched)
+{
+  if (files.empty())
+    return true;
+  if (!m_pDB || *files.begin() < 0)
+    return false;
+
+  std::vector<std::string> ids;
+  ids.reserve(files.size());
+  for (int id : files)
+    ids.emplace_back(std::to_string(id));
+  const auto list = StringUtils::Join(ids, ",");
+  // Preserve earlier activity on already watched items that have no resume point.
+  const auto update = watched
+                          ? PrepareSQL("UPDATE files SET lastPlayed=CASE WHEN COALESCE(playCount,0)=0 "
+                                       "OR idFile IN (SELECT idFile FROM bookmark WHERE type=%i) "
+                                       "THEN '%s' ELSE lastPlayed END, "
+                                       "playCount=CASE WHEN COALESCE(playCount,0)=0 THEN 1 ELSE playCount END "
+                                       "WHERE idFile IN (%s)",
+                                       CBookmark::RESUME,
+                                       CDateTime::GetCurrentDateTime().GetAsDBDateTime().c_str(),
+                                       list.c_str())
+                          : PrepareSQL("UPDATE files SET playCount=NULL,lastPlayed=NULL "
+                                       "WHERE idFile IN (%s)", list.c_str());
+  BeginTransaction();
+  if (!m_pDB->in_transaction())
+    return false;
+  if (ExecuteQuery(update) &&
+      ExecuteQuery(PrepareSQL("DELETE FROM bookmark WHERE type=%i AND idFile IN (%s)",
+                              CBookmark::RESUME, list.c_str())) &&
+      CDatabase::CommitTransaction())
+    return true;
+
+  RollbackTransaction();
+  return false;
+}
+
 CDateTime CVideoDatabase::IncrementPlayCount(const CFileItem& item)
 {
   return SetPlayCount(item, GetPlayCount(item) + 1);

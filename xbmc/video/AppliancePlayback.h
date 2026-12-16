@@ -245,6 +245,12 @@ bool IsSetupComplete();
 bool ConfigureTorBox();
 void ConfigureProwlarr();
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
+CVariant CachedSeries(int showId, int season = -1);
+CVariant QuerySeries(int showId,
+                     int season,
+                     const std::atomic_bool& cancelled,
+                     bool* refreshed = nullptr);
+bool SaveCatalogEpisodes(const std::vector<CVariant>& episodes, const CVariant& series);
 std::string CatalogImage(const CVariant& path);
 //! The Home directory target used for a whole-series Kodi favorite.
 std::shared_ptr<CFileItem> SeriesFavorite(int id, const std::string& name, const std::string& poster);

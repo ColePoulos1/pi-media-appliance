@@ -24247,7 +24247,19 @@ msgid "Initial Setup"
 msgstr ""
 
 msgctxt "#42180"
-msgid "Reset progress"
+msgid "Reset to unwatched"
+msgstr ""
+
+msgctxt "#42181"
+msgid "The full episode list is unavailable. Connect to the catalog to mark all episodes watched."
+msgstr ""
+
+msgctxt "#42182"
+msgid "Watch status could not be saved."
+msgstr ""
+
+msgctxt "#42183"
+msgid "Watch status"
 msgstr ""
 
 msgctxt "#42160"

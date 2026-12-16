@@ -23,6 +23,7 @@
 #include "utils/ExecString.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
+#include "video/ApplianceWatch.h"
 #include "video/VideoInfoTag.h"
 #include "video/VideoManagerTypes.h"
 #include "video/VideoUtils.h"
@@ -76,7 +77,7 @@ bool CVideoInfo::IsVisible(const CFileItem& item) const
 bool CVideoRemoveResumePoint::IsVisible(const CFileItem& itemIn) const
 {
   CFileItem item(itemIn.GetItemToPlay());
-  if (item.IsDeleted()) // e.g. trashed pvr recording
+  if (item.IsDeleted() || KODI::APPLIANCE::GetWatchScope(item))
     return false;
 
   // Folders don't have a resume point
@@ -93,6 +94,10 @@ bool CVideoMarkWatched::IsVisible(const CFileItem& item) const
 {
   if (item.IsDeleted()) // e.g. trashed pvr recording
     return false;
+
+  if (const auto scope = KODI::APPLIANCE::GetWatchScope(item))
+    return scope->showId > 0 || !item.HasVideoInfoTag() ||
+           !KODI::APPLIANCE::GetWatchProgress(*item.GetVideoInfoTag()).watched;
 
   if (item.m_bIsFolder && item.IsPlugin()) // we cannot manage plugin folder's watched state
     return false;
@@ -125,6 +130,8 @@ bool CVideoMarkWatched::IsVisible(const CFileItem& item) const
 
 bool CVideoMarkWatched::Execute(const std::shared_ptr<CFileItem>& item) const
 {
+  if (const auto scope = KODI::APPLIANCE::GetWatchScope(*item))
+    return KODI::APPLIANCE::ChangeWatched(*item, *scope, true);
   CVideoLibraryQueue::GetInstance().MarkAsWatched(item, true);
   return true;
 }
@@ -133,6 +140,14 @@ bool CVideoMarkUnWatched::IsVisible(const CFileItem& item) const
 {
   if (item.IsDeleted()) // e.g. trashed pvr recording
     return false;
+
+  if (const auto scope = KODI::APPLIANCE::GetWatchScope(item))
+  {
+    if (scope->showId > 0)
+      return true;
+    const auto* tag = item.GetVideoInfoTag();
+    return tag && (tag->GetPlayCount() > 0 || tag->GetResumePoint().IsPartWay());
+  }
 
   if (item.m_bIsFolder && item.IsPlugin()) // we cannot manage plugin folder's watched state
     return false;
@@ -164,6 +179,8 @@ bool CVideoMarkUnWatched::IsVisible(const CFileItem& item) const
 
 bool CVideoMarkUnWatched::Execute(const std::shared_ptr<CFileItem>& item) const
 {
+  if (const auto scope = KODI::APPLIANCE::GetWatchScope(*item))
+    return KODI::APPLIANCE::ChangeWatched(*item, *scope, false);
   CVideoLibraryQueue::GetInstance().MarkAsWatched(item, false);
   return true;
 }

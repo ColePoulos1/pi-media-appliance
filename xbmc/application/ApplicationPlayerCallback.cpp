@@ -107,8 +107,9 @@ void CApplicationPlayerCallback::OnPlayerCloseFile(const CFileItem& file,
 }
 
 void CApplicationPlayerCallback::SaveBookmark(const CFileItem& file,
-                                              const CBookmark& bookmarkParam,
-                                              bool recovering)
+                                               const CBookmark& bookmarkParam,
+                                               bool recovering,
+                                               bool ended)
 {
   auto& components = CServiceBroker::GetAppComponents();
   const auto stackHelper = components.GetComponent<CApplicationStackHelper>();
@@ -124,7 +125,7 @@ void CApplicationPlayerCallback::SaveBookmark(const CFileItem& file,
   float percent = 0.0f;
 
   // Make sure we don't reset existing bookmark etc. on eg. player start failure
-  if (bookmark.timeInSeconds == 0.0)
+  if (bookmark.timeInSeconds == 0.0 && (!ended || recovering))
     return;
 
   if (stackHelper->GetRegisteredStack(fileItem) != nullptr &&
@@ -139,13 +140,14 @@ void CApplicationPlayerCallback::SaveBookmark(const CFileItem& file,
     bookmark.partNumber = stackHelper->GetRegisteredStackPartNumber(file);
   }
 
-  percent = bookmark.timeInSeconds / bookmark.totalTimeInSeconds * 100;
+  if (bookmark.totalTimeInSeconds > 0)
+    percent = bookmark.timeInSeconds / bookmark.totalTimeInSeconds * 100;
 
   const std::shared_ptr<CAdvancedSettings> advancedSettings =
       CServiceBroker::GetSettingsComponent()->GetAdvancedSettings();
 
   if (!recovering &&
-      ((fileItem.IsAudio() && advancedSettings->m_audioPlayCountMinimumPercent > 0 &&
+      (ended || (fileItem.IsAudio() && advancedSettings->m_audioPlayCountMinimumPercent > 0 &&
         percent >= advancedSettings->m_audioPlayCountMinimumPercent) ||
        (fileItem.IsVideo() && advancedSettings->m_videoPlayCountMinimumPercent > 0 &&
         percent >= advancedSettings->m_videoPlayCountMinimumPercent)))
@@ -155,6 +157,8 @@ void CApplicationPlayerCallback::SaveBookmark(const CFileItem& file,
 
   if (recovering)
     resumeBookmark = bookmark;
+  else if (fileItem.HasProperty(KODI::APPLIANCE::SOURCE_TOKEN) && playCountUpdate)
+    resumeBookmark.timeInSeconds = -1.0;
   else if (advancedSettings->m_videoIgnorePercentAtEnd > 0 &&
            bookmark.totalTimeInSeconds - bookmark.timeInSeconds <
                0.01 * static_cast<double>(advancedSettings->m_videoIgnorePercentAtEnd) *
@@ -239,7 +243,8 @@ void CApplicationPlayerCallback::OnPlaybackTerminated(const CFileItem& file,
     if (std::isfinite(bookmark.timeInSeconds) && bookmark.timeInSeconds > 0)
       m_closedAppliancePosition = CUtil::ConvertSecsToMilliSecs(bookmark.timeInSeconds);
     SaveBookmark(file, bookmark,
-                 reason == PlaybackTermination::Failed || token == m_replacingApplianceSource);
+                 reason == PlaybackTermination::Failed || token == m_replacingApplianceSource,
+                 reason == PlaybackTermination::Ended);
   }
 
   CGUIMessage msg(GUI_MSG_APPLIANCE_SOURCE_TERMINATED, 0, 0, token, static_cast<int>(reason));

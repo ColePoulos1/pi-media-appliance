@@ -38,6 +38,7 @@
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 #include "utils/log.h"
+#include "video/ApplianceWatch.h"
 #include "video/VideoDbUrl.h"
 #include "video/VideoInfoScanner.h"
 #include "video/VideoLibraryQueue.h"
@@ -80,11 +81,18 @@ bool CGUIWindowVideoNav::OnAction(const CAction &action)
   if (action.GetID() == ACTION_TOGGLE_WATCHED)
   {
     CFileItemPtr pItem = m_vecItems->Get(m_viewControl.GetSelectedItem());
-    if (pItem->IsParentFolder())
+    if (!pItem || pItem->IsParentFolder())
       return false;
 
-    if (pItem && pItem->HasVideoInfoTag())
+    if (pItem->HasVideoInfoTag())
     {
+      if (const auto scope = KODI::APPLIANCE::GetWatchScope(*pItem))
+      {
+        const auto progress = scope->showId == 0
+                                  ? KODI::APPLIANCE::GetWatchProgress(*pItem->GetVideoInfoTag())
+                                  : KODI::APPLIANCE::GetGroupWatchProgress(*scope);
+        return KODI::APPLIANCE::ChangeWatched(*pItem, *scope, !progress.watched);
+      }
       CVideoLibraryQueue::GetInstance().MarkAsWatched(pItem, pItem->GetVideoInfoTag()->GetPlayCount() == 0);
       return true;
     }

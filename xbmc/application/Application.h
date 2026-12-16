@@ -26,6 +26,7 @@
 #include <chrono>
 #include <deque>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -138,6 +139,7 @@ public:
   void StopPlaying(bool explicitStop = false);
   bool CanTryAnotherApplianceSource() const;
   void TryAnotherApplianceSource();
+  void ClearApplianceStops(int profileId, const std::set<std::string>& titles);
   void Restart(bool bSamePosition = true);
   void DelayedPlayerRestart();
   void CheckDelayedPlayerRestart();

@@ -9,6 +9,8 @@
 #include "utils/JSONVariantParser.h"
 #include "video/AppliancePlayback.h"
 #include "video/ApplianceTorrent.h"
+#include "video/ApplianceWatch.h"
+#include "video/VideoInfoTag.h"
 
 #include <algorithm>
 #include <array>
@@ -33,6 +35,87 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
   return {{Tier::Remote, std::string(40, hashDigit), "video.mkv"}, {}, {report}};
 }
 } // namespace
+
+TEST(TestAppliancePlayback, WatchProgressUsesPlayCountAndResume)
+{
+  CVideoInfoTag title;
+  title.m_lastPlayed.SetFromDBDateTime("2000-01-01 10:00:00");
+  title.SetResumePoint(15, 60, "");
+  EXPECT_DOUBLE_EQ(GetWatchProgress(title).fraction, 0.25);
+  EXPECT_FALSE(GetWatchProgress(title).watched);
+  EXPECT_EQ(GetWatchProgress(title).activity, title.m_lastPlayed);
+
+  title.SetResumePoint({});
+  title.SetPlayCount(1);
+  EXPECT_DOUBLE_EQ(GetWatchProgress(title).fraction, 1.0);
+  EXPECT_TRUE(GetWatchProgress(title).watched);
+
+  title.SetPlayCount(0);
+  EXPECT_DOUBLE_EQ(GetWatchProgress(title).fraction, 0.0);
+  EXPECT_FALSE(GetWatchProgress(title).watched);
+  EXPECT_FALSE(GetWatchProgress(title).activity.IsValid());
+}
+
+TEST(TestAppliancePlayback, SeriesProgressAndContinueWatching)
+{
+  CVariant catalog;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({
+    "number_of_seasons": 2, "number_of_episodes": 4,
+    "seasons": [{"season_number": 1, "episode_count": 2},
+                {"season_number": 2, "episode_count": 2}]
+  })", catalog));
+  CDateTime older, newer;
+  older.SetFromDBDateTime("2000-01-01 10:00:00");
+  newer.SetFromDBDateTime("2000-01-01 11:00:00");
+  const WatchProgress finished{true, 1.0, older};
+  EpisodeProgress episodes{{1, {{1, finished}, {2, {false, 0.5, newer}}}},
+                           {2, {{1, {false, 0.75, older}}, {2, {}}}}};
+
+  auto result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_DOUBLE_EQ(result.seasons.at(1).fraction, 0.75);
+  EXPECT_DOUBLE_EQ(result.seasons.at(2).fraction, 0.375);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.5625);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Episode);
+  EXPECT_EQ(std::make_pair(result.season, result.episode), std::make_pair(1, 2));
+
+  episodes.at(1).at(2) = {};
+  episodes.erase(2); // The second season is entirely unindexed.
+  result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.25);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Season);
+  EXPECT_EQ(result.season, 1);
+
+  episodes.at(1).at(2) = finished;
+  result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_TRUE(result.seasons.at(1).watched);
+  EXPECT_FALSE(result.show.watched);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Show);
+
+  episodes[2] = {{1, finished}, {2, finished}};
+  result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_TRUE(result.show.watched);
+  EXPECT_EQ(result.card, SeriesProgress::Card::None);
+}
+
+TEST(TestAppliancePlayback, IncompleteCatalogCannotFinishAGroup)
+{
+  const EpisodeProgress episodes{{1, {{1, {true, 1.0, {}}}}}};
+  auto result = SummarizeWatchProgress(episodes, {});
+  EXPECT_FALSE(result.seasons.at(1).watched);
+  EXPECT_FALSE(result.show.watched);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.0);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Show);
+
+  CVariant catalog;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({
+    "number_of_seasons": 2, "number_of_episodes": 6,
+    "seasons": [{"season_number": 1, "episode_count": 3}]
+  })", catalog));
+  result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_DOUBLE_EQ(result.seasons.at(1).fraction, 1.0 / 3.0);
+  EXPECT_FALSE(result.show.watched);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Season);
+}
 
 TEST(TestAppliancePlayback, DISABLED_MeasureRankOnly)
 {

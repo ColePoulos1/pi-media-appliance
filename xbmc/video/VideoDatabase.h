@@ -467,6 +467,10 @@ public:
    */
   CDateTime SetPlayCount(const CFileItem& item, int count, const CDateTime& date = CDateTime());
 
+  // Apply one appliance watch action to all the supplied title anchors in one transaction.
+  bool SetApplianceWatched(const std::set<int>& files, bool watched);
+  bool SetApplianceWatched(const CFileItem& item, bool watched);
+
   /*! \brief Increment the playcount of an item
    Increments the playcount and updates the last played date
    \param item CFileItem to increment the playcount for

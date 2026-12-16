@@ -97,6 +97,11 @@ bool CVideoGUIInfo::InitCurrentItem(CFileItem *item)
 
 bool CVideoGUIInfo::GetLabel(std::string& value, const CFileItem *item, int contextWindow, const CGUIInfo &info, std::string *fallback) const
 {
+  if (info.m_info == LISTITEM_PERCENT_PLAYED && item && item->HasProperty("ApplianceProgress"))
+  {
+    value = item->GetProperty("ApplianceProgress").asString();
+    return true;
+  }
   // For videoplayer "offset" and "position" info labels check playlist
   if (info.GetData1() && ((info.m_info >= VIDEOPLAYER_OFFSET_POSITION_FIRST &&
       info.m_info <= VIDEOPLAYER_OFFSET_POSITION_LAST) ||
@@ -737,6 +742,11 @@ bool CVideoGUIInfo::GetInt(int& value, const CGUIListItem *gitem, int contextWin
     return false;
 
   const CFileItem *item = static_cast<const CFileItem*>(gitem);
+  if (info.m_info == LISTITEM_PERCENT_PLAYED && item->HasProperty("ApplianceProgress"))
+  {
+    value = item->GetProperty("ApplianceProgress").asInteger();
+    return true;
+  }
   const CVideoInfoTag* tag = item->GetVideoInfoTag();
   if (tag)
   {

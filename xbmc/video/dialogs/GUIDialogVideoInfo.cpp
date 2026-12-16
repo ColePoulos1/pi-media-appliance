@@ -50,6 +50,7 @@
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceWatch.h"
 #include "favourites/FavouritesService.h"
 #include "video/VideoDbUrl.h"
 #include "video/VideoInfoScanner.h"
@@ -89,6 +90,7 @@ using namespace KODI::MESSAGING;
 
 #define CONTROL_BTN_APPLIANCE_FAVORITE 16
 #define CONTROL_BTN_APPLIANCE_RESET 17
+#define CONTROL_BTN_APPLIANCE_WATCHED 18
 
 #define CONTROL_LIST                50
 
@@ -135,11 +137,12 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
       int iControl = message.GetSenderId();
-      if (iControl == CONTROL_BTN_APPLIANCE_RESET &&
-          m_movieItem->GetProperty("ApplianceResume").asBoolean())
+      if (iControl == CONTROL_BTN_APPLIANCE_RESET || iControl == CONTROL_BTN_APPLIANCE_WATCHED)
       {
-        CVideoLibraryQueue::GetInstance().ResetResumePoint(std::make_shared<CFileItem>(*m_movieItem));
-        Close();
+        const auto scope = KODI::APPLIANCE::GetWatchScope(*m_movieItem);
+        if (scope && KODI::APPLIANCE::ChangeWatched(
+                         *m_movieItem, *scope, iControl == CONTROL_BTN_APPLIANCE_WATCHED))
+          Close();
         return true;
       }
       if (iControl == CONTROL_BTN_APPLIANCE_FAVORITE)
@@ -287,7 +290,9 @@ void CGUIDialogVideoInfo::OnInitWindow()
 {
   const auto favorite = KODI::APPLIANCE::FavoriteTarget(*m_movieItem);
   const auto title = KODI::APPLIANCE::GetTitle(*m_movieItem);
-  SetProperty("ApplianceTitle", !title.key.empty());
+  if (!title.key.empty())
+    m_movieItem->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy(title));
+  SetProperty("ApplianceTitle", KODI::APPLIANCE::GetWatchScope(*m_movieItem).has_value());
   SetProperty("ApplianceFavoriteLabel",
               favorite ? g_localizeStrings.Get(KODI::APPLIANCE::FavoriteActionLabel(
                              *favorite, !title.episode.empty())) : std::string{});
@@ -558,10 +563,24 @@ void CGUIDialogVideoInfo::Update()
 
   // Check for resumability
   const bool resumable = m_movieItem->GetVideoInfoTag()->GetResumePoint().IsPartWay();
-  const bool applianceItem = m_movieItem->GetProperty("ApplianceDownloaded").asBoolean() ||
-                             !KODI::APPLIANCE::GetTitle(*m_movieItem).key.empty();
-  m_movieItem->SetProperty("ApplianceResume", resumable && applianceItem);
-  SetProperty("ApplianceCanReset", m_movieItem->GetProperty("ApplianceResume"));
+  const auto scope = KODI::APPLIANCE::GetWatchScope(*m_movieItem);
+  const bool leaf = scope && scope->showId == 0;
+  const auto progress = !scope || leaf
+                            ? KODI::APPLIANCE::GetWatchProgress(*m_movieItem->GetVideoInfoTag())
+                            : KODI::APPLIANCE::GetGroupWatchProgress(*scope);
+  if (scope)
+  {
+    KODI::APPLIANCE::SetWatchProperties(*m_movieItem, progress);
+    if (!leaf)
+    {
+      const auto downloaded = KODI::APPLIANCE::DownloadedSeasons(scope->showId);
+      m_movieItem->SetProperty("ApplianceDownloaded", scope->season < 0 ? !downloaded.empty()
+                                                                        : downloaded.count(scope->season) != 0);
+    }
+  }
+  m_movieItem->SetProperty("ApplianceResume", resumable && leaf);
+  SetProperty("ApplianceCanReset", scope && (!leaf || progress.watched || resumable));
+  SetProperty("ApplianceCanMarkWatched", scope && (!leaf || !progress.watched));
   if (resumable)
     CONTROL_ENABLE(CONTROL_BTN_RESUME);
   else

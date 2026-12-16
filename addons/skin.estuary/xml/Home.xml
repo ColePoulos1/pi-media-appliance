@@ -50,6 +50,7 @@
 					<texturenofocus border="59" colordiffuse="1CFFFFFF">buttons/roundbutton-fo.png</texturenofocus>
 					<label>$VAR[ApplianceSearchLabel]</label>
 					<onright>14</onright>
+					<ondown condition="Control.IsVisible(21) + Integer.IsEqual(Container(20).NumItems,0)">21</ondown>
 					<ondown>20</ondown>
 				</control>
 				<control type="image">
@@ -169,12 +170,27 @@
 						<height>65</height>
 						<label>$INFO[Window.Property(ApplianceEmpty)]</label>
 					</control>
+					<control type="button" id="21">
+						<left>1432</left>
+						<top>12</top>
+						<width>312</width>
+						<height>72</height>
+						<align>center</align>
+						<font>font25</font>
+						<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
+						<texturenofocus border="21">buttons/button-nofo.png</texturenofocus>
+						<label>$LOCALIZE[42183]</label>
+						<visible>String.IsEqual(Window.Property(ApplianceBrowseWatch),true)</visible>
+						<onup>11</onup>
+						<ondown>20</ondown>
+					</control>
 					<control type="panel" id="20">
 						<top>96</top>
 						<width>1750</width>
 						<height>800</height>
 						<orientation>vertical</orientation>
-						<onup>11</onup>
+						<onup condition="Control.IsVisible(21)">21</onup>
+						<onup condition="!Control.IsVisible(21)">11</onup>
 						<onleft>noop</onleft>
 						<onright>noop</onright>
 						<include content="ApplianceCardLayouts">
