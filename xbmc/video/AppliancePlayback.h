@@ -35,6 +35,16 @@ struct Title
   std::string episode;
 };
 
+//! Filename evidence for a local series, independent of catalog availability.
+//! An ambiguous or conflicting marker can be grouped but must not be auto-matched.
+struct LocalEpisode
+{
+  std::string series;
+  int season{-1};
+  int episode{-1};
+};
+std::optional<LocalEpisode> ParseLocalEpisode(const std::string& path, const std::string& folder);
+
 enum class Tier
 {
   Local,
@@ -242,7 +252,7 @@ TitleContext GetTitleContext(const Title& title, const CFileItem& item, const CV
 CVariant LoadProviders();
 bool IsLocalOnly();
 bool IsSetupComplete();
-bool ConfigureTorBox();
+bool ConfigureTorBox(bool fromSettings = false);
 void ConfigureProwlarr();
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
 CVariant CachedSeries(int showId, int season = -1);
@@ -250,6 +260,7 @@ CVariant QuerySeries(int showId,
                      int season,
                      const std::atomic_bool& cancelled,
                      bool* refreshed = nullptr);
+bool RefreshCatalogMovie(const std::string& key, const std::string& root);
 bool SaveCatalogEpisodes(const std::vector<CVariant>& episodes, const CVariant& series);
 std::string CatalogImage(const CVariant& path);
 //! The Home directory target used for a whole-series Kodi favorite.

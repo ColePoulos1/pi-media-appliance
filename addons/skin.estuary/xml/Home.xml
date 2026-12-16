@@ -8,49 +8,51 @@
 			<left>98</left>
 			<top>18</top>
 			<control type="label" id="15">
+				<left>-238</left>
 				<width>600</width>
+				<align>center</align>
+				<animation effect="slide" end="800,228" time="0" condition="!String.IsEqual(Window.Property(ApplianceSetupComplete),true)">Conditional</animation>
 				<height>120</height>
 				<aligny>center</aligny>
 				<font>font40_title</font>
 				<label>$VAR[ApplianceHeading]</label>
 			</control>
 			<control type="grouplist" id="18">
-				<top>150</top>
-				<width>424</width>
-				<height>460</height>
-				<itemgap>6</itemgap>
+				<left>592</left>
+				<top>342</top>
+				<width>540</width>
+				<height>360</height>
+				<align>center</align>
+				<itemgap>20</itemgap>
 				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
 				<control type="button" id="17">
-					<width>424</width>
-					<include>SettingsItemCommon</include>
+					<include>ApplianceSetupButton</include>
 					<label>$LOCALIZE[42039]</label>
 					<visible>String.IsEqual(Window.Property(ApplianceNetworkSettings),true)</visible>
 				</control>
 				<control type="button" id="16">
-					<width>424</width>
-					<include>SettingsItemCommon</include>
+					<include>ApplianceSetupButton</include>
 					<label>$LOCALIZE[42033]</label>
 				</control>
 				<control type="button" id="10">
-					<width>424</width>
-					<include>SettingsItemCommon</include>
+					<include>ApplianceSetupButton</include>
 					<label>$LOCALIZE[42024]</label>
 				</control>
 			</control>
 			<control type="group">
 				<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
 				<control type="button" id="11">
-					<left>382</left>
-					<width>1218</width>
-					<height>120</height>
+					<left>402</left>
+					<top>20</top>
+					<width>1114</width>
+					<height>80</height>
 					<font>font32</font>
-					<textoffsetx>100</textoffsetx>
-					<focusedcolor>FF0D0F13</focusedcolor>
-					<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
-					<texturenofocus border="59" colordiffuse="1CFFFFFF">buttons/roundbutton-fo.png</texturenofocus>
+					<textoffsetx>80</textoffsetx>
+					<include>ApplianceButton</include>
 					<label>$VAR[ApplianceSearchLabel]</label>
 					<onright>14</onright>
 					<ondown condition="Control.IsVisible(21) + Integer.IsEqual(Container(20).NumItems,0)">21</ondown>
+					<ondown condition="Control.IsVisible(42) + Integer.IsEqual(Container(20).NumItems,0)">42</ondown>
 					<ondown>20</ondown>
 				</control>
 				<control type="image">
@@ -61,26 +63,22 @@
 					<colordiffuse>$VAR[ApplianceSearchTint]</colordiffuse>
 					<texture>icons/search.png</texture>
 				</control>
-				<control type="button" id="14">
-					<left>1624</left>
-					<width>120</width>
-					<height>120</height>
-					<label>$LOCALIZE[5]</label>
-					<textcolor>00FFFFFF</textcolor>
-					<focusedcolor>00FFFFFF</focusedcolor>
-					<texturefocus>buttons/roundbutton-fo.png</texturefocus>
-					<texturenofocus colordiffuse="1CFFFFFF">buttons/roundbutton-fo.png</texturenofocus>
-					<onleft>11</onleft>
-					<ondown>20</ondown>
-				</control>
-				<control type="image">
-					<left>1662</left>
-					<top>38</top>
-					<width>44</width>
-					<height>44</height>
-					<colordiffuse>$VAR[ApplianceSettingsTint]</colordiffuse>
-					<texture>icons/settings.png</texture>
-				</control>
+				<include content="ApplianceHeaderButton">
+					<param name="id" value="14" />
+					<param name="left" value="1540" />
+					<param name="label" value="5" />
+					<param name="icon" value="icons/settings.png" />
+					<param name="onleft" value="11" />
+					<param name="onright" value="19" />
+				</include>
+				<include content="ApplianceHeaderButton">
+					<param name="id" value="19" />
+					<param name="left" value="1644" />
+					<param name="label" value="31072" />
+					<param name="icon" value="icons/power.png" />
+					<param name="onleft" value="14" />
+					<param name="onright" value="noop" />
+				</include>
 				<control type="group">
 					<top>120</top>
 					<visible>String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
@@ -90,7 +88,7 @@
 						<align>center</align>
 						<aligny>center</aligny>
 						<label>$LOCALIZE[42158]</label>
-						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0) + Integer.IsEqual(Container(26).NumItems,0)</visible>
+						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0) + Integer.IsEqual(Container(26).NumItems,0) + Integer.IsEqual(Container(27).NumItems,0)</visible>
 					</control>
 					<control type="grouplist" id="23">
 						<width>1750</width>
@@ -121,13 +119,17 @@
 						</include>
 						<include content="ApplianceShelf">
 							<param name="id" value="27" />
+							<param name="label" value="16102" />
+						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="28" />
 							<param name="label" value="42085" />
 						</include>
 						<control type="label">
 							<width>1724</width>
 							<height>88</height>
 							<label>$INFO[Window.Property(ApplianceTrendingEmpty)]</label>
-							<visible>!String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(27).NumItems,0)</visible>
+							<visible>!String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(28).NumItems,0)</visible>
 						</control>
 						<include content="ApplianceShelf">
 							<param name="id" value="33" />
@@ -153,13 +155,22 @@
 							<param name="id" value="38" />
 							<param name="label" value="42157" />
 						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="39" />
+							<param name="label" value="42185" />
+						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="40" />
+							<param name="label" value="42186" />
+						</include>
 					</control>
 				</control>
 				<control type="group">
 					<top>120</top>
 					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
 					<control type="label">
-						<width>1470</width>
+						<width>855</width>
+						<scroll>true</scroll>
 						<height>94</height>
 						<aligny>center</aligny>
 						<font>font32_title</font>
@@ -170,19 +181,42 @@
 						<height>65</height>
 						<label>$INFO[Window.Property(ApplianceEmpty)]</label>
 					</control>
-					<control type="button" id="21">
-						<left>1432</left>
-						<top>12</top>
-						<width>312</width>
+					<control type="grouplist" id="43">
+						<left>870</left>
+						<top>11</top>
+						<width>854</width>
 						<height>72</height>
-						<align>center</align>
-						<font>font25</font>
-						<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
-						<texturenofocus border="21">buttons/button-nofo.png</texturenofocus>
-						<label>$LOCALIZE[42183]</label>
-						<visible>String.IsEqual(Window.Property(ApplianceBrowseWatch),true)</visible>
+						<orientation>horizontal</orientation>
+						<align>right</align>
+						<itemgap>14</itemgap>
 						<onup>11</onup>
 						<ondown>20</ondown>
+						<onleft>noop</onleft>
+						<onright>noop</onright>
+						<include content="ApplianceBrowseButton">
+							<param name="id" value="21" />
+							<param name="width" value="282" />
+							<param name="textwidth" value="204" />
+							<param name="label" value="16103" />
+							<param name="icon" value="appliance/watched.png" />
+							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
+						</include>
+						<include content="ApplianceBrowseButton">
+							<param name="id" value="22" />
+							<param name="width" value="310" />
+							<param name="textwidth" value="232" />
+							<param name="label" value="42180" />
+							<param name="icon" value="appliance/reset.png" />
+							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
+						</include>
+						<include content="ApplianceBrowseButton">
+							<param name="id" value="42" />
+							<param name="width" value="234" />
+							<param name="textwidth" value="156" />
+							<param name="label" value="42184" />
+							<param name="icon" value="appliance/refresh.png" />
+							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseRefresh),true)" />
+						</include>
 					</control>
 					<control type="panel" id="20">
 						<top>96</top>
@@ -190,7 +224,8 @@
 						<height>800</height>
 						<orientation>vertical</orientation>
 						<onup condition="Control.IsVisible(21)">21</onup>
-						<onup condition="!Control.IsVisible(21)">11</onup>
+						<onup condition="Control.IsVisible(42)">42</onup>
+						<onup>11</onup>
 						<onleft>noop</onleft>
 						<onright>noop</onright>
 						<include content="ApplianceCardLayouts">

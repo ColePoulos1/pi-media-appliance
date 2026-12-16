@@ -6,6 +6,7 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "filesystem/SpecialProtocol.h"
 #include "utils/JSONVariantParser.h"
 #include "video/AppliancePlayback.h"
 #include "video/ApplianceTorrent.h"
@@ -14,8 +15,10 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
 
 #include <gtest/gtest.h>
 
@@ -725,6 +728,104 @@ TEST(TestAppliancePlayback, ConfirmsMembersWithDirectoryEvidenceAndReleasePunctu
     {"id":1,"name":"Pilot.Return.2026-GROUP.mkv"}
   ])", files));
   EXPECT_EQ(SelectFile(files, movie)["id"].asInteger(-1), 1);
+}
+
+TEST(TestAppliancePlayback, LocalEpisodeRecognizesReleaseTagsAndSeasonFolders)
+{
+  const std::string folder = "/media/";
+  for (const auto* path :
+       {"Fixture Series (2023)/Season 04/Fixture Series (2023) - S04E03 - Third "
+        "[Bluray-720p][OPUS 2.0][AV1]-Group.mkv",
+        "Fixture Series (2023)/Season 04/S04E03 [WEBDL-1080p][DTS-HD].mkv",
+        "Fixture.Series.(2023).4x03.mkv", "Fixture Series (2023).Season 4.Episode 3.mkv",
+        "Fixture Series (2023)/Season 4/Ep03 - Third.mkv",
+        "Fixture Series (2023) S04 Complete/03 - Third.mp4"})
+  {
+    const auto episode = ParseLocalEpisode(folder + path, folder);
+    ASSERT_TRUE(episode) << path;
+    EXPECT_EQ(episode->series, "Fixture Series (2023)") << path;
+    EXPECT_EQ(episode->season, 4) << path;
+    EXPECT_EQ(episode->episode, 3) << path;
+  }
+
+  const auto special = ParseLocalEpisode("/media/Fixture/Specials/01.mkv", folder);
+  ASSERT_TRUE(special);
+  EXPECT_EQ(special->series, "Fixture");
+  EXPECT_EQ(special->season, 0);
+  EXPECT_EQ(special->episode, 1);
+  EXPECT_FALSE(ParseLocalEpisode("/media/Fixture Movie (2023) [Bluray-720p].mkv", folder));
+  EXPECT_FALSE(ParseLocalEpisode("/media/03 - Movie.mkv", folder));
+}
+
+TEST(TestAppliancePlayback, LocalEpisodeGroupsButDoesNotAssignAmbiguousNumbers)
+{
+  const std::string folder = "/media/";
+  for (const auto* path : {"Fixture.S01E01-E02.mkv", "Fixture.S01E01E02.mkv",
+                           "Fixture/Season 2/Fixture.1x03.mkv", "Fixture.1x01.Part.1x02.mkv",
+                           "Fixture.S01E01 [Bluray-720p] [tmdb-100].mkv",
+                           "Fixture.S01E01 {TVDBid=123}.mkv", "Fixture/Season 1/Pilot.mkv"})
+  {
+    const auto episode = ParseLocalEpisode(folder + path, folder);
+    ASSERT_TRUE(episode) << path;
+    EXPECT_EQ(episode->series, "Fixture") << path;
+    EXPECT_LT(episode->episode, 0) << path;
+  }
+}
+
+TEST(TestAppliancePlayback, FolderRescanReconcilesReplacedAndDeletedCopies)
+{
+  namespace fs = std::filesystem;
+  const auto root = CSpecialProtocol::TranslatePath("special://temp/rescan-index/");
+  const auto parent = CSpecialProtocol::TranslatePath("special://temp/rescan-media/");
+  const auto folder = parent + "collection/";
+  const auto media = folder + "feature.mkv";
+  const auto nfo = folder + "feature.nfo";
+  fs::create_directories(folder);
+  std::ofstream{media} << "fixture";
+  const auto replace = [&](int id)
+  {
+    std::ofstream{nfo} << "<movie><title>Fixture</title><uniqueid type=\"tmdb\" default=\"true\">"
+                       << id << "</uniqueid></movie>";
+  };
+  const auto copies = [&](int id)
+  {
+    std::ifstream input(root + "index/movie-tmdb-" + std::to_string(id) + ".json");
+    CVariant entry;
+    const std::string json(std::istreambuf_iterator<char>{input}, {});
+    EXPECT_TRUE(CJSONVariantParser::Parse(json, entry));
+    return entry["local"].size();
+  };
+
+  replace(123);
+  ASSERT_TRUE(ImportMediaFolder(folder, root));
+  EXPECT_EQ(copies(123), 1u);
+  replace(456);
+  ASSERT_TRUE(ImportMediaFolder(folder, root));
+  EXPECT_EQ(copies(123), 0u);
+  EXPECT_EQ(copies(456), 1u);
+  EXPECT_TRUE(fs::exists(root + "library/movies/movie-tmdb-123.mkv"));
+
+  fs::remove(media);
+  fs::remove(nfo);
+  fs::remove(folder);
+  EXPECT_FALSE(ImportMediaFolder(folder, root));
+  EXPECT_EQ(copies(456), 1u);
+  fs::create_directories(folder);
+  ASSERT_TRUE(ImportMediaFolder(folder, root));
+  EXPECT_EQ(copies(456), 0u);
+  EXPECT_TRUE(fs::exists(root + "library/movies/movie-tmdb-456.mkv"));
+
+  // Each folder owns its own scan, including when the same copy appears
+  // beneath two configured paths.
+  std::ofstream{media} << "replacement";
+  replace(456);
+  ASSERT_TRUE(ImportMediaFolder(parent, root));
+  ASSERT_TRUE(ImportMediaFolder(folder, root));
+  fs::remove(media);
+  ASSERT_TRUE(ImportMediaFolder(parent, root));
+  EXPECT_EQ(copies(456), 1u);
+  ASSERT_TRUE(ImportMediaFolder(folder, root));
+  EXPECT_EQ(copies(456), 0u);
 }
 
 TEST(TestAppliancePlayback, KeepsDistinctLocalFilesInIndexOrder)

@@ -25,13 +25,14 @@
 		<param name="altclick">noop</param>
 		<definition>
 			<control type="togglebutton" id="$PARAM[control_id]">
-				<width>472</width>
+				<width>452</width>
 				<height>49</height>
 				<textoffsetx>16</textoffsetx>
 				<aligny>center</aligny>
 				<font>font12</font>
-				<texturefocus colordiffuse="button_focus">lists/focus.png</texturefocus>
-				<alttexturefocus colordiffuse="button_focus">lists/focus.png</alttexturefocus>
+				<focusedcolor>FF0D1B30</focusedcolor>
+				<texturefocus border="23">appliance/row.png</texturefocus>
+				<alttexturefocus border="23">appliance/row.png</alttexturefocus>
 				<texturenofocus />
 				<alttexturenofocus />
 				<onclick>noop</onclick>
@@ -257,7 +258,33 @@
 			<textureradioondisabled colordiffuse="disabled">$PARAM[icon]</textureradioondisabled>
 		</definition>
 	</include>
+	<variable name="AppliancePlotText">
+		<value condition="Control.HasFocus(138) | Control.HasFocus(139)">FF0D1B30</value>
+		<value>white</value>
+	</variable>
+	<include name="ApplianceInfoAction">
+		<definition>
+			<focusedcolor>FF0D1B30</focusedcolor>
+			<texturefocus border="55">appliance/panel.png</texturefocus>
+			<texturenofocus border="55" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
+			<textureradioonfocus colordiffuse="FF0D1B30">$PARAM[icon_on]</textureradioonfocus>
+			<textureradioonnofocus>$PARAM[icon_on]</textureradioonnofocus>
+			<textureradioofffocus colordiffuse="FF0D1B30">$PARAM[icon_off]</textureradioofffocus>
+			<textureradiooffnofocus>$PARAM[icon_off]</textureradiooffnofocus>
+		</definition>
+	</include>
+	<include name="InfoDialogAction">
+		<definition>
+			<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
+			<texturenofocus border="21">buttons/button-nofo.png</texturenofocus>
+			<textureradioonfocus colordiffuse="D0FFFFFF">$PARAM[icon_on]</textureradioonfocus>
+			<textureradioonnofocus colordiffuse="D0FFFFFF">$PARAM[icon_on]</textureradioonnofocus>
+			<textureradioofffocus colordiffuse="D0FFFFFF">$PARAM[icon_off]</textureradioofffocus>
+			<textureradiooffnofocus colordiffuse="D0FFFFFF">$PARAM[icon_off]</textureradiooffnofocus>
+		</definition>
+	</include>
 	<include name="InfoDialogButton">
+		<param name="style">InfoDialogAction</param>
 		<param name="icon_x">108</param>
 		<param name="icon_y">16</param>
 		<param name="icon_width">48</param>
@@ -272,8 +299,10 @@
 				<height>142</height>
 				<align>center</align>
 				<aligny>top</aligny>
-				<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
-				<texturenofocus border="21">buttons/button-nofo.png</texturenofocus>
+				<include content="$PARAM[style]">
+					<param name="icon_on" value="$PARAM[icon]" />
+					<param name="icon_off" value="$PARAM[icon]" />
+				</include>
 				<textoffsetx>22</textoffsetx>
 				<textoffsety>78</textoffsety>
 				<radioposx>$PARAM[icon_x]</radioposx>
@@ -281,10 +310,6 @@
 				<radiowidth>$PARAM[icon_width]</radiowidth>
 				<radioheight>$PARAM[icon_height]</radioheight>
 				<font>font12</font>
-				<textureradioonfocus colordiffuse="D0FFFFFF">$PARAM[icon]</textureradioonfocus>
-				<textureradioonnofocus colordiffuse="D0FFFFFF">$PARAM[icon]</textureradioonnofocus>
-				<textureradioofffocus colordiffuse="D0FFFFFF">$PARAM[icon]</textureradioofffocus>
-				<textureradiooffnofocus colordiffuse="D0FFFFFF">$PARAM[icon]</textureradiooffnofocus>
 				<textureradiooffdisabled colordiffuse="disabled">$PARAM[icon]</textureradiooffdisabled>
 				<textureradioondisabled colordiffuse="disabled">$PARAM[icon]</textureradioondisabled>
 				<label>$PARAM[label]</label>
@@ -297,7 +322,9 @@
 		</definition>
 	</include>
 	<include name="InfoDialogToggleButton">
+		<param name="style">InfoDialogAction</param>
 		<param name="width">262</param>
+		<param name="icon_x">108</param>
 		<definition>
 			<control type="radiobutton" id="$PARAM[id]">
 				<width>$PARAM[width]</width>
@@ -308,18 +335,16 @@
 				<ondown>$PARAM[ondown]</ondown>
 				<align>center</align>
 				<aligny>top</aligny>
-				<texturefocus border="21" colordiffuse="button_focus">buttons/button-fo.png</texturefocus>
-				<texturenofocus border="21">buttons/button-nofo.png</texturenofocus>
+				<include content="$PARAM[style]">
+					<param name="icon_on" value="$PARAM[icon_on]" />
+					<param name="icon_off" value="$PARAM[icon_off]" />
+				</include>
 				<textoffsetx>35</textoffsetx>
 				<textoffsety>78</textoffsety>
-				<radioposx>108</radioposx>
+				<radioposx>$PARAM[icon_x]</radioposx>
 				<radioposy>16</radioposy>
 				<radiowidth>48</radiowidth>
 				<font>font12</font>
-				<textureradioonfocus colordiffuse="D0FFFFFF">$PARAM[icon_on]</textureradioonfocus>
-				<textureradioonnofocus colordiffuse="D0FFFFFF">$PARAM[icon_on]</textureradioonnofocus>
-				<textureradioofffocus colordiffuse="D0FFFFFF">$PARAM[icon_off]</textureradioofffocus>
-				<textureradiooffnofocus colordiffuse="D0FFFFFF">$PARAM[icon_off]</textureradiooffnofocus>
 				<textureradiooffdisabled colordiffuse="disabled">$PARAM[icon_off]</textureradiooffdisabled>
 				<textureradioondisabled colordiffuse="disabled">$PARAM[icon_on]</textureradioondisabled>
 				<selected>$PARAM[selected]</selected>

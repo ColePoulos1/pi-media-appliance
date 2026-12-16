@@ -20,6 +20,7 @@
 #include <chrono>
 #include <map>
 #include <set>
+#include <vector>
 
 class CGUIWindowHome :
       public CGUIWindow,
@@ -76,9 +77,13 @@ private:
                       int season = -1);
   void CancelCatalog();
   void OpenApplianceSettings();
-  void OpenMediaFolders();
-  void BrowseUnmatched(const std::string& folder, const CVariant& unmatched);
+  bool OpenMediaFolders();
+  bool MatchUnmatched(const std::string& folder, const std::string& path);
+  bool BrowseUnmatched(const std::string& folder, const CVariant& unmatched);
   void ScanMediaFolder(std::string folder);
+  void RefreshData(int showId, const std::string& movieKey = {});
+  void StartImport(std::vector<std::string> folders, bool refresh, int showId,
+                   const std::string& movieKey);
 
   CFileItemList m_titles;
   std::map<int, CFileItemList> m_shelves;

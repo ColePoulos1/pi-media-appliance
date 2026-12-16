@@ -106,7 +106,8 @@
 						<onleft>4000</onleft>
 						<onright>4000</onright>
 						<ondown>5000</ondown>
-						<texturenofocus border="21">dialogs/dialog-bg.png</texturenofocus>
+						<texturefocus border="55">appliance/panel.png</texturefocus>
+						<texturenofocus border="55" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
 						<visible>Integer.IsGreater(Container(4000).NumItems,0)</visible>
 					</control>
 					<control type="image">
@@ -114,7 +115,7 @@
 						<width>512</width>
 						<height>418</height>
 						<aligny>bottom</aligny>
-						<texture border="21">dialogs/dialog-bg.png</texture>
+						<texture border="55" colordiffuse="20FFFFFF">appliance/panel.png</texture>
 						<visible>Integer.IsGreater(Container(4000).NumItems,0)</visible>
 					</control>
 					<control type="button" id="139">
@@ -131,23 +132,26 @@
 						<onleft>4000</onleft>
 						<onright>4000</onright>
 						<ondown>5000</ondown>
-						<texturenofocus border="21">dialogs/dialog-bg.png</texturenofocus>
+						<texturefocus border="55">appliance/panel.png</texturefocus>
+						<texturenofocus border="55" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
 						<visible>!Integer.IsGreater(Container(4000).NumItems,0)</visible>
 					</control>
 					<control type="textbox">
 						<left>40</left>
-						<top>25</top>
+						<top>41</top>
 						<width>670</width>
-						<height>363</height>
+						<height>336</height>
+						<textcolor>$VAR[AppliancePlotText]</textcolor>
 						<label fallback="19055">$INFO[ListItem.Plot]</label>
 						<autoscroll delay="10000" time="5000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
 						<visible>Integer.IsGreater(Container(4000).NumItems,0)</visible>
 					</control>
 					<control type="textbox">
 						<left>40</left>
-						<top>25</top>
+						<top>41</top>
 						<width>1165</width>
-						<height>363</height>
+						<height>336</height>
+						<textcolor>$VAR[AppliancePlotText]</textcolor>
 						<label fallback="19055">$INFO[ListItem.Plot]</label>
 						<autoscroll delay="10000" time="5000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
 						<visible>!Integer.IsGreater(Container(4000).NumItems,0)</visible>
@@ -155,23 +159,23 @@
 				</control>
 				<control type="grouplist" id="4000">
 					<orientation>vertical</orientation>
-					<left>755</left>
-					<top>488</top>
-					<height>377</height>
-					<itemgap>-8</itemgap>
+					<left>765</left>
+					<top>499</top>
+					<height>356</height>
+					<itemgap>1</itemgap>
 					<ondown>5000</ondown>
 					<onup>50</onup>
 					<onright>140</onright>
 					<onleft>140</onleft>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="146" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[40003]: [/COLOR]$INFO[ListItem.VideoVersionName]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[40003]: [/COLOR]$INFO[ListItem.VideoVersionName]" />
 						<param name="altlabel" value="$LOCALIZE[40003]: $INFO[ListItem.VideoVersionname]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.VideoVersionName)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="147" />
-						<param name="label" value="$INFO[ListItem.Director,[COLOR button_focus]$LOCALIZE[20339]: [/COLOR]]" />
+						<param name="label" value="$INFO[ListItem.Director,[COLOR FFB2DCFF]$LOCALIZE[20339]: [/COLOR]]" />
 						<param name="altlabel" value="$INFO[ListItem.Director,$LOCALIZE[20339]: ]" />
 						<param name="onclick_condition" value="System.AddonIsEnabled(script.embuary.info)" />
 						<param name="onclick" value="RunScript(script.embuary.info,call=person,query='$ESCINFO[ListItem.Director]')" />
@@ -181,7 +185,7 @@
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="148" />
-						<param name="label" value="$INFO[ListItem.Writer,[COLOR button_focus]$LOCALIZE[20417]: [/COLOR]]" />
+						<param name="label" value="$INFO[ListItem.Writer,[COLOR FFB2DCFF]$LOCALIZE[20417]: [/COLOR]]" />
 						<param name="altlabel" value="$INFO[ListItem.Writer,$LOCALIZE[20417]: ]" />
 						<param name="onclick_condition" value="System.AddonIsEnabled(script.embuary.info)" />
 						<param name="onclick" value="RunScript(script.embuary.info,call=person,query='$ESCINFO[ListItem.Writer]')" />
@@ -191,91 +195,91 @@
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="149" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[563]: [/COLOR]$INFO[ListItem.RatingAndVotes]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[563]: [/COLOR]$INFO[ListItem.RatingAndVotes]" />
 						<param name="altlabel" value="$LOCALIZE[563]: $INFO[ListItem.RatingAndVotes]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.RatingAndVotes)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="150" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[515]: [/COLOR]$INFO[ListItem.Genre]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[515]: [/COLOR]$INFO[ListItem.Genre]" />
 						<param name="altlabel" value="$LOCALIZE[515]: $INFO[ListItem.Genre]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Genre) + [String.IsEqual(ListItem.DBType,musicvideo) | String.IsEqual(ListItem.DBType,movie)]" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="152" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[21875]: [/COLOR]$INFO[ListItem.Country]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[21875]: [/COLOR]$INFO[ListItem.Country]" />
 						<param name="altlabel" value="$LOCALIZE[21875]: $INFO[ListItem.Country]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Country)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="153" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[29909]: [/COLOR]$INFO[ListItem.Studio]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[29909]: [/COLOR]$INFO[ListItem.Studio]" />
 						<param name="altlabel" value="$LOCALIZE[29909]: $INFO[ListItem.Studio]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Studio)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="154" />
-						<param name="label" value="[COLOR button_focus]$VAR[FirstAiredLabel]: [/COLOR]$INFO[ListItem.Premiered]" />
+						<param name="label" value="[COLOR FFB2DCFF]$VAR[FirstAiredLabel]: [/COLOR]$INFO[ListItem.Premiered]" />
 						<param name="altlabel" value="$VAR[FirstAiredLabel]: $INFO[ListItem.Premiered]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Premiered)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="155" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[31048]: [/COLOR]$INFO[ListItem.Season,, $LOCALIZE[36905]]$INFO[ListItem.Episode, (, $LOCALIZE[20453])]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[31048]: [/COLOR]$INFO[ListItem.Season,, $LOCALIZE[36905]]$INFO[ListItem.Episode, (, $LOCALIZE[20453])]" />
 						<param name="altlabel" value="$LOCALIZE[31048]: $INFO[ListItem.Season,, $LOCALIZE[36905]]$INFO[ListItem.Episode, (, $LOCALIZE[20453])]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Season) + String.IsEqual(ListItem.DBType,tvshow)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="156" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[31048]: [/COLOR]$INFO[ListItem.Episode,, $LOCALIZE[20453]]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[31048]: [/COLOR]$INFO[ListItem.Episode,, $LOCALIZE[20453]]" />
 						<param name="altlabel" value="$LOCALIZE[31048]: $INFO[ListItem.Episode,, $LOCALIZE[20453]]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Episode) + String.IsEqual(ListItem.DBType,season)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="157" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[31017]: [/COLOR]$INFO[ListItem.Mpaa]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[31017]: [/COLOR]$INFO[ListItem.Mpaa]" />
 						<param name="altlabel" value="$LOCALIZE[31017]: $INFO[ListItem.Mpaa]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Mpaa)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="158" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[20457]: [/COLOR]$INFO[ListItem.Set]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[20457]: [/COLOR]$INFO[ListItem.Set]" />
 						<param name="altlabel" value="$LOCALIZE[20457]: $INFO[ListItem.Set]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Set)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="159" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[20459]: [/COLOR]$INFO[ListItem.Tag]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[20459]: [/COLOR]$INFO[ListItem.Tag]" />
 						<param name="altlabel" value="$LOCALIZE[20459]: $INFO[ListItem.Tag]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Tag)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="160" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[126]: [/COLOR]$INFO[ListItem.Status]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[126]: [/COLOR]$INFO[ListItem.Status]" />
 						<param name="altlabel" value="$LOCALIZE[126]: $INFO[ListItem.Status]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Status)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="161" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[570]: [/COLOR]$INFO[ListItem.DateAdded]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[570]: [/COLOR]$INFO[ListItem.DateAdded]" />
 						<param name="altlabel" value="$LOCALIZE[570]: $INFO[ListItem.DateAdded]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.DateAdded) + [String.IsEqual(ListItem.DBType,episode) | String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,musicvideo) | String.IsEqual(ListItem.DBType,video)]" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="163" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[576]: [/COLOR]$INFO[ListItem.PlayCount]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[576]: [/COLOR]$INFO[ListItem.PlayCount]" />
 						<param name="altlabel" value="$LOCALIZE[576]: $INFO[ListItem.PlayCount]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.PlayCount)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="164" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[568]: [/COLOR]$INFO[ListItem.LastPlayed]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[568]: [/COLOR]$INFO[ListItem.LastPlayed]" />
 						<param name="altlabel" value="$LOCALIZE[568]: $INFO[ListItem.LastPlayed]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.LastPlayed)" />
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="165" />
-						<param name="label" value="[COLOR button_focus]$LOCALIZE[564]: [/COLOR]$INFO[ListItem.DBType]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[564]: [/COLOR]$INFO[ListItem.DBType]" />
 						<param name="altlabel" value="$LOCALIZE[564]: $INFO[ListItem.DBType]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.DBType)" />
 					</include>
@@ -410,7 +414,7 @@
 								<top>16</top>
 								<width>232</width>
 								<height>285</height>
-								<texture border="8" colordiffuse="button_focus">buttons/thumbnail_focused.png</texture>
+								<texture border="8">buttons/thumbnail_focused.png</texture>
 							</control>
 						</control>
 					</focusedlayout>
@@ -503,7 +507,7 @@
 								<top>16</top>
 								<width>194</width>
 								<height>287</height>
-								<texture border="8" colordiffuse="button_focus">buttons/thumbnail_focused.png</texture>
+								<texture border="8">buttons/thumbnail_focused.png</texture>
 							</control>
 						</control>
 					</focusedlayout>
@@ -523,10 +527,13 @@
 					<orientation>horizontal</orientation>
 					<scrolltime tween="quadratic">200</scrolltime>
 					<control type="group" id="5008">
-						<width>262</width>
+						<width>228</width>
 						<height>142</height>
 						<include content="InfoDialogToggleButton">
+							<param name="style" value="ApplianceInfoAction" />
 							<param name="id" value="8" />
+							<param name="width" value="228" />
+							<param name="icon_x" value="90" />
 							<param name="onleft" value="6" />
 							<param name="onright" value="16" />
 							<param name="onup" value="140" />
@@ -537,9 +544,9 @@
 							<param name="label" value="$VAR[VideoInfoPlayButtonLabelVar]" />
 						</include>
 						<control type="progress" id="5018">
-							<left>40</left>
-							<top>114</top>
-							<width>182</width>
+							<left>52</left>
+							<top>111</top>
+							<width>124</width>
 							<height>6</height>
 							<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
 							<midtexture colordiffuse="FF55C7FF">colors/white.png</midtexture>
@@ -548,8 +555,10 @@
 						</control>
 					</control>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="16" />
-						<param name="icon_x" value="88" />
+						<param name="width" value="222" />
+						<param name="icon_x" value="67" />
 						<param name="icon_y" value="9" />
 						<param name="icon_width" value="88" />
 						<param name="icon_height" value="88" />
@@ -558,28 +567,39 @@
 						<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceFavoriteLabel))" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="17" />
 						<param name="width" value="318" />
 						<param name="icon_x" value="135" />
-						<param name="icon" value="icons/infodialogs/update.png" />
+						<param name="icon" value="appliance/reset.png" />
 						<param name="label" value="$LOCALIZE[42180]" />
 						<param name="visible" value="String.IsEqual(Window.Property(ApplianceCanReset),true)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="18" />
-						<param name="icon_y" value="22" />
-						<param name="icon_height" value="48" />
-						<param name="icon" value="OverlayWatched.png" />
+						<param name="width" value="286" />
+						<param name="icon_x" value="119" />
+						<param name="icon" value="appliance/watched.png" />
 						<param name="label" value="$LOCALIZE[16103]" />
 						<param name="visible" value="String.IsEqual(Window.Property(ApplianceCanMarkWatched),true)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
+						<param name="id" value="19" />
+						<param name="icon" value="appliance/refresh.png" />
+						<param name="label" value="$LOCALIZE[42184]" />
+						<param name="visible" value="String.IsEqual(Window.Property(ApplianceCanRefresh),true)" />
+					</include>
+					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="11" />
 						<param name="icon" value="icons/infodialogs/trailer.png" />
 						<param name="label" value="$LOCALIZE[20410]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Trailer) + ![String.StartsWith(Container.FolderPath,plugin://) + String.Contains(Container.FolderPath,trailer)]" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="441" />
 						<param name="icon" value="icons/infodialogs/cinema.png" />
 						<param name="onclick_1" value="Dialog.Close(MovieInformation)" />
@@ -588,6 +608,7 @@
 						<param name="visible" value="System.AddonIsEnabled(script.cinemavision) + [String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,episode)]" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="101" />
 						<param name="icon" value="icons/infodialogs/info.png" />
 						<param name="label" value="$LOCALIZE[31034]" />
@@ -600,6 +621,7 @@
 						<param name="visible" value="System.AddonIsEnabled(script.embuary.info) + !String.IsEmpty(ListItem.DBID) + [String.IsEqual(ListItem.DbType,movie) | String.IsEqual(ListItem.DbType,tvshow) | String.IsEqual(ListItem.DbType,episode)]" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="102" />
 						<param name="icon" value="icons/infodialogs/image.png" />
 						<param name="label" value="$LOCALIZE[31028]" />
@@ -608,12 +630,14 @@
 						<param name="visible" value="!String.IsEmpty(ListItem.Art(fanart))" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="13" />
 						<param name="icon" value="icons/infodialogs/director.png" />
 						<param name="label" value="$LOCALIZE[31123]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.Director)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="999" />
 						<param name="icon" value="DefaultMusicAlbums.png" />
 						<param name="onclick_1" value="Dialog.Close(all,true)" />
@@ -622,18 +646,21 @@
 						<param name="visible" value="String.IsEqual(ListItem.DBType,musicvideo)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="14" />
 						<param name="icon" value="icons/infodialogs/versions.png" />
 						<param name="label" value="$LOCALIZE[40000]" />
 						<param name="visible" value="String.IsEqual(ListItem.DBType,movie)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="15" />
 						<param name="icon" value="icons/infodialogs/extras.png" />
 						<param name="label" value="$LOCALIZE[40211]" />
 						<param name="visible" value="String.IsEqual(ListItem.DBType,movie)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="443" />
 						<param name="icon" value="icons/infodialogs/set.png" />
 						<param name="label" value="$LOCALIZE[20457]" />
@@ -642,10 +669,11 @@
 						<param name="visible" value="!String.IsEmpty(ListItem.SetID)" />
 					</include>
 					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="6" />
 						<param name="icon" value="icons/infodialogs/update.png" />
 						<param name="label" value="$LOCALIZE[184]" />
-						<param name="visible" value="Control.IsEnabled(6)" />
+						<param name="visible" value="Control.IsEnabled(6) + !String.IsEqual(Window.Property(ApplianceTitle),true) + !String.IsEqual(Window.Property(ApplianceCanRefresh),true)" />
 					</include>
 				</control>
 				<include content="LeftRightArrows">

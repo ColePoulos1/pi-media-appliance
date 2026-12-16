@@ -91,6 +91,7 @@ using namespace KODI::MESSAGING;
 #define CONTROL_BTN_APPLIANCE_FAVORITE 16
 #define CONTROL_BTN_APPLIANCE_RESET 17
 #define CONTROL_BTN_APPLIANCE_WATCHED 18
+#define CONTROL_BTN_APPLIANCE_REFRESH 19
 
 #define CONTROL_LIST                50
 
@@ -137,6 +138,16 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
   case GUI_MSG_CLICKED:
     {
       int iControl = message.GetSenderId();
+      if (iControl == CONTROL_BTN_APPLIANCE_REFRESH)
+      {
+        if (GetProperty("ApplianceCanRefresh").asBoolean())
+        {
+          CGUIMessage refresh(GUI_MSG_APPLIANCE_REFRESH, GetID(), 0, 0, 0, m_movieItem);
+          CServiceBroker::GetGUI()->GetWindowManager().SendMessage(refresh, WINDOW_HOME);
+          Close();
+        }
+        return true;
+      }
       if (iControl == CONTROL_BTN_APPLIANCE_RESET || iControl == CONTROL_BTN_APPLIANCE_WATCHED)
       {
         const auto scope = KODI::APPLIANCE::GetWatchScope(*m_movieItem);
@@ -292,6 +303,11 @@ void CGUIDialogVideoInfo::OnInitWindow()
   const auto title = KODI::APPLIANCE::GetTitle(*m_movieItem);
   if (!title.key.empty())
     m_movieItem->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy(title));
+  const bool movie = !title.key.empty() && title.episode.empty();
+  const bool unmatched = title.key.empty() && m_movieItem->GetProperty("ApplianceDownloaded").asBoolean() &&
+                         !m_movieItem->GetProperty("ApplianceEpisodeCard").asBoolean();
+  SetProperty("ApplianceCanRefresh", unmatched || (movie && (!KODI::APPLIANCE::IsLocalOnly() ||
+                                                           !KODI::APPLIANCE::MediaFolders().empty())));
   SetProperty("ApplianceTitle", KODI::APPLIANCE::GetWatchScope(*m_movieItem).has_value());
   SetProperty("ApplianceFavoriteLabel",
               favorite ? g_localizeStrings.Get(KODI::APPLIANCE::FavoriteActionLabel(

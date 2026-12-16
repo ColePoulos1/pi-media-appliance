@@ -24262,6 +24262,30 @@ msgctxt "#42183"
 msgid "Watch status"
 msgstr ""
 
+msgctxt "#42184"
+msgid "Refresh data"
+msgstr ""
+
+msgctxt "#42185"
+msgid "TV dramas"
+msgstr ""
+
+msgctxt "#42186"
+msgid "TV mysteries"
+msgstr ""
+
+msgctxt "#42187"
+msgid "Refreshing data…"
+msgstr ""
+
+msgctxt "#42188"
+msgid "Data refreshed"
+msgstr ""
+
+msgctxt "#42189"
+msgid "Some data could not be refreshed. Existing information is still available."
+msgstr ""
+
 msgctxt "#42160"
 msgid "Local Media"
 msgstr ""
