@@ -117,6 +117,28 @@ TEST(TestAppliancePlayback, IncompleteCatalogCannotFinishAGroup)
   EXPECT_EQ(result.card, SeriesProgress::Card::Season);
 }
 
+TEST(TestAppliancePlayback, StaleCatalogSuppressesInconsistentProgress)
+{
+  CVariant catalog;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({
+    "number_of_seasons": 1, "number_of_episodes": 1,
+    "seasons": [{"season_number": 1, "episode_count": 1}]
+  })", catalog));
+  EpisodeProgress episodes{{1, {{1, {true, 1.0, {}}}, {2, {false, 0.5, {}}}}}};
+  auto result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_DOUBLE_EQ(result.seasons.at(1).fraction, 0.0);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.0);
+  EXPECT_FALSE(result.show.watched);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Episode);
+
+  episodes[2] = {{1, {true, 1.0, {}}}};
+  episodes[1].erase(2);
+  result = SummarizeWatchProgress(episodes, catalog);
+  EXPECT_TRUE(result.seasons.at(1).watched);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.0);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Show);
+}
+
 TEST(TestAppliancePlayback, DISABLED_MeasureRankOnly)
 {
   const TitleContext title{"episode:tmdb:900000002", 45min};

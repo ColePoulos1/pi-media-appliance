@@ -1859,7 +1859,9 @@ def watch_status_check(userdata, port):
                 **{f"/3/tv/{series['id']}/season/{n}": season for n, season in seasons.items()},
             }
             response = responses.get(path, {"results": []})
-            if self.server.incomplete and path.endswith("/season/2"):
+            if self.server.incomplete == "missing" and path.endswith("/season/2"):
+                response = {}
+            elif self.server.incomplete and path.endswith("/season/2"):
                 response = {"season_number": 2, "episodes": seasons[2]["episodes"][:1]}
             self.reply(200, json.dumps(response).encode(), "application/json")
 
@@ -2012,6 +2014,12 @@ def watch_status_check(userdata, port):
             # A short online response must also leave the entire scope untouched.
             write_json(providers, online)
             provider.incomplete = True
+            menu_action(1, window=12002)
+            assert records("Episodes") == marked
+            back(lambda: kodi.window() == 10000)
+            # A fresh show plus a failed season must not silently use stale cached IDs.
+            write_json(root / "catalog" / f"tv-{series['id']}-season-2.json", seasons[2])
+            provider.incomplete = "missing"
             menu_action(1, window=12002)
             assert records("Episodes") == marked
             back(lambda: kodi.window() == 10000)

@@ -177,9 +177,13 @@ bool PrepareGroup(WatchScope scope,
     if (!count || (scope.season >= 0 && season != scope.season))
       continue;
 
-    const CVariant details = refreshed ? QuerySeries(scope.showId, season, cancelled)
-                                       : CachedSeries(scope.showId, season);
-    if (cancelled || !ReadSeasonEpisodes(details, season, count, episodes))
+    bool seasonRefreshed = false;
+    const CVariant details = refreshed
+                                 ? QuerySeries(scope.showId, season, cancelled, &seasonRefreshed)
+                                 : CachedSeries(scope.showId, season);
+    // A stale season can have the right size but different episode IDs.
+    if (cancelled || (refreshed && !seasonRefreshed) ||
+        !ReadSeasonEpisodes(details, season, count, episodes))
       return false;
   }
   std::set<int> ids;
@@ -222,10 +226,13 @@ bool ApplyChange(const CFileItem& item,
       keys.insert(title.key);
   }
 
+  std::set<std::string> inventory;
   std::vector<CVariant> missing;
   for (const auto& episode : episodes)
   {
-    if (!keys.count("episode:tmdb:" + episode["id"].asString()))
+    const auto key = "episode:tmdb:" + episode["id"].asString();
+    inventory.insert(key);
+    if (!keys.count(key))
       missing.push_back(episode);
   }
   if (!missing.empty())
@@ -243,7 +250,8 @@ bool ApplyChange(const CFileItem& item,
   for (const auto& episode : indexed)
   {
     const auto title = GetTitle(*episode);
-    if (title.episode.empty())
+    // Reset includes old anchors. Mark only the validated inventory.
+    if (title.episode.empty() || (watched && !inventory.count(title.key)))
       continue;
     if (episode->GetVideoInfoTag()->m_iFileId < 0)
       return false;
@@ -277,6 +285,7 @@ SeriesProgress SummarizeWatchProgress(const EpisodeProgress& episodes, const CVa
   const auto counts = ReadCounts(catalog);
   int total = 0;
   double watched = 0;
+  bool knownTotal = counts.complete;
   bool complete = counts.complete;
   bool started = false;
   CDateTime episodeActivity, seasonActivity;
@@ -309,8 +318,10 @@ SeriesProgress SummarizeWatchProgress(const EpisodeProgress& episodes, const CVa
     const int count = expected != counts.seasons.end() ? expected->second : 0;
     const int indexed = static_cast<int>(items.size());
     group.watched = count > 0 && indexed == count && finished;
-    if (count > 0 && progress > 0)
-      group.fraction = progress / std::max(count, indexed);
+    const bool knownCount = count > 0 && indexed <= count;
+    knownTotal &= knownCount;
+    if (knownCount)
+      group.fraction = progress / count;
     if (progress > 0 && !group.watched && (!finished || indexed < count) &&
         (pendingSeason < 0 || group.activity > seasonActivity))
     {
@@ -319,7 +330,7 @@ SeriesProgress SummarizeWatchProgress(const EpisodeProgress& episodes, const CVa
     }
     result.seasons.emplace(season, group);
     result.show.activity = std::max(result.show.activity, group.activity);
-    total += std::max(count, indexed);
+    total += count;
     watched += progress;
     complete &= group.watched;
   }
@@ -332,7 +343,7 @@ SeriesProgress SummarizeWatchProgress(const EpisodeProgress& episodes, const CVa
     }
   }
   result.show.watched = complete && started;
-  if (counts.complete && total > 0)
+  if (knownTotal && total > 0)
     result.show.fraction = watched / total;
   if (result.episode >= 0)
     result.card = SeriesProgress::Card::Episode;
