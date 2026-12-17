@@ -22,9 +22,10 @@
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
 #include "music/MusicDatabase.h"
+#include "music/MusicInfoLoader.h"
+#include "music/MusicThumbLoader.h"
 #include "music/MusicUtils.h"
 #include "music/tags/MusicInfoTag.h"
-#include "music/windows/GUIWindowMusicBase.h"
 #include "profiles/ProfileManager.h"
 #include "settings/MediaSourceSettings.h"
 #include "settings/SettingsComponent.h"
@@ -502,19 +503,8 @@ void CGUIDialogSongInfo::ShowFor(CFileItem* pItem)
 
   CGUIDialogSongInfo *dialog = CServiceBroker::GetGUI()->GetWindowManager().
     GetWindow<CGUIDialogSongInfo>(WINDOW_DIALOG_SONG_INFO);
-  if (dialog)
-  {
-    if (dialog->SetSong(pItem))  // Fetch full song info asynchronously
-    {
-      dialog->Open();
-      if (dialog->HasUpdatedUserrating())
-      {
-        auto window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowMusicBase>(WINDOW_MUSIC_NAV);
-        if (window)
-          window->RefreshContent("songs");
-      }
-    }
-  }
+  if (dialog && dialog->SetSong(pItem))
+    dialog->Open();
 }
 
 void CGUIDialogSongInfo::OnPlaySong(const std::shared_ptr<CFileItem>& item)

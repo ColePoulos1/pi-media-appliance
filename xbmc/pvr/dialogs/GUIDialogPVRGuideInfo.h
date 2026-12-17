@@ -35,7 +35,6 @@ private:
   bool OnClickButtonOK(const CGUIMessage& message);
   bool OnClickButtonRecord(const CGUIMessage& message);
   bool OnClickButtonPlay(const CGUIMessage& message);
-  bool OnClickButtonFind(const CGUIMessage& message);
   bool OnClickButtonAddTimer(const CGUIMessage& message);
   bool OnClickButtonSetReminder(const CGUIMessage& message);
 

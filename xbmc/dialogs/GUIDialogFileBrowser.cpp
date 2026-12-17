@@ -84,7 +84,7 @@ bool CGUIDialogFileBrowser::OnAction(const CAction &action)
     GoParentFolder();
     return true;
   }
-  if ((action.GetID() == ACTION_CONTEXT_MENU || action.GetID() == ACTION_MOUSE_RIGHT_CLICK) && m_Directory->GetPath().empty())
+  if (action.GetID() == ACTION_CONTEXT_MENU && m_Directory->GetPath().empty())
   {
     int iItem = m_viewControl.GetSelectedItem();
     if ((!m_addSourceType.empty() && iItem != m_vecItems->Size()-1))

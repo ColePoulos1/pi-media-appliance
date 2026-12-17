@@ -890,6 +890,18 @@ def home_check(userdata, port, phase):
             kodi.wait_until(lambda: kodi.window() == 10000)
             if phase == "first":
                 kodi.wait_until(lambda: kodi.label("Control.GetLabel(15)") == "Initial Setup")
+                # Removed windows and pointer bindings must also disappear from the remote API.
+                def names(type_id):
+                    schema = kodi.call("JSONRPC.Introspect", filter={"type": "type", "id": type_id})
+                    return set(schema["types"][type_id]["enums"])
+
+                windows = names("GUI.Window")
+                assert {"home", "filebrowser", "osdvideosettings", "osdaudiosettings",
+                        "osdsubtitlesettings", "contextmenu"} <= windows
+                assert not windows.intersection({"settings", "systemsettings", "skinsettings",
+                                                 "tvguide", "weather", "filemanager"})
+                actions = names("Input.Action")
+                assert "contextmenu" in actions and "rightclick" not in actions
                 assert kodi.focused(10)  # Local setup is available before the Home toolbar.
                 press(10, 10000)
                 kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
@@ -1984,8 +1996,9 @@ def watch_status_check(userdata, port):
                       resume={"position": seconds, "total": 40})
 
         try:
-            kodi.call("GUI.ActivateWindow", window="settings")
-            kodi.wait_until(lambda: kodi.window() != 10000)
+            # Re-enter Home after installing the synthetic catalog configuration.
+            kodi.call("GUI.ActivateWindow", window="videos")
+            kodi.wait_until(lambda: kodi.window() == 10025)
             kodi.call("Input.Home")
             kodi.wait_until(lambda: kodi.visible(124) and kodi.visible(125))
             focus(24)

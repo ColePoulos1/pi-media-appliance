@@ -119,7 +119,7 @@ bool CGUIDialogSmartPlaylistEditor::OnMessage(CGUIMessage& message)
         OnGroupBy();
       else if (iControl == CONTROL_GROUP_MIXED)
         OnGroupMixed();
-      else if (iControl == CONTROL_RULE_LIST && (iAction == ACTION_CONTEXT_MENU || iAction == ACTION_MOUSE_RIGHT_CLICK))
+      else if (iControl == CONTROL_RULE_LIST && iAction == ACTION_CONTEXT_MENU)
         OnPopupMenu(GetSelectedItem());
       else
         return CGUIDialog::OnMessage(message);

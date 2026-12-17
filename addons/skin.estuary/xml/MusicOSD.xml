@@ -161,14 +161,6 @@
 					<onclick>ActivateWindow(PVRRadioRDSInfo)</onclick>
 					<visible>MusicPlayer.Content(LiveTV) + RDS.HasRadiotext</visible>
 				</control>
-				<control type="radiobutton" id="70051">
-					<include content="OSDButton">
-						<param name="texture" value="osd/fullscreen/buttons/playlist.png"/>
-					</include>
-					<onclick>Dialog.Close(all, true)</onclick>
-					<onclick>ActivateWindow(musicplaylist)</onclick>
-					<visible>Integer.IsGreater(Playlist.Length(music),0)</visible>
-				</control>
 				<control type="radiobutton" id="70052">
 					<include content="OSDButton">
 						<param name="texture" value="osd/fullscreen/buttons/rating.png"/>

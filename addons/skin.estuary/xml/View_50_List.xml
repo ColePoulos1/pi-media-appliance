@@ -71,49 +71,6 @@
 						</include>
 					</control>
 				</control>
-				<control type="group">
-					<visible>Control.IsVisible(503) + Window.IsActive(musicplaylist)</visible>
-					<control type="image">
-						<left>58</left>
-						<top>110</top>
-						<width>540</width>
-						<height>470</height>
-						<aspectratio aligny="bottom">keep</aspectratio>
-						<fadetime>300</fadetime>
-						<texture fallback="DefaultAudio.png" background="true">$INFO[Player.Icon]</texture>
-					</control>
-					<control type="group">
-						<left>301</left>
-						<top>560</top>
-						<control type="group">
-							<animation effect="fade" time="0" condition="$PARAM[animation]">VisibleChange</animation>
-							<include content="UserRatingContent" condition="Skin.HasSetting(circle_userrating)">
-								<param name="infolabel" value="MusicPlayer.UserRating" />
-							</include>
-							<include content="UserRatingContent" condition="Skin.HasSetting(circle_rating)">
-								<param name="infolabel" value="MusicPlayer.Rating" />
-							</include>
-						</control>
-					</control>
-					<control type="textbox" id="15599">
-						<visible>Player.HasAudio + Window.IsActive(musicplaylist)</visible>
-						<left>58</left>
-						<top>600</top>
-						<width>540</width>
-						<bottom>70</bottom>
-						<autoscroll time="3000" delay="7000" repeat="5000">!System.HasModalDialog + Skin.HasSetting(AutoScroll)</autoscroll>
-						<label>[COLOR button_focus][B]$LOCALIZE[31000]: [/COLOR]$INFO[musicplayer.Playlistposition,]$INFO[musicplayer.Playlistlength,/][/B][CR]$VAR[NowPlayingInfoVar]</label>
-					</control>
-					<control type="textbox" id="15599">
-						<visible>!Player.HasAudio + Window.IsActive(musicplaylist)</visible>
-						<left>58</left>
-						<top>640</top>
-						<width>540</width>
-						<bottom>70</bottom>
-						<autoscroll time="3000" delay="7000" repeat="5000">!System.HasModalDialog + Skin.HasSetting(AutoScroll)</autoscroll>
-						<label>[COLOR button_focus][B]$LOCALIZE[31000]: [/COLOR]$LOCALIZE[36623][/B]</label>
-					</control>
-				</control>
 			</control>
 		</control>
 	</include>
@@ -136,7 +93,7 @@
 				<onup>$PARAM[list_id]</onup>
 				<ondown>$PARAM[list_id]</ondown>
 				<viewtype label="$PARAM[viewtype_label]">list</viewtype>
-				<visible>Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | Container.Content(games) | Window.IsActive(videoplaylist) | Window.IsActive(musicplaylist)</visible>
+				<visible>Container.Content(movies) | Container.Content(sets) | Container.Content(tvshows) | Container.Content(seasons) | Container.Content(games) | Window.IsActive(videoplaylist)</visible>
 				<focusedlayout height="list_item_height">
 					<control type="image">
 						<left>0</left>

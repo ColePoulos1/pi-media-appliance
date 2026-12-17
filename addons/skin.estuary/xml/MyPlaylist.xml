@@ -3,26 +3,21 @@
 	<defaultcontrol always="true">55</defaultcontrol>
 	<backgroundcolor>background</backgroundcolor>
 	<menucontrol>9000</menucontrol>
-	<views>55,503</views>
+	<views>55</views>
 	<controls>
 		<include>DefaultBackground</include>
 		<control type="group">
 			<animation effect="fade" start="100" end="0" time="200" tween="sine" condition="$EXP[infodialog_active]">Conditional</animation>
 			<include>View_55_WideList</include>
-			<include condition="Window.IsActive(musicplaylist)">View_503_NowPlaying</include>
 			<include>CommonScrollbars</include>
 			<control type="group">
 				<include>OpenClose_Left</include>
 				<include>Visible_Left</include>
 				<include>ListThumbInfoPanel</include>
 			</control>
-			<include content="TopBar" condition="Window.IsActive(videoplaylist)">
+			<include content="TopBar">
 				<param name="breadcrumbs_label" value="$LOCALIZE[31065]" />
 				<param name="sublabel">$LOCALIZE[31073] - $INFO[Container.TotalTime,,  ∙  ]$INFO[Container.CurrentItem,,/]$INFO[Container.NumItems]</param>
-			</include>
-			<include content="TopBar" condition="Window.IsActive(musicplaylist)">
-				<param name="breadcrumbs_label" value="$LOCALIZE[31066]" />
-				<param name="sublabel">$LOCALIZE[31074] - $INFO[Container.TotalTime]</param>
 			</include>
 			<include content="BottomBar">
 				<param name="info_visible" value="true" />

@@ -30,7 +30,7 @@
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "input/actions/ActionIDs.h"
-#include "messaging/helpers/DialogHelper.h"
+#include "messaging/helpers/DialogOKHelper.h"
 #include "platform/Platform.h"
 #include "settings/MediaSourceSettings.h"
 #include "settings/Settings.h"
@@ -42,10 +42,8 @@
 
 #include <utility>
 
-#define CONTROL_SETTINGS 5
 #define CONTROL_FOREIGNFILTER 7
 #define CONTROL_BROKENFILTER 8
-#define CONTROL_CHECK_FOR_UPDATES 9
 
 using namespace ADDON;
 using namespace XFILE;
@@ -98,17 +96,6 @@ bool CGUIWindowAddonBrowser::OnMessage(CGUIMessage& message)
         settings->ToggleBool(CSettings::SETTING_GENERAL_ADDONBROKENFILTER);
         settings->Save();
         Refresh();
-        return true;
-      }
-      else if (iControl == CONTROL_CHECK_FOR_UPDATES)
-      {
-        CServiceBroker::GetRepositoryUpdater().CheckForUpdates(true);
-        return true;
-      }
-      else if (iControl == CONTROL_SETTINGS)
-      {
-        CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_SETTINGS_SYSTEM,
-                                                                    "addons");
         return true;
       }
       else if (m_viewControl.HasControl(iControl)) // list/thumb control
@@ -200,9 +187,7 @@ void CGUIWindowAddonBrowser::InstallFromZip()
   if (!CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
           CSettings::SETTING_ADDONS_ALLOW_UNKNOWN_SOURCES))
   {
-    if (ShowYesNoDialogText(13106, 36617, 186, 10004) == DialogResponse::CHOICE_YES)
-      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(
-          WINDOW_SETTINGS_SYSTEM, CSettings::SETTING_ADDONS_ALLOW_UNKNOWN_SOURCES);
+    ShowOKDialogText(CVariant{13106}, CVariant{36617});
   }
   else
   {
@@ -271,8 +256,6 @@ void CGUIWindowAddonBrowser::UpdateButtons()
                        settings->GetBool(CSettings::SETTING_GENERAL_ADDONFOREIGNFILTER));
   SET_CONTROL_SELECTED(GetID(), CONTROL_BROKENFILTER,
                        settings->GetBool(CSettings::SETTING_GENERAL_ADDONBROKENFILTER));
-  CONTROL_ENABLE(CONTROL_CHECK_FOR_UPDATES);
-  CONTROL_ENABLE(CONTROL_SETTINGS);
 
   bool allowFilter = CAddonsDirectory::IsRepoDirectory(CURL(m_vecItems->GetPath()));
   CONTROL_ENABLE_ON_CONDITION(CONTROL_FOREIGNFILTER, allowFilter);

@@ -228,7 +228,6 @@ static const std::map<ActionName, ActionID> ActionMappings = {
 
     // Mouse actions
     {"leftclick", ACTION_MOUSE_LEFT_CLICK},
-    {"rightclick", ACTION_MOUSE_RIGHT_CLICK},
     {"middleclick", ACTION_MOUSE_MIDDLE_CLICK},
     {"doubleclick", ACTION_MOUSE_DOUBLE_CLICK},
     {"longclick", ACTION_MOUSE_LONG_CLICK},

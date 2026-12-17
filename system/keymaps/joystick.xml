@@ -19,8 +19,6 @@
 <!-- controller.                                                             -->
 <!--                                                                         -->
 <!-- Actions can be built-in functions.                                      -->
-<!--   eg <b>ActivateWindow(Music)</b>                                       -->
-<!-- would automatically go to Music on the press of the B button.           -->
 <!--                                                                         -->
 <!-- Buttons can be overloaded with hold durations, in milliseconds:         -->
 <!--   <joystick profile="game.controller.default">                          -->
@@ -77,18 +75,6 @@
       <b holdtime="500">ActivateWindow(ShutdownMenu)</b>
     </joystick>
   </Home>
-  <FileManager>
-    <joystick profile="game.controller.default">
-      <rightbumper>Highlight</rightbumper>
-    </joystick>
-  </FileManager>
-  <MusicPlaylist>
-    <joystick profile="game.controller.default">
-      <leftbumper>Delete</leftbumper>
-    </joystick>
-  </MusicPlaylist>
-  <Music>
-  </Music>
   <FullscreenVideo>
     <joystick profile="game.controller.default">
       <a>Pause</a>
@@ -183,11 +169,6 @@
       <right>StepForward</right>
     </joystick>
   </FullscreenLiveTV>
-  <TVGuide>
-    <joystick profile="game.controller.default">
-      <back>Menu</back>
-    </joystick>
-  </TVGuide>
   <FullscreenRadio>
     <joystick profile="game.controller.default">
       <a>Pause</a>
@@ -203,11 +184,6 @@
       <right>StepForward</right>
     </joystick>
   </FullscreenRadio>
-  <RadioGuide>
-    <joystick profile="game.controller.default">
-      <back>Menu</back>
-    </joystick>
-  </RadioGuide>
   <FullscreenInfo>
     <joystick profile="game.controller.default">
       <b>Close</b>
@@ -348,11 +324,6 @@
       <b>Close</b>
     </joystick>
   </ContextMenu>
-  <Settings>
-    <joystick profile="game.controller.default">
-      <b>PreviousMenu</b>
-    </joystick>
-  </Settings>
   <AddonInformation>
     <joystick profile="game.controller.default">
       <b>Close</b>

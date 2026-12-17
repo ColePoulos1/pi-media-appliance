@@ -10,7 +10,6 @@
 
 #include "addons/kodi-dev-kit/include/kodi/c-api/addon-instance/pvr/pvr_menu_hook.h"
 #include "guilib/LocalizeStrings.h"
-#include "pvr/PVRContextMenus.h"
 #include "utils/log.h"
 
 #include <memory>
@@ -106,17 +105,10 @@ void CPVRClientMenuHooks::AddHook(const PVR_MENUHOOK& addonHook)
 
   const CPVRClientMenuHook hook(m_addonId, addonHook);
   m_hooks->emplace_back(hook);
-  CPVRContextMenuManager::GetInstance().AddMenuHook(hook);
 }
 
 void CPVRClientMenuHooks::Clear()
 {
-  if (!m_hooks)
-    return;
-
-  for (const auto& hook : *m_hooks)
-    CPVRContextMenuManager::GetInstance().RemoveMenuHook(hook);
-
   m_hooks.reset();
 }
 

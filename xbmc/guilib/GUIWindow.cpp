@@ -519,10 +519,6 @@ EVENT_RESULT CGUIWindow::OnMouseAction(const CAction &action)
 
 EVENT_RESULT CGUIWindow::OnMouseEvent(const CPoint& point, const MOUSE::CMouseEvent& event)
 {
-  if (event.m_id == ACTION_MOUSE_RIGHT_CLICK)
-  { // no control found to absorb this click - go to previous menu
-    return OnAction(CAction(ACTION_PREVIOUS_MENU)) ? EVENT_RESULT_HANDLED : EVENT_RESULT_UNHANDLED;
-  }
   return EVENT_RESULT_UNHANDLED;
 }
 

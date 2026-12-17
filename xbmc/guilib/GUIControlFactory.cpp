@@ -50,7 +50,6 @@
 #include "games/controllers/guicontrols/GUIGameController.h"
 #include "games/controllers/guicontrols/GUIGameControllerList.h"
 #include "input/actions/ActionIDs.h"
-#include "pvr/guilib/GUIEPGGridContainer.h"
 #include "utils/CharsetConverter.h"
 #include "utils/RssManager.h"
 #include "utils/StringUtils.h"
@@ -59,7 +58,6 @@
 
 using namespace KODI;
 using namespace KODI::GUILIB;
-using namespace PVR;
 
 typedef struct
 {
@@ -71,7 +69,6 @@ static const ControlMapping controls[] = {
     {"button", CGUIControl::GUICONTROL_BUTTON},
     {"colorbutton", CGUIControl::GUICONTROL_COLORBUTTON},
     {"edit", CGUIControl::GUICONTROL_EDIT},
-    {"epggrid", CGUIControl::GUICONTAINER_EPGGRID},
     {"fadelabel", CGUIControl::GUICONTROL_FADELABEL},
     {"fixedlist", CGUIControl::GUICONTAINER_FIXEDLIST},
     {"gamecontroller", CGUIControl::GUICONTROL_GAMECONTROLLER},
@@ -843,7 +840,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
   CTextureInfo textureRadioOnFocus, textureRadioOnNoFocus;
   CTextureInfo textureRadioOffFocus, textureRadioOffNoFocus;
   CTextureInfo textureRadioOnDisabled, textureRadioOffDisabled;
-  CTextureInfo textureProgressIndicator;
   CTextureInfo textureColorMask, textureColorDisabledMask;
 
   GUIINFO::CGUIInfoLabel texturePath;
@@ -904,8 +900,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
 
   int focusPosition = 0;
   int scrollTime = 200;
-  int timeBlocks = 36;
-  int rulerUnit = 12;
   bool useControlCoords = false;
   bool renderFocusedLast = false;
 
@@ -1135,9 +1129,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
     scrollValue = alwaysScroll ? CGUIControl::ALWAYS : CGUIControl::NEVER;
 
   XMLUtils::GetBoolean(pControlNode, "pulseonselect", bPulse);
-  XMLUtils::GetInt(pControlNode, "timeblocks", timeBlocks);
-  XMLUtils::GetInt(pControlNode, "rulerunit", rulerUnit);
-  GetTexture(pControlNode, "progresstexture", textureProgressIndicator);
 
   GetInfoTexture(pControlNode, "imagepath", texture, texturePath, parentID);
 
@@ -1549,19 +1540,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       wcontrol->SetClickActions(clickActions);
       wcontrol->SetFocusActions(focusActions);
       wcontrol->SetUnFocusActions(unfocusActions);
-
-      break;
-    }
-    case CGUIControl::GUICONTAINER_EPGGRID:
-    {
-      CGUIEPGGridContainer* epgGridContainer =
-          new CGUIEPGGridContainer(parentID, id, posX, posY, width, height, orientation, scrollTime,
-                                   preloadItems, timeBlocks, rulerUnit, textureProgressIndicator);
-      control = epgGridContainer;
-      epgGridContainer->LoadLayout(pControlNode);
-      epgGridContainer->SetRenderOffset(offset);
-      epgGridContainer->SetType(viewType, viewLabel);
-      epgGridContainer->SetPageControl(pageControl);
 
       break;
     }

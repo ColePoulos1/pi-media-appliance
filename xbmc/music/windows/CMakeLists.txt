@@ -1,15 +1,7 @@
-set(SOURCES GUIWindowMusicBase.cpp
-            GUIWindowMusicNav.cpp
-            GUIWindowMusicPlaylist.cpp
-            GUIWindowMusicPlaylistEditor.cpp
-            GUIWindowVisualisation.cpp
+set(SOURCES GUIWindowVisualisation.cpp
             MusicFileItemListModifier.cpp)
 
-set(HEADERS GUIWindowMusicBase.h
-            GUIWindowMusicNav.h
-            GUIWindowMusicPlaylist.h
-            GUIWindowMusicPlaylistEditor.h
-            GUIWindowVisualisation.h
+set(HEADERS GUIWindowVisualisation.h
             MusicFileItemListModifier.h)
 
 core_add_library(music_windows)

@@ -203,26 +203,6 @@ bool CEventLog::Execute(const std::string& eventPtrIdentifier)
   return itEvent->second->Execute();
 }
 
-void CEventLog::ShowFullEventLog(EventLevel level /* = EventLevel::Basic */, bool includeHigherLevels /* = true */)
-{
-  // put together the path
-  std::string path = "events://";
-  if (level != EventLevel::Basic || !includeHigherLevels)
-  {
-    // add the level to the path
-    path += EventLevelToString(level);
-    // add whether to include higher levels or not to the path
-    if (includeHigherLevels)
-      path += "+";
-  }
-
-  // activate the full eventPtr log window
-  std::vector<std::string> params;
-  params.push_back(path);
-  params.emplace_back("return");
-  CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_EVENT_LOG, params);
-}
-
 void CEventLog::SendMessage(const EventPtr& eventPtr, int message)
 {
   CGUIMessage msg(GUI_MSG_NOTIFY_ALL, 0, 0, message, 0, XFILE::CEventsDirectory::EventToFileItem(eventPtr));

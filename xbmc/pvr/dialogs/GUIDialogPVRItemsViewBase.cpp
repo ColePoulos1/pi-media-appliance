@@ -67,7 +67,6 @@ bool CGUIDialogPVRItemsViewBase::OnAction(const CAction& action)
         return true;
 
       case ACTION_CONTEXT_MENU:
-      case ACTION_MOUSE_RIGHT_CLICK:
         return ContextMenu(m_viewControl.GetSelectedItem());
 
       default:

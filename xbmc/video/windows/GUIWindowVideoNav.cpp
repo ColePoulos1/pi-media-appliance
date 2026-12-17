@@ -24,9 +24,7 @@
 #include "guilib/LocalizeStrings.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
-#include "messaging/ApplicationMessenger.h"
 #include "messaging/helpers/DialogOKHelper.h"
-#include "music/MusicDatabase.h"
 #include "profiles/ProfileManager.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/MediaSettings.h"
@@ -778,25 +776,6 @@ void CGUIWindowVideoNav::GetContextButtons(int itemNumber, CContextButtons &butt
     bool inPlaylists = m_vecItems->IsPath(CUtil::VideoPlaylistsLocation()) ||
                        m_vecItems->IsPath("special://videoplaylists/");
 
-    if (item->HasVideoInfoTag() && item->HasProperty("artist_musicid"))
-      buttons.Add(CONTEXT_BUTTON_GO_TO_ARTIST, 20396);
-
-    if (item->HasVideoInfoTag() && item->HasProperty("album_musicid"))
-      buttons.Add(CONTEXT_BUTTON_GO_TO_ALBUM, 20397);
-
-    if (item->HasVideoInfoTag() && !item->GetVideoInfoTag()->m_strAlbum.empty() &&
-        !item->GetVideoInfoTag()->m_artist.empty()                              &&
-        !item->GetVideoInfoTag()->m_strTitle.empty())
-    {
-      CMusicDatabase database;
-      database.Open();
-      if (database.GetSongByArtistAndAlbumAndTitle(StringUtils::Join(item->GetVideoInfoTag()->m_artist, CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator),
-                                                   item->GetVideoInfoTag()->m_strAlbum,
-                                                   item->GetVideoInfoTag()->m_strTitle) > -1)
-      {
-        buttons.Add(CONTEXT_BUTTON_PLAY_OTHER, 20398);
-      }
-    }
     if (!item->IsParentFolder())
     {
       ADDON::ScraperPtr info;
@@ -910,36 +889,6 @@ bool CGUIWindowVideoNav::OnContextButton(int itemNumber, CONTEXT_BUTTON button)
           CGUIDialogVideoInfo::ChooseAndManageVideoItemArtwork(m_vecItems->Get(itemNumber))};
       Refresh();
       return result;
-    }
-  case CONTEXT_BUTTON_GO_TO_ARTIST:
-    {
-      std::string strPath;
-      strPath = StringUtils::Format("musicdb://artists/{}/",
-                                    item->GetProperty("artist_musicid").asInteger());
-      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_MUSIC_NAV, strPath);
-      return true;
-    }
-  case CONTEXT_BUTTON_GO_TO_ALBUM:
-    {
-      std::string strPath;
-      strPath = StringUtils::Format("musicdb://albums/{}/",
-                                    item->GetProperty("album_musicid").asInteger());
-      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_MUSIC_NAV, strPath);
-      return true;
-    }
-  case CONTEXT_BUTTON_PLAY_OTHER:
-    {
-      CMusicDatabase database;
-      database.Open();
-      CSong song;
-      if (database.GetSong(database.GetSongByArtistAndAlbumAndTitle(StringUtils::Join(m_vecItems->Get(itemNumber)->GetVideoInfoTag()->m_artist, CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator),m_vecItems->Get(itemNumber)->GetVideoInfoTag()->m_strAlbum,
-                                                                        m_vecItems->Get(itemNumber)->GetVideoInfoTag()->m_strTitle),
-                                                                        song))
-      {
-        CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_PLAY, 0, 0,
-                                                   static_cast<void*>(new CFileItem(song)));
-      }
-      return true;
     }
   case CONTEXT_BUTTON_SCAN_TO_LIBRARY:
     CGUIDialogVideoInfo::ShowFor(*item);

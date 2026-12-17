@@ -71,7 +71,7 @@ bool CGUIWindowLoginScreen::OnMessage(CGUIMessage& message)
         int iAction = message.GetParam1();
 
         // iItem is checked for validity inside these routines
-        if (iAction == ACTION_CONTEXT_MENU || iAction == ACTION_MOUSE_RIGHT_CLICK)
+        if (iAction == ACTION_CONTEXT_MENU)
         {
           int iItem = m_viewControl.GetSelectedItem();
           bool bResult = OnPopupMenu(m_viewControl.GetSelectedItem());

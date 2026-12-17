@@ -458,23 +458,14 @@
         <setting id="audiocds.encoder" type="addon" label="621" help="36287">
           <requirement>HAS_CDDA_RIPPER</requirement>
           <level>3</level>
-          <default>audioencoder.kodi.builtin.aac</default>
+          <default></default>
           <constraints>
+            <allowempty>true</allowempty>
             <addontype>kodi.audioencoder</addontype>
           </constraints>
           <control type="button" format="addon">
             <show more="true" details="true">installed</show>
           </control>
-        </setting>
-        <setting id="audiocds.settings" parent="audiocds.encoder" type="action" label="21417" help="37025">
-          <requirement>HAS_CDDA_RIPPER</requirement>
-          <level>3</level>
-          <dependencies>
-            <dependency type="enable">
-              <condition on="property" name="AddonHasSettings" setting="audiocds.encoder" />
-            </dependency>
-          </dependencies>
-          <control type="button" format="action" />
         </setting>
         <setting id="audiocds.ejectonrip" type="boolean" label="14099" help="36291">
           <requirement>HAS_CDDA_RIPPER</requirement>
@@ -958,14 +949,6 @@
           <level>1</level>
           <control type="button" format="action" />
         </setting>
-        <setting id="source.music" type="action" label="14243" help="39006">
-          <level>1</level>
-          <control type="button" format="action" />
-        </setting>
-        <setting id="source.pictures" type="action" label="14244" help="39007">
-          <level>1</level>
-          <control type="button" format="action" />
-        </setting>
       </group>
       <group id="2" label="14236">
         <setting id="videolibrary.updateonstartup" type="boolean" label="14245" help="36146">
@@ -1443,7 +1426,7 @@
         </setting>
         <setting id="musiclibrary.albumsscraper" type="addon" label="20193" help="36257">
           <level>1</level>
-          <default>metadata.generic.albums</default>
+          <default>metadata.local</default>
           <constraints>
             <addontype>xbmc.metadata.scraper.albums</addontype>
           </constraints>
@@ -1453,7 +1436,7 @@
         </setting>
         <setting id="musiclibrary.artistsscraper" type="addon" label="20194" help="36258">
           <level>1</level>
-          <default>metadata.generic.artists</default>
+          <default>metadata.local</default>
           <constraints>
             <addontype>xbmc.metadata.scraper.artists</addontype>
           </constraints>
@@ -1677,14 +1660,14 @@
       <group id="1">
         <setting id="scrapers.moviesdefault" type="addon" label="21413" help="36198">
           <level>4</level>
-          <default>metadata.themoviedb.org.python</default>
+          <default>metadata.local</default>
           <constraints>
             <addontype>xbmc.metadata.scraper.movies</addontype>
           </constraints>
         </setting>
         <setting id="scrapers.tvshowsdefault" type="addon" label="21414" help="36199">
           <level>4</level>
-          <default>metadata.tvshows.themoviedb.org.python</default>
+          <default>metadata.local</default>
           <constraints>
             <addontype>xbmc.metadata.scraper.tvshows</addontype>
           </constraints>
@@ -2284,8 +2267,9 @@
         </setting>
         <setting id="services.webskin" type="addon" label="199" help="36332">
           <level>1</level>
-          <default>webinterface.default</default>
+          <default></default>
           <constraints>
+            <allowempty>true</allowempty>
             <addontype>xbmc.webinterface</addontype>
           </constraints>
           <control type="button" format="addon">
@@ -3680,7 +3664,7 @@
       <group id="1" label="16000">
         <setting id="general.addonupdates" type="integer" label="36605" help="36611">
           <level>0</level>
-          <default>0</default>
+          <default>2</default>
           <constraints>
             <options>
               <option label="36606">0</option> <!-- AUTO_UPDATES_ON -->
@@ -3782,15 +3766,6 @@
             <dependency type="enable" setting="eventlog.enabled" operator="is">true</dependency>
           </dependencies>
           <control type="toggle" />
-        </setting>
-        <setting id="eventlog.show" type="action" label="14114" help="36431">
-          <level>1</level>
-          <dependencies>
-            <dependency type="enable" setting="eventlog.enabled" operator="is">true</dependency>
-          </dependencies>
-          <control type="button" format="action">
-            <hidevalue>true</hidevalue>
-          </control>
         </setting>
       </group>
     </category>
@@ -3963,13 +3938,6 @@
           <control type="button" format="addon">
             <show more="true" details="true">installed</show>
           </control>
-        </setting>
-        <setting id="lookandfeel.skinsettings" type="action" parent="lookandfeel.skin" label="14261" help="36104">
-          <level>0</level>
-          <dependencies>
-            <dependency type="enable" on="property" name="AddonHasSettings" setting="lookandfeel.skin" />
-          </dependencies>
-          <control type="button" format="action" />
         </setting>
         <setting id="lookandfeel.skintheme" type="string" parent="lookandfeel.skin" label="15111" help="36105">
           <level>1</level>

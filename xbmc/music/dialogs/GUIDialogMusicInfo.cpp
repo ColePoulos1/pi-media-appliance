@@ -32,7 +32,6 @@
 #include "music/dialogs/GUIDialogSongInfo.h"
 #include "music/infoscanner/MusicInfoScanner.h"
 #include "music/tags/MusicInfoTag.h"
-#include "music/windows/GUIWindowMusicBase.h"
 #include "profiles/ProfileManager.h"
 #include "settings/MediaSourceSettings.h"
 #include "settings/Settings.h"
@@ -1018,23 +1017,10 @@ void CGUIDialogMusicInfo::ShowFor(CFileItem* pItem)
   else
     return; // nothing to do
 
-
-  CGUIDialogMusicInfo *pDlgMusicInfo = CServiceBroker::GetGUI()->GetWindowManager().
-	  GetWindow<CGUIDialogMusicInfo>(WINDOW_DIALOG_MUSIC_INFO);
-    if (pDlgMusicInfo)
-    {
-      if (pDlgMusicInfo->SetItem(&musicitem))
-      {
-        pDlgMusicInfo->Open();
-        if (pItem->GetMusicInfoTag()->GetType() == MediaTypeAlbum &&
-          pDlgMusicInfo->HasUpdatedUserrating())
-        {
-          auto window = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIWindowMusicBase>(WINDOW_MUSIC_NAV);
-          if (window)
-            window->RefreshContent("albums");
-        }
-      }
-    }
+  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogMusicInfo>(
+      WINDOW_DIALOG_MUSIC_INFO);
+  if (dialog && dialog->SetItem(&musicitem))
+    dialog->Open();
 }
 
 void CGUIDialogMusicInfo::OnPlayItem(const std::shared_ptr<CFileItem>& item)

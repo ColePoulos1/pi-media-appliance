@@ -30,7 +30,6 @@
 #include "pvr/channels/PVRChannelGroups.h"
 #include "pvr/channels/PVRChannelGroupsContainer.h"
 #include "pvr/epg/EpgInfoTag.h"
-#include "pvr/windows/GUIWindowPVRBase.h"
 #include "settings/Settings.h"
 #include "utils/Variant.h"
 #include "utils/log.h"
@@ -198,38 +197,6 @@ void CPVRGUIActionsChannels::DeregisterChannelNumberInputHandler(
 void CPVRGUIActionsChannels::Notify(const PVRChannelNumberInputChangedEvent& event)
 {
   m_events.Publish(event);
-}
-
-bool CPVRGUIActionsChannels::HideChannel(const CFileItem& item) const
-{
-  const auto groupMember = item.GetPVRChannelGroupMemberInfoTag();
-
-  if (!groupMember)
-    return false;
-
-  const auto channel = groupMember->Channel();
-
-  if (!CGUIDialogYesNo::ShowAndGetInput(
-          CVariant{19054}, // "Hide channel"
-          CVariant{19039}, // "Are you sure you want to hide this channel?"
-          CVariant{""}, CVariant{channel->ChannelName()}))
-    return false;
-
-  if (!CServiceBroker::GetPVRManager()
-           .ChannelGroups()
-           ->GetGroupAll(channel->IsRadio())
-           ->RemoveFromGroup(groupMember))
-    return false;
-
-  CGUIWindowPVRBase* pvrWindow =
-      dynamic_cast<CGUIWindowPVRBase*>(CServiceBroker::GetGUI()->GetWindowManager().GetWindow(
-          CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow()));
-  if (pvrWindow)
-    pvrWindow->DoRefresh();
-  else
-    CLog::LogF(LOGERROR, "Called on non-pvr window. No refresh possible.");
-
-  return true;
 }
 
 bool CPVRGUIActionsChannels::StartChannelScan()

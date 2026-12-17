@@ -4,7 +4,6 @@
     <keyboard>
       <play_pause>Playpause</play_pause>
       <play_pause mod="longpress">Info</play_pause>
-      <f2>ActivateWindow(TVGuide)</f2>
       <f3>ActivateWindow(Home)</f3>
       <f4>ContextMenu</f4>
       <f4 mod="longpress">Menu</f4>
@@ -29,11 +28,8 @@
   </Global>
   <Home>
     <keyboard>
-      <backspace>ActivateWindow(FavouritesBrowser)</backspace>
       <backspace mod="longpress">ActivateWindow(ShutdownMenu)</backspace>
-      <browser_back>ActivateWindow(FavouritesBrowser)</browser_back>
       <browser_back mod="longpress">ActivateWindow(ShutdownMenu)</browser_back>
-      <escape>ActivateWindow(FavouritesBrowser)</escape>
       <escape mod="longpress">ActivateWindow(ShutdownMenu)</escape>
     </keyboard>
   </Home>
@@ -182,20 +178,6 @@
       <f7>Close</f7>
     </keyboard>
   </PVROSDChannels>
-  <TVChannels>
-    <keyboard>
-      <zero>Number0</zero>
-      <one>Number1</one>
-      <two>Number2</two>
-      <three>Number3</three>
-      <four>Number4</four>
-      <five>Number5</five>
-      <six>Number6</six>
-      <seven>Number7</seven>
-      <eight>Number8</eight>
-      <nine>Number9</nine>
-    </keyboard>
-  </TVChannels>
   <PVRChannelGuide>
     <keyboard>
       <zero>Number0</zero>
@@ -210,34 +192,6 @@
       <nine>Number9</nine>
     </keyboard>
   </PVRChannelGuide>
-  <TVGuide>
-    <keyboard>
-      <zero>Number0</zero>
-      <one>Number1</one>
-      <two>Number2</two>
-      <three>Number3</three>
-      <four>Number4</four>
-      <five>Number5</five>
-      <six>Number6</six>
-      <seven>Number7</seven>
-      <eight>Number8</eight>
-      <nine>Number9</nine>
-    </keyboard>
-  </TVGuide>
-  <RadioChannels>
-    <keyboard>
-      <zero>Number0</zero>
-      <one>Number1</one>
-      <two>Number2</two>
-      <three>Number3</three>
-      <four>Number4</four>
-      <five>Number5</five>
-      <six>Number6</six>
-      <seven>Number7</seven>
-      <eight>Number8</eight>
-      <nine>Number9</nine>
-    </keyboard>
-  </RadioChannels>
   <FullscreenLiveTV>
     <keyboard>
       <return>OSD</return>
@@ -266,10 +220,4 @@
       <enter mod="longpress">Info</enter>
     </keyboard>
   </SlideShow>
-  <FileManager>
-    <keyboard>
-      <right mod="longpress">Highlight</right>
-      <left mod="longpress">Highlight</left>
-    </keyboard>
-  </FileManager>
 </keymap>

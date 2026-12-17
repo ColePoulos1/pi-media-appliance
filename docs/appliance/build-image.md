@@ -2,6 +2,12 @@
 
 The repository skill builds a matched flash image and LibreELEC update from a committed appliance revision and LibreELEC `6209f5a3b067c45fbf527286dd84ee483294b46a`. It uses the upstream Jammy builder with two CPUs and 6 GiB RAM for the long compilation. Specify a local Linux builder or an SSH account and address. These commands run as the ordinary build user **on the chosen host**. [Build skill](../../.agents/skills/build-pi-image/SKILL.md)
 
+## What ships on the Pi
+
+The Pi reads SMB and NFS shares and mounts local drives. It no longer exports drives over Samba. The build keeps CEC input, Bluetooth audio, Wi-Fi, Avahi discovery, the HTTP and TCP remote interfaces, and Python for LibreELEC network settings. Kodi uses local NFO metadata and the appliance catalog. Bundled add-ons ship through image updates.
+
+The recipe omits the stock web interface, add-on repositories, joystick add-on, DVB tuner firmware, VPN tools, speech synthesis and several Python add-on dependencies. It disables Kodi's optical drive, Blu-ray, UPnP, AirPlay, AirTunes and MySQL options. Only `--test-ssh` builds include GDB for crash backtraces. Verification checks the shared SYSTEM payload for required clients and unexpected packages in both build modes.
+
 ## Before starting
 
 - Verify the checkout contains the intended appliance commit and the current network overlay. The fork’s product branch is `appliance`. A new feature build can select its own committed branch. The launcher archives the checked-out Git revision.

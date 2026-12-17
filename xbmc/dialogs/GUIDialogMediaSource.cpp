@@ -22,7 +22,6 @@
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "input/actions/ActionIDs.h"
-#include "music/windows/GUIWindowMusicBase.h"
 #include "pvr/recordings/PVRRecordingsPath.h"
 #include "settings/MediaSourceSettings.h"
 #include "settings/Settings.h"
@@ -143,7 +142,7 @@ bool CGUIDialogMediaSource::ShowAndAddMediaSource(const std::string &type)
     if (dialog->m_paths->Size() > 0)
       share.m_strThumbnailImage = dialog->m_paths->Get(0)->GetArt("thumb");
     CMediaSourceSettings::GetInstance().AddShare(type, share);
-    OnMediaSourceChanged(type, "", share);
+    OnMediaSourceChanged(type, share);
   }
   dialog->m_paths->Clear();
   return confirmed;
@@ -185,7 +184,7 @@ bool CGUIDialogMediaSource::ShowAndEditMediaSource(const std::string &type, cons
     newShare.FromNameAndPaths(type, strName, dialog->GetPaths());
     CMediaSourceSettings::GetInstance().UpdateShare(type, strOldName, newShare);
 
-    OnMediaSourceChanged(type, strOldName, newShare);
+    OnMediaSourceChanged(type, newShare);
   }
   dialog->m_paths->Clear();
   return confirmed;
@@ -214,7 +213,7 @@ std::string CGUIDialogMediaSource::GetUniqueMediaSourceName()
   return strName;
 }
 
-void CGUIDialogMediaSource::OnMediaSourceChanged(const std::string& type, const std::string& oldName, const CMediaSource& share)
+void CGUIDialogMediaSource::OnMediaSourceChanged(const std::string& type, const CMediaSource& share)
 {
   // Processing once media source added/edited - library scraping and scanning
   if (!StringUtils::StartsWithNoCase(share.strPath, "rss://") &&
@@ -224,8 +223,6 @@ void CGUIDialogMediaSource::OnMediaSourceChanged(const std::string& type, const 
     if (type == "video" && !URIUtils::IsLiveTV(share.strPath))
       // Assign content to a path, refresh scraper information optionally start a scan
       CGUIWindowVideoBase::OnAssignContent(share.strPath);
-    else if (type == "music")
-      CGUIWindowMusicBase::OnAssignContent(oldName, share);
   }
 }
 

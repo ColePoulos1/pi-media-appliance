@@ -10,10 +10,8 @@ set(SOURCES AddonBuiltins.cpp
             PictureBuiltins.cpp
             PlayerBuiltins.cpp
             ProfileBuiltins.cpp
-            PVRBuiltins.cpp
             SkinBuiltins.cpp
-            SystemBuiltins.cpp
-            WeatherBuiltins.cpp)
+            SystemBuiltins.cpp)
 
 set(HEADERS AddonBuiltins.h
             AndroidBuiltins.h
@@ -28,10 +26,8 @@ set(HEADERS AddonBuiltins.h
             PictureBuiltins.h
             PlayerBuiltins.h
             ProfileBuiltins.h
-            PVRBuiltins.h
             SkinBuiltins.h
-            SystemBuiltins.h
-            WeatherBuiltins.h)
+            SystemBuiltins.h)
 
 if(CORE_SYSTEM_NAME STREQUAL android)
   list(APPEND SOURCES AndroidBuiltins.cpp)

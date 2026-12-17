@@ -1,11 +1,9 @@
-set(SOURCES GUIDialogInfoProviderSettings.cpp
-            GUIDialogMusicInfo.cpp
+set(SOURCES GUIDialogMusicInfo.cpp
             GUIDialogMusicOSD.cpp
             GUIDialogSongInfo.cpp
             GUIDialogVisualisationPresetList.cpp)
 
-set(HEADERS GUIDialogInfoProviderSettings.h
-            GUIDialogMusicInfo.h
+set(HEADERS GUIDialogMusicInfo.h
             GUIDialogMusicOSD.h
             GUIDialogSongInfo.h
             GUIDialogVisualisationPresetList.h)

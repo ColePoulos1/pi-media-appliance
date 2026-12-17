@@ -1285,18 +1285,9 @@ bool CGUIAddonWindow::OnMessage(CGUIMessage& message)
             if (CBOnClick)
               return CBOnClick(m_clientHandle, iControl);
           }
-          else if (controlClicked->IsContainer() &&
-                   (message.GetParam1() == ACTION_MOUSE_RIGHT_CLICK ||
-                    message.GetParam1() == ACTION_CONTEXT_MENU))
-          {
-            if (CBOnAction)
-            {
-              // Check addon want to handle right click for a context menu, if
-              // not used from addon becomes "GetContextButtons(...)" called.
-              if (CBOnAction(m_clientHandle, ADDON_ACTION_CONTEXT_MENU))
-                return true;
-            }
-          }
+          else if (controlClicked->IsContainer() && message.GetParam1() == ACTION_CONTEXT_MENU &&
+                   CBOnAction && CBOnAction(m_clientHandle, ADDON_ACTION_CONTEXT_MENU))
+            return true;
         }
       }
     }

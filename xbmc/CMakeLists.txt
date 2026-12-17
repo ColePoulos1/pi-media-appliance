@@ -2,7 +2,6 @@ set(SOURCES AutoSwitch.cpp
             BackgroundInfoLoader.cpp
             ContextMenuItem.cpp
             ContextMenuManager.cpp
-            ContextMenus.cpp
             CueDocument.cpp
             DatabaseManager.cpp
             DbUrl.cpp
@@ -37,7 +36,6 @@ set(HEADERS AutoSwitch.h
             CompileInfo.h
             ContextMenuItem.h
             ContextMenuManager.h
-            ContextMenus.h
             CueDocument.h
             DatabaseManager.h
             DbUrl.h

@@ -164,8 +164,6 @@ bool CGUIWindowFullScreen::OnAction(const CAction &action)
         CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_PVR_OSD_CHANNELS);
       else if (item.HasVideoInfoTag())
         CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_VIDEO_PLAYLIST);
-      else if (item.HasMusicInfoTag())
-        CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_MUSIC_PLAYLIST);
     }
     return true;
     break;
@@ -264,11 +262,6 @@ bool CGUIWindowFullScreen::OnMessage(CGUIMessage& message)
 EVENT_RESULT CGUIWindowFullScreen::OnMouseEvent(const CPoint& point,
                                                 const MOUSE::CMouseEvent& event)
 {
-  if (event.m_id == ACTION_MOUSE_RIGHT_CLICK)
-  { // no control found to absorb this click - go back to GUI
-    OnAction(CAction(ACTION_SHOW_GUI));
-    return EVENT_RESULT_HANDLED;
-  }
   if (event.m_id == ACTION_MOUSE_WHEEL_UP)
   {
     return g_application.OnAction(CAction(ACTION_ANALOG_SEEK_FORWARD, 0.5f)) ? EVENT_RESULT_HANDLED : EVENT_RESULT_UNHANDLED;

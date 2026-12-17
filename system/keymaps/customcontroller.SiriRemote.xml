@@ -19,8 +19,6 @@
 <!--    </customcontroller>                                                                       -->
 
 <!-- Note that the action can be a built-in function.                                            -->
-<!--            eg <button id="6">ActivateWindow(FavouritesBrowser)</button>                     -->
-<!-- would bring up Favourites when the button with the id of 6 is press. In this case, "Menu"   -->
 
 <!--                                                                                             -->
 <!--  Button Ids:                                                                                -->
@@ -61,11 +59,6 @@
       <!-- Apple TV remote iPhone/iPad channel down --> <button id="28">ChannelDown</button>
     </customcontroller>
   </global>
-  <Home>
-    <customcontroller name="SiriRemote">
-      <button id="6">ActivateWindow(FavouritesBrowser)</button>
-    </customcontroller>
-  </Home>
   <FullscreenVideo>
     <customcontroller name="SiriRemote">
       <button id="1">VolumeUp</button>

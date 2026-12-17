@@ -95,17 +95,10 @@ void CProfileManager::Initialize(const std::shared_ptr<CSettings>& settings)
     OnSettingsLoaded();
 
   m_settings->GetSettingsManager()->RegisterSettingsHandler(this);
-
-  std::set<std::string> settingSet = {
-    CSettings::SETTING_EVENTLOG_SHOW
-  };
-
-  m_settings->GetSettingsManager()->RegisterCallback(this, settingSet);
 }
 
 void CProfileManager::Uninitialize()
 {
-  m_settings->GetSettingsManager()->UnregisterCallback(this);
   m_settings->GetSettingsManager()->UnregisterSettingsHandler(this);
 }
 
@@ -725,16 +718,6 @@ std::string CProfileManager::GetUserDataItem(const std::string& strFile) const
 CEventLog& CProfileManager::GetEventLog()
 {
   return m_eventLogs->GetEventLog(GetCurrentProfileId());
-}
-
-void CProfileManager::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
-{
-  if (setting == nullptr)
-    return;
-
-  const std::string& settingId = setting->GetId();
-  if (settingId == CSettings::SETTING_EVENTLOG_SHOW)
-    GetEventLog().ShowFullEventLog();
 }
 
 void CProfileManager::SetCurrentProfileId(unsigned int profileId)

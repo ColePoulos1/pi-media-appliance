@@ -51,8 +51,7 @@ CPVRGUIActionListener::CPVRGUIActionListener()
       this,
       {CSettings::SETTING_PVRPARENTAL_ENABLED, CSettings::SETTING_PVRMANAGER_RESETDB,
        CSettings::SETTING_EPG_RESETEPG, CSettings::SETTING_PVRMANAGER_ADDONS,
-       CSettings::SETTING_PVRMANAGER_CLIENTPRIORITIES, CSettings::SETTING_PVRMANAGER_CHANNELMANAGER,
-       CSettings::SETTING_PVRMANAGER_GROUPMANAGER, CSettings::SETTING_PVRMANAGER_CHANNELSCAN,
+       CSettings::SETTING_PVRMANAGER_CHANNELSCAN,
        CSettings::SETTING_PVRMENU_SEARCHICONS, CSettings::SETTING_PVRCLIENT_MENUHOOK,
        CSettings::SETTING_EPG_PAST_DAYSTODISPLAY, CSettings::SETTING_EPG_FUTURE_DAYSTODISPLAY});
 }
@@ -363,39 +362,6 @@ void CPVRGUIActionListener::OnSettingAction(const std::shared_ptr<const CSetting
   else if (settingId == CSettings::SETTING_EPG_RESETEPG)
   {
     CServiceBroker::GetPVRManager().Get<PVR::GUI::Database>().ResetDatabase(true);
-  }
-  else if (settingId == CSettings::SETTING_PVRMANAGER_CLIENTPRIORITIES)
-  {
-    if (CServiceBroker::GetPVRManager().IsStarted())
-    {
-      CGUIDialog* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetDialog(
-          WINDOW_DIALOG_PVR_CLIENT_PRIORITIES);
-      if (dialog)
-      {
-        dialog->Open();
-        CServiceBroker::GetPVRManager().ChannelGroups()->UpdateFromClients({});
-      }
-    }
-  }
-  else if (settingId == CSettings::SETTING_PVRMANAGER_CHANNELMANAGER)
-  {
-    if (CServiceBroker::GetPVRManager().IsStarted())
-    {
-      CGUIDialog* dialog =
-          CServiceBroker::GetGUI()->GetWindowManager().GetDialog(WINDOW_DIALOG_PVR_CHANNEL_MANAGER);
-      if (dialog)
-        dialog->Open();
-    }
-  }
-  else if (settingId == CSettings::SETTING_PVRMANAGER_GROUPMANAGER)
-  {
-    if (CServiceBroker::GetPVRManager().IsStarted())
-    {
-      CGUIDialog* dialog =
-          CServiceBroker::GetGUI()->GetWindowManager().GetDialog(WINDOW_DIALOG_PVR_GROUP_MANAGER);
-      if (dialog)
-        dialog->Open();
-    }
   }
   else if (settingId == CSettings::SETTING_PVRMANAGER_CHANNELSCAN)
   {

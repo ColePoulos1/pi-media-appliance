@@ -129,8 +129,7 @@ bool CGUIDialogSubtitles::OnMessage(CGUIMessage& message)
     bool selectAction = (message.GetParam1() == ACTION_SELECT_ITEM ||
                          message.GetParam1() == ACTION_MOUSE_LEFT_CLICK);
 
-    bool contextMenuAction = (message.GetParam1() == ACTION_CONTEXT_MENU ||
-                              message.GetParam1() == ACTION_MOUSE_RIGHT_CLICK);
+    bool contextMenuAction = message.GetParam1() == ACTION_CONTEXT_MENU;
 
     if (selectAction && iControl == CONTROL_SUBLIST)
     {

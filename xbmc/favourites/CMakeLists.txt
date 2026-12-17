@@ -1,15 +1,7 @@
-set(SOURCES ContextMenus.cpp
-            GUIViewStateFavourites.cpp
-            GUIWindowFavourites.cpp
-            FavouritesService.cpp
-            FavouritesURL.cpp
-            FavouritesUtils.cpp)
+set(SOURCES FavouritesService.cpp
+            FavouritesURL.cpp)
 
-set(HEADERS ContextMenus.h
-            GUIViewStateFavourites.h
-            GUIWindowFavourites.h
-            FavouritesService.h
-            FavouritesURL.h
-            FavouritesUtils.h)
+set(HEADERS FavouritesService.h
+            FavouritesURL.h)
 
 core_add_library(favourites)

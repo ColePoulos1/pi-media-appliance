@@ -1,9 +1,7 @@
-set(SOURCES GUIWindowWeather.cpp
-            WeatherJob.cpp
+set(SOURCES WeatherJob.cpp
             WeatherManager.cpp)
 
-set(HEADERS GUIWindowWeather.h
-            WeatherJob.h
+set(HEADERS WeatherJob.h
             WeatherManager.h)
 
 core_add_library(weather)

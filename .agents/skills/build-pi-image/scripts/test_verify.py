@@ -7,10 +7,26 @@ import tarfile
 import tempfile
 import unittest
 
-from verify import partitions, verify_image
+from verify import check_packages, partitions, verify_image
+
+
+APPLIANCE_FILES = {
+    "usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
+    "usr/share/kodi/addons/metadata.local/addon.xml", "usr/share/kodi/addons/metadata.local/local.xml",
+    "usr/lib/systemd/system/avahi-daemon.service", "usr/lib/systemd/system/connman.service",
+    "usr/lib/systemd/system/iwd.service", "usr/lib/systemd/system/udevil-mount@.service",
+}
 
 
 class ImageVerification(unittest.TestCase):
+    def test_package_selection(self):
+        with self.assertRaisesRegex(ValueError, "libsmbclient"):
+            check_packages(APPLIANCE_FILES - {"usr/lib/libsmbclient.so"}, False)
+        for path in ("usr/sbin/smbd", "usr/bin/gdb", "usr/share/kodi/addons/skin.estuary/xml/Settings.xml",
+                     "usr/share/kodi/addons/webinterface.default/addon.xml"):
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Unexpected"):
+                check_packages(APPLIANCE_FILES | {path}, False)
+
     def test_partitions(self):
         mbr = bytearray(512)
         mbr[510:] = b"\x55\xaa"
@@ -39,6 +55,7 @@ class ImageVerification(unittest.TestCase):
             settings = "usr/share/kodi/system/"
             addons = "usr/share/kodi/addons/"
             for path, data in {
+                **dict.fromkeys(APPLIANCE_FILES, b"fixture"),
                 "usr/lib/systemd/system/sshd.service":
                     b"[Unit]\nConditionKernelCommandLine=|ssh\n[Service]\n"
                     b"ExecStartPre=/usr/bin/ssh-keygen -A\nExecStart=/usr/sbin/sshd -D $SSH_ARGS\n",
@@ -63,6 +80,7 @@ class ImageVerification(unittest.TestCase):
             public = job / "fixture.pub"
             public.write_bytes(b"ssh-ed25519 fixture-only\n")
             if ssh:
+                (tree / "usr/bin/gdb").write_bytes(b"debugger")
                 wants = tree / "usr/lib/systemd/system/multi-user.target.wants"
                 wants.mkdir()
                 (wants / "sshd.service").symlink_to("../sshd.service")

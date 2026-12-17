@@ -44,11 +44,9 @@
 #include "settings/lib/Setting.h"
 #include "storage/MediaManager.h"
 #include "utils/JobManager.h"
-#include "utils/RecentlyAddedJob.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
-#include "utils/log.h"
 #include "video/AppliancePlayback.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoScanner.h"
@@ -59,7 +57,6 @@
 
 #include <algorithm>
 #include <array>
-#include <mutex>
 #include <optional>
 #include <utility>
 
@@ -314,7 +311,6 @@ struct CatalogResult : public CGUIListItem
 
 CGUIWindowHome::CGUIWindowHome(void) : CGUIWindow(WINDOW_HOME, "Home.xml")
 {
-  m_updateRA = (Audio | Video | Totals);
   m_loadType = KEEP_IN_MEMORY;
 
   CServiceBroker::GetFavouritesService().Events().Subscribe(this, &CGUIWindowHome::OnFavoritesUpdated);
@@ -428,13 +424,6 @@ void CGUIWindowHome::RestoreBrowseFocus()
 
 void CGUIWindowHome::OnInitWindow()
 {
-  // for shared databases (ie mysql) always force an update on return to home
-  // this is a temporary solution until remote announcements can be delivered
-  if (StringUtils::EqualsNoCase(CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_databaseVideo.type, "mysql") ||
-      StringUtils::EqualsNoCase(CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_databaseMusic.type, "mysql") )
-    m_updateRA = (Audio | Video | Totals);
-  AddRecentlyAddedJobs( m_updateRA );
-
   const bool setupComplete = KODI::APPLIANCE::IsSetupComplete();
   SetProperty("ApplianceSetupComplete", setupComplete);
   SetProperty("ApplianceNetworkSettings", HasNetworkSettings());
@@ -1602,92 +1591,18 @@ void CGUIWindowHome::StartImport(std::vector<std::string> folders,
 }
 
 void CGUIWindowHome::Announce(ANNOUNCEMENT::AnnouncementFlag flag,
-                              const std::string& sender,
+                              const std::string& /*sender*/,
                               const std::string& message,
                               const CVariant& data)
 {
-  int ra_flag = 0;
-
-  CLog::Log(LOGDEBUG, LOGANNOUNCE, "GOT ANNOUNCEMENT, type: {}, from {}, message {}",
-            AnnouncementFlagToString(flag), sender, message);
-
-  // we are only interested in library changes
-  if ((flag & (ANNOUNCEMENT::VideoLibrary | ANNOUNCEMENT::AudioLibrary)) == 0)
+  if (!(flag & ANNOUNCEMENT::VideoLibrary) || message == "OnScanStarted" ||
+      message == "OnCleanStarted" || (data.isMember("transaction") && data["transaction"].asBoolean()))
     return;
 
-  if (data.isMember("transaction") && data["transaction"].asBoolean())
-    return;
-
-  if (message == "OnScanStarted" || message == "OnCleanStarted")
-    return;
-
-  bool onUpdate = message == "OnUpdate";
-  // always update Totals except on an OnUpdate with no playcount update
-  if (!onUpdate || data.isMember("playcount"))
-    ra_flag |= Totals;
-
-  // always update the full list except on an OnUpdate
-  if (!onUpdate)
-  {
-    if (flag & ANNOUNCEMENT::VideoLibrary)
-      ra_flag |= Video;
-    else if (flag & ANNOUNCEMENT::AudioLibrary)
-      ra_flag |= Audio;
-  }
-
-  CGUIMessage reload(GUI_MSG_NOTIFY_ALL, GetID(), 0, GUI_MSG_REFRESH_THUMBS, ra_flag);
+  // Rebind the appliance shelves on the GUI thread after library changes.
+  CGUIMessage reload(GUI_MSG_NOTIFY_ALL, GetID(), 0, GUI_MSG_REFRESH_THUMBS);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(reload, GetID());
 }
-
-void CGUIWindowHome::AddRecentlyAddedJobs(int flag)
-{
-  bool getAJob = false;
-
-  // this block checks to see if another one is running
-  // and keeps track of the flag
-  {
-    std::unique_lock<CCriticalSection> lockMe(*this);
-    if (!m_recentlyAddedRunning)
-    {
-      getAJob = true;
-
-      flag |= m_cumulativeUpdateFlag; // add the flags from previous calls to AddRecentlyAddedJobs
-
-      m_cumulativeUpdateFlag = 0; // now taken care of in flag.
-                                  // reset this since we're going to execute a job
-
-      // we're about to add one so set the indicator
-      if (flag)
-        m_recentlyAddedRunning = true; // this will happen in the if clause below
-    }
-    else
-      // since we're going to skip a job, mark that one came in and ...
-      m_cumulativeUpdateFlag |= flag; // this will be used later
-  }
-
-  if (flag && getAJob)
-    CServiceBroker::GetJobManager()->AddJob(new CRecentlyAddedJob(flag), this);
-
-  m_updateRA = 0;
-}
-
-void CGUIWindowHome::OnJobComplete(unsigned int jobID, bool success, CJob *job)
-{
-  int flag = 0;
-
-  {
-    std::unique_lock<CCriticalSection> lockMe(*this);
-
-    // the job is finished.
-    // did one come in the meantime?
-    flag = m_cumulativeUpdateFlag;
-    m_recentlyAddedRunning = false; /// we're done.
-  }
-
-  if (flag)
-    AddRecentlyAddedJobs(0 /* the flag will be set inside AddRecentlyAddedJobs via m_cumulativeUpdateFlag */ );
-}
-
 
 bool CGUIWindowHome::OnMessage(CGUIMessage& message)
 {
@@ -1793,8 +1708,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         if (sender != TITLE_LIST && !m_shelves.count(sender))
           break;
         const int action = message.GetParam1();
-        const bool favorite = action == ACTION_CONTEXT_MENU || action == ACTION_MOUSE_RIGHT_CLICK;
-        if (!favorite && action != ACTION_SELECT_ITEM && action != ACTION_MOUSE_LEFT_CLICK)
+        const bool context = action == ACTION_CONTEXT_MENU;
+        if (!context && action != ACTION_SELECT_ITEM && action != ACTION_MOUSE_LEFT_CLICK)
           break;
         CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), sender);
         OnMessage(selected);
@@ -1805,7 +1720,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           const auto item = cards.Get(index);
           if (sender != TITLE_LIST)
             m_originShelf = sender;
-          OpenCatalogItem(*item, favorite);
+          OpenCatalogItem(*item, context);
         }
         return true;
       }
@@ -1995,13 +1910,6 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       ShowTitles();
     if (message.GetParam1() == GUI_MSG_WINDOW_RESET || message.GetParam1() == GUI_MSG_REFRESH_THUMBS)
     {
-      int updateRA = (message.GetSenderId() == GetID()) ? message.GetParam2() : (Video | Audio | Totals);
-
-      if (IsActive())
-        AddRecentlyAddedJobs(updateRA);
-      else
-        m_updateRA |= updateRA;
-
       if (message.GetParam1() == GUI_MSG_WINDOW_RESET)
       {
         CancelCatalog();

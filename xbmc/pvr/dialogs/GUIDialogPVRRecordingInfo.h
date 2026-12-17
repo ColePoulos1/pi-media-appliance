@@ -28,7 +28,6 @@ public:
   void SetRecording(const CFileItem& item);
 
 private:
-  bool OnClickButtonFind(const CGUIMessage& message);
   bool OnClickButtonOK(const CGUIMessage& message);
   bool OnClickButtonPlay(const CGUIMessage& message);
 

@@ -196,14 +196,7 @@ bool CPartyModeManager::Enable(PartyModeContext context /*= PARTYMODECONTEXT_MUS
   Play(0);
 
   pDialog->Close();
-  // open now playing window
-  if (StringUtils::EqualsNoCase(m_type, "songs"))
-  {
-    if (CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() != WINDOW_MUSIC_PLAYLIST)
-      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_MUSIC_PLAYLIST);
-  }
 
-  // done
   m_bEnabled = true;
   Announce();
   return true;

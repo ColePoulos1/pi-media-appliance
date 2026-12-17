@@ -1,6 +1,4 @@
-set(SOURCES GUIEPGGridContainer.cpp
-            GUIEPGGridContainerModel.cpp
-            PVRGUIActionListener.cpp
+set(SOURCES PVRGUIActionListener.cpp
             PVRGUIActionsChannels.cpp
             PVRGUIActionsClients.cpp
             PVRGUIActionsDatabase.cpp
@@ -15,9 +13,7 @@ set(SOURCES GUIEPGGridContainer.cpp
             PVRGUIChannelNavigator.cpp
             PVRGUIProgressHandler.cpp)
 
-set(HEADERS GUIEPGGridContainer.h
-            GUIEPGGridContainerModel.h
-            PVRGUIActionListener.h
+set(HEADERS PVRGUIActionListener.h
             PVRGUIActionsChannels.h
             PVRGUIActionsClients.h
             PVRGUIActionsDatabase.h

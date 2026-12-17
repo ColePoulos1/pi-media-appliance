@@ -72,3 +72,140 @@
 -    cp squashfs-tools/mksquashfs ${TOOLCHAIN}/bin
 +    cp squashfs-tools/mksquashfs squashfs-tools/unsquashfs ${TOOLCHAIN}/bin
  }
+diff --git a/packages/network/samba/package.mk b/packages/network/samba/package.mk
+--- a/packages/network/samba/package.mk
++++ b/packages/network/samba/package.mk
+@@ -9,5 +9,5 @@ PKG_LICENSE="GPLv3+"
+ PKG_SITE="https://www.samba.org"
+ PKG_URL="https://download.samba.org/pub/samba/stable/${PKG_NAME}-${PKG_VERSION}.tar.gz"
+-PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3 readline talloc wsdd2 zlib"
++PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3 readline talloc zlib"
+ PKG_NEED_UNPACK="$(get_pkg_directory heimdal) $(get_pkg_directory e2fsprogs)"
+ PKG_LONGDESC="A free SMB / CIFS fileserver and client."
+@@ -170,8 +170,4 @@ post_makeinstall_target() {
+   rm -rf ${INSTALL}/usr/lib64
+
+-  mkdir -p ${INSTALL}/usr/lib/samba
+-    cp ${PKG_DIR}/scripts/samba-config ${INSTALL}/usr/lib/samba
+-    cp ${PKG_DIR}/scripts/samba-autoshare ${INSTALL}/usr/lib/samba
+-
+   if find_file_path config/smb.conf; then
+     mkdir -p ${INSTALL}/etc/samba
+@@ -200,6 +196,4 @@ post_makeinstall_target() {
+
+ post_install() {
+-  enable_service samba-config.service
+-
+   if [ "${SAMBA_SERVER}" = "yes" ]; then
+     enable_service nmbd.service
+diff --git a/packages/network/samba/system.d/samba-config.service b/packages/network/samba/system.d/samba-config.service
+deleted file mode 100644
+--- a/packages/network/samba/system.d/samba-config.service
++++ /dev/null
+@@ -1,10 +0,0 @@
+-[Unit]
+-Description=Samba Configuration
+-DefaultDependencies=false
+-After=basic.target
+-
+-[Service]
+-Type=oneshot
+-RemainAfterExit=yes
+-ExecStart=/usr/lib/samba/samba-config
+-StartLimitInterval=0
+diff --git a/packages/sysutils/udevil/system.d/udevil-mount@.service b/packages/sysutils/udevil/system.d/udevil-mount@.service
+--- a/packages/sysutils/udevil/system.d/udevil-mount@.service
++++ b/packages/sysutils/udevil/system.d/udevil-mount@.service
+@@ -6,5 +6,3 @@ Type=oneshot
+ ExecStart=-/usr/bin/udevil --mount %I
+ ExecStop=-/usr/bin/udevil --umount %I
+-ExecStartPost=-/usr/lib/samba/samba-autoshare
+-ExecStopPost=-/usr/lib/samba/samba-autoshare
+ RemainAfterExit=yes
+diff --git a/packages/virtual/debug/package.mk b/packages/virtual/debug/package.mk
+--- a/packages/virtual/debug/package.mk
++++ b/packages/virtual/debug/package.mk
+@@ -7,8 +7,13 @@ PKG_LICENSE="GPL"
+ PKG_SITE="http://www.openelec.tv"
+ PKG_URL=""
+-PKG_DEPENDS_TARGET="toolchain gdb edid-decode memtester strace kmsxx"
++PKG_DEPENDS_TARGET="toolchain edid-decode memtester strace kmsxx"
+ PKG_SECTION="virtual"
+ PKG_LONGDESC="debug is a Metapackage for installing debugging tools"
+
++# kodi.sh can include crash backtraces on field-test images.
++if [ -f /job-tools/test-ssh.pub ]; then
++  PKG_DEPENDS_TARGET+=" gdb"
++fi
++
+ # configure GPU drivers and dependencies:
+   get_graphicdrivers
+diff --git a/packages/virtual/mediacenter/package.mk b/packages/virtual/mediacenter/package.mk
+--- a/packages/virtual/mediacenter/package.mk
++++ b/packages/virtual/mediacenter/package.mk
+@@ -19,12 +19,4 @@ if [ "${MEDIACENTER}" = "kodi" ]; then
+   done
+
+-# python-based tool for kodi management
+-  PKG_DEPENDS_TARGET+=" texturecache.py"
+-
+-# some python stuff needed for various addons
+-  PKG_DEPENDS_TARGET="${PKG_DEPENDS_TARGET} Pillow \
+-                                          simplejson \
+-                                          pycryptodome"
+-
+ # settings addon
+   if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
+diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/options
+--- a/projects/RPi/devices/RPi5/options
++++ b/projects/RPi/devices/RPi5/options
+@@ -9,6 +9,21 @@
+     NOOBS_SUPPORTED_MODELS='"Pi 5"'
+
+-  # additional Firmware to use (dvb-firmware, misc-firmware, wlan-firmware)
+-    FIRMWARE="${FIRMWARE} rpi-eeprom flashrom"
++  # Keep board and wireless firmware. Omit external DVB tuners.
++    FIRMWARE="${FIRMWARE/dvb-firmware/} rpi-eeprom flashrom"
++
++  # The appliance plays files and streams through Kodi. Keep the SMB/NFS
++  # clients, HTTP remote, Avahi, Bluetooth audio and CEC input.
++    SAMBA_SERVER="no"
++    OPENVPN_SUPPORT="no"
++    WIREGUARD_SUPPORT="no"
++    ESPEAK_SUPPORT="no"
++    JOYSTICK_SUPPORT="no"
++    KODI_OPTICAL_SUPPORT="no"
++    KODI_BLURAY_SUPPORT="no"
++    KODI_DVDCSS_SUPPORT="no"
++    KODI_UPNP_SUPPORT="no"
++    KODI_AIRPLAY_SUPPORT="no"
++    KODI_AIRTUNES_SUPPORT="no"
++    KODI_MYSQL_SUPPORT="none"
+
+   # set the addon project
+diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/package.mk
+--- a/packages/mediacenter/kodi/package.mk
++++ b/packages/mediacenter/kodi/package.mk
+@@ -318,6 +318,5 @@ post_makeinstall_target() {
+ post_makeinstall_target() {
+   mkdir -p ${INSTALL}/.noinstall
+     mv ${INSTALL}/usr/share/kodi/addons/skin.estuary \
+-       ${INSTALL}/usr/share/kodi/addons/service.xbmc.versioncheck \
+        ${INSTALL}/.noinstall
+
+@@ -376,9 +375,4 @@ post_makeinstall_target() {
+     ln -sf /usr/bin/pastekodi ${INSTALL}/usr/bin/pastecrash
+
+-  mkdir -p ${INSTALL}/usr/share/kodi/addons
+-    cp -R ${PKG_DIR}/config/repository.libreelec.tv ${INSTALL}/usr/share/kodi/addons
+-    sed -e "s|@ADDON_URL@|${ADDON_URL}|g" -i ${INSTALL}/usr/share/kodi/addons/repository.libreelec.tv/addon.xml
+-    sed -e "s|@ADDON_VERSION@|${ADDON_VERSION}|g" -i ${INSTALL}/usr/share/kodi/addons/repository.libreelec.tv/addon.xml
+-
+   mkdir -p ${INSTALL}/usr/share/kodi/config
+
+@@ -420,5 +414,3 @@ post_makeinstall_target() {
+   ADDON_MANIFEST=${INSTALL}/usr/share/kodi/system/addon-manifest.xml
+-  xmlstarlet ed -L -d "/addons/addon[text()='service.xbmc.versioncheck']" ${ADDON_MANIFEST}
+-  xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "repository.libreelec.tv" ${ADDON_MANIFEST}
+   if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
+     xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "${DISTRO_PKG_SETTINGS_ID}" ${ADDON_MANIFEST}

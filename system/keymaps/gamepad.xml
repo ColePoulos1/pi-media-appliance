@@ -12,8 +12,6 @@
 <!-- not used in the current window's section.                                            -->
 <!--                                                                                      -->
 <!-- Actions can be built-in functions.                                                   -->
-<!--  eg <B>ActivateWindow(Music)</B>                                                     -->
-<!-- would automatically go to Music on the press of the B button.                        -->
 <!--                                                                                      -->
 <!--                                                                                      -->
 <!-- An empty action removes the corresponding mapping from default and parent keymaps.   -->
@@ -45,28 +43,6 @@
       <rightthumbstickdown>VolumeDown</rightthumbstickdown>
     </gamepad>
   </global>
-  <FileManager>
-    <gamepad>
-      <Y>Highlight</Y>
-    </gamepad>
-  </FileManager>
-  <MusicPlaylist>
-    <gamepad>
-      <Y>Delete</Y>
-      <black>Back</black>
-    </gamepad>
-  </MusicPlaylist>
-  <MusicPlaylistEditor>
-    <gamepad>
-      <Y>Queue</Y>
-    </gamepad>
-  </MusicPlaylistEditor>
-  <Music>
-    <gamepad>
-      <Y>Queue</Y>
-      <black>Playlist</black>
-    </gamepad>
-  </Music>
   <FullscreenVideo>
     <gamepad>
       <A>Pause</A>
@@ -280,11 +256,6 @@
       <white>Back</white>
     </gamepad>
   </ContextMenu>
-  <Programs>
-    <gamepad>
-      <black>info</black>
-    </gamepad>
-  </Programs>
   <NumericInput>
     <gamepad>
       <B>BackSpace</B>

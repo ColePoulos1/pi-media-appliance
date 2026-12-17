@@ -1,6 +1,5 @@
 set(SOURCES Album.cpp
             Artist.cpp
-            ContextMenus.cpp
             GUIViewStateMusic.cpp
             MusicDatabase.cpp
             MusicDbUrl.cpp
@@ -13,7 +12,6 @@ set(SOURCES Album.cpp
 
 set(HEADERS Album.h
             Artist.h
-            ContextMenus.h
             GUIViewStateMusic.h
             MusicDatabase.h
             MusicDbUrl.h

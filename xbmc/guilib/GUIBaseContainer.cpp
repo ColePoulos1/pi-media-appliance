@@ -778,17 +778,13 @@ bool CGUIBaseContainer::OnMouseOver(const CPoint &point)
 
 EVENT_RESULT CGUIBaseContainer::OnMouseEvent(const CPoint& point, const MOUSE::CMouseEvent& event)
 {
-  if (event.m_id == ACTION_MOUSE_LEFT_CLICK ||
-      event.m_id == ACTION_MOUSE_DOUBLE_CLICK ||
-      event.m_id == ACTION_MOUSE_RIGHT_CLICK)
+  if (event.m_id == ACTION_MOUSE_LEFT_CLICK || event.m_id == ACTION_MOUSE_DOUBLE_CLICK)
   {
     // Cancel touch
     m_waitForScrollEnd = false;
-    int select = GetSelectedItem();
     if (SelectItemFromPoint(point - CPoint(m_posX, m_posY)))
     {
-      if (event.m_id != ACTION_MOUSE_RIGHT_CLICK || select == GetSelectedItem())
-        OnClick(event.m_id);
+      OnClick(event.m_id);
       return EVENT_RESULT_HANDLED;
     }
   }
@@ -893,11 +889,6 @@ bool CGUIBaseContainer::OnClick(int actionID)
     CGUIListItemLayout *focusedLayout = GetFocusedLayout();
     if (focusedLayout)
       subItem = focusedLayout->GetFocusedItem();
-  }
-  else if (actionID == ACTION_MOUSE_RIGHT_CLICK)
-  {
-    if (OnContextMenu())
-      return true;
   }
   // Don't know what to do, so send to our parent window.
   CGUIMessage msg(GUI_MSG_CLICKED, GetID(), GetParentID(), actionID, subItem);

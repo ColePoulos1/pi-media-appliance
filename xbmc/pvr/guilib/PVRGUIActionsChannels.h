@@ -77,13 +77,6 @@ public:
   void Notify(const PVRChannelNumberInputChangedEvent& event);
 
   /*!
-   * @brief Hide a channel, always showing a confirmation dialog.
-   * @param item containing a channel or an epg tag.
-   * @return true on success, false otherwise.
-   */
-  bool HideChannel(const CFileItem& item) const;
-
-  /*!
    * @brief Open a selection dialog and start a channel scan on the selected client.
    * @return true on success, false otherwise.
    */

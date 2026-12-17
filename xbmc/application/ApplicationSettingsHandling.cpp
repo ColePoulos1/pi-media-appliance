@@ -9,9 +9,6 @@
 #include "ApplicationSettingsHandling.h"
 
 #include "ServiceBroker.h"
-#include "addons/AddonManager.h"
-#include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationPowerHandling.h"
@@ -48,7 +45,6 @@ void CApplicationSettingsHandling::RegisterSettings()
 
   settingsMgr->RegisterCallback(this, {CSettings::SETTING_AUDIOOUTPUT_PASSTHROUGH,
                                        CSettings::SETTING_LOOKANDFEEL_SKIN,
-                                       CSettings::SETTING_LOOKANDFEEL_SKINSETTINGS,
                                        CSettings::SETTING_LOOKANDFEEL_FONT,
                                        CSettings::SETTING_LOOKANDFEEL_SKINTHEME,
                                        CSettings::SETTING_LOOKANDFEEL_SKINCOLORS,
@@ -61,15 +57,12 @@ void CApplicationSettingsHandling::RegisterSettings()
                                        CSettings::SETTING_SCREENSAVER_MODE,
                                        CSettings::SETTING_SCREENSAVER_PREVIEW,
                                        CSettings::SETTING_SCREENSAVER_SETTINGS,
-                                       CSettings::SETTING_AUDIOCDS_SETTINGS,
                                        CSettings::SETTING_VIDEOSCREEN_GUICALIBRATION,
                                        CSettings::SETTING_VIDEOSCREEN_TESTPATTERN,
                                        CSettings::SETTING_VIDEOPLAYER_USEMEDIACODEC,
                                        CSettings::SETTING_VIDEOPLAYER_USEMEDIACODECSURFACE,
                                        CSettings::SETTING_AUDIOOUTPUT_VOLUMESTEPS,
                                        CSettings::SETTING_SOURCE_VIDEOS,
-                                       CSettings::SETTING_SOURCE_MUSIC,
-                                       CSettings::SETTING_SOURCE_PICTURES,
                                        CSettings::SETTING_VIDEOSCREEN_FAKEFULLSCREEN});
 
   auto& components = CServiceBroker::GetAppComponents();
@@ -146,31 +139,13 @@ void CApplicationSettingsHandling::OnSettingAction(const std::shared_ptr<const C
     return;
 
   const std::string& settingId = setting->GetId();
-  if (settingId == CSettings::SETTING_LOOKANDFEEL_SKINSETTINGS)
-    CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_SKIN_SETTINGS);
-  else if (settingId == CSettings::SETTING_AUDIOCDS_SETTINGS)
-  {
-    ADDON::AddonPtr addon;
-    if (CServiceBroker::GetAddonMgr().GetAddon(
-            CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
-                CSettings::SETTING_AUDIOCDS_ENCODER),
-            addon, ADDON::AddonType::AUDIOENCODER, ADDON::OnlyEnabled::CHOICE_YES))
-      CGUIDialogAddonSettings::ShowForAddon(addon);
-  }
-  else if (settingId == CSettings::SETTING_VIDEOSCREEN_GUICALIBRATION)
+  if (settingId == CSettings::SETTING_VIDEOSCREEN_GUICALIBRATION)
     CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_SCREEN_CALIBRATION);
   else if (settingId == CSettings::SETTING_SOURCE_VIDEOS)
   {
     std::vector<std::string> params{"library://video/files.xml", "return"};
     CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_VIDEO_NAV, params);
   }
-  else if (settingId == CSettings::SETTING_SOURCE_MUSIC)
-  {
-    std::vector<std::string> params{"library://music/files.xml", "return"};
-    CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_MUSIC_NAV, params);
-  }
-  else if (settingId == CSettings::SETTING_SOURCE_PICTURES)
-    CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_PICTURES);
 }
 
 bool CApplicationSettingsHandling::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,

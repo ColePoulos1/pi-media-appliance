@@ -73,16 +73,6 @@
 						<label>$LOCALIZE[24999]</label>
 						<visible>Control.IsEnabled(8)</visible>
 					</control>
-					<control type="button" id="9">
-						<description>Check for repository updates</description>
-						<include>MediaMenuItemsCommon</include>
-						<label>$LOCALIZE[24034]</label>
-					</control>
-					<control type="button" id="5">
-						<description>Addon settings</description>
-						<include>MediaMenuItemsCommon</include>
-						<label>$LOCALIZE[10004]</label>
-					</control>
 					<include>MediaMenuNowPlaying</include>
 				</control>
 			</control>

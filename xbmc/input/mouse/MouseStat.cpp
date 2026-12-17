@@ -58,8 +58,6 @@ void CMouseStat::HandleEvent(const XBMC_Event& newEvent)
   {
     if (newEvent.button.button == XBMC_BUTTON_LEFT)
       m_mouseState.button[MOUSE_LEFT_BUTTON] = true;
-    if (newEvent.button.button == XBMC_BUTTON_RIGHT)
-      m_mouseState.button[MOUSE_RIGHT_BUTTON] = true;
     if (newEvent.button.button == XBMC_BUTTON_MIDDLE)
       m_mouseState.button[MOUSE_MIDDLE_BUTTON] = true;
     if (newEvent.button.button == XBMC_BUTTON_X1)
@@ -79,8 +77,6 @@ void CMouseStat::HandleEvent(const XBMC_Event& newEvent)
   {
     if (newEvent.button.button == XBMC_BUTTON_LEFT)
       m_mouseState.button[MOUSE_LEFT_BUTTON] = false;
-    if (newEvent.button.button == XBMC_BUTTON_RIGHT)
-      m_mouseState.button[MOUSE_RIGHT_BUTTON] = false;
     if (newEvent.button.button == XBMC_BUTTON_MIDDLE)
       m_mouseState.button[MOUSE_MIDDLE_BUTTON] = false;
     if (newEvent.button.button == XBMC_BUTTON_X1)
@@ -186,24 +182,6 @@ void CMouseStat::HandleEvent(const XBMC_Event& newEvent)
           break;
       }
     }
-    else if (m_hold[MOUSE_RIGHT_BUTTON] != HoldAction::NONE)
-    {
-      switch (m_hold[MOUSE_RIGHT_BUTTON])
-      {
-        case HoldAction::DRAG:
-          m_Key = KEY_MOUSE_RDRAG;
-          break;
-        case HoldAction::DRAG_START:
-          m_Key = KEY_MOUSE_RDRAG_START;
-          break;
-        case HoldAction::DRAG_END:
-          m_Key = KEY_MOUSE_RDRAG_END;
-          break;
-        default:
-          break;
-      }
-    }
-
     // dz is +1 on wheel up and -1 on wheel down
     else if (m_mouseState.dz > 0)
       m_Key = KEY_MOUSE_WHEEL_UP;

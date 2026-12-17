@@ -76,12 +76,6 @@
 			<return mod="longpress">Enter</return>
 		</keyboard>
 	</VirtualKeyboard>
-	<FileManager>
-		<keyboard>
-			<right mod="longpress">Highlight</right>
-			<left mod="longpress">Highlight</left>
-		</keyboard>
-	</FileManager>
 	<FullscreenVideo>
 		<keyboard>
 			<escape>ActivateWindow(videobookmarks)</escape>
@@ -137,7 +131,6 @@
 			<home>ActivateWindow(Home)</home>
 			<escape mod="longpress">fullscreen</escape>
 			<home mod="longpress">fullscreen</home>
-			<return mod="longpress">ActivateWindow(MusicPlaylist)</return>
 			<rightbracket>Addon.Default.OpenSettings(xbmc.player.musicviz)</rightbracket>
 			<c>Addon.Default.OpenSettings(xbmc.player.musicviz)</c>
 			<rightbracket mod="longpress">ActivateWindow(VisualisationPresetList)</rightbracket>
@@ -306,15 +299,6 @@
 			<c>Back</c>
 		</keyboard>
 	</MusicInformation>
-	<MusicPlaylist>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-			<return mod="longpress">back</return>
-		</keyboard>
-	</MusicPlaylist>
 	<SongInformation>
 		<keyboard>
 			<escape>back</escape>
@@ -368,11 +352,6 @@
 			<x mod="longpress">ActivateWindow(Teletext)</x>
 		</keyboard>
 	</FullscreenLiveTV>
-	<TVGuide>
-		<keyboard>
-			<return mod="longpress">Record</return>
-		</keyboard>
-	</TVGuide>
 	<FullscreenRadio>
 		<keyboard>
 			<rightbracket>ActivateWindow(PVROSDChannels)</rightbracket>
@@ -437,140 +416,4 @@
 			<home mod="longpress">fullscreen</home>
 		</keyboard>
 	</addonbrowser>
-	<filemanager>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</filemanager>
-	<interfacesettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</interfacesettings>
-	<systeminfo>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</systeminfo>
-	<eventlog>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</eventlog>
-	<playersettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</playersettings>
-	<mediasettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</mediasettings>
-	<pvrsettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</pvrsettings>
-	<servicesettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</servicesettings>
-	<gamesettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</gamesettings>
-	<profiles>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</profiles>
-	<systemsettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</systemsettings>
-	<music>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</music>
-	<pictures>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</pictures>
-	<skinsettings>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</skinsettings>
-	<musicplaylisteditor>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</musicplaylisteditor>
-	<games>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</games>
-	<programs>
-		<keyboard>
-			<escape>ActivateWindow(Home)</escape>
-			<home>ActivateWindow(Home)</home>
-			<escape mod="longpress">fullscreen</escape>
-			<home mod="longpress">fullscreen</home>
-		</keyboard>
-	</programs>
 	</keymap>

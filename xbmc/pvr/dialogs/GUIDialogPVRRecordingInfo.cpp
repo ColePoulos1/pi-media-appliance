@@ -12,12 +12,10 @@
 #include "ServiceBroker.h"
 #include "guilib/GUIMessage.h"
 #include "pvr/PVRManager.h"
-#include "pvr/guilib/PVRGUIActionsEPG.h"
 #include "pvr/guilib/PVRGUIRecordingsPlayActionProcessor.h"
 
 using namespace PVR;
 
-#define CONTROL_BTN_FIND 4
 #define CONTROL_BTN_OK 7
 #define CONTROL_BTN_PLAY_RECORDING 8
 
@@ -31,7 +29,7 @@ bool CGUIDialogPVRRecordingInfo::OnMessage(CGUIMessage& message)
   switch (message.GetMessage())
   {
     case GUI_MSG_CLICKED:
-      return OnClickButtonOK(message) || OnClickButtonPlay(message) || OnClickButtonFind(message);
+      return OnClickButtonOK(message) || OnClickButtonPlay(message);
   }
 
   return CGUIDialog::OnMessage(message);
@@ -65,23 +63,6 @@ bool CGUIDialogPVRRecordingInfo::OnClickButtonPlay(const CGUIMessage& message)
       if (proc.UserCancelled())
         Open();
     }
-
-    bReturn = true;
-  }
-
-  return bReturn;
-}
-
-bool CGUIDialogPVRRecordingInfo::OnClickButtonFind(const CGUIMessage& message)
-{
-  bool bReturn = false;
-
-  if (message.GetSenderId() == CONTROL_BTN_FIND)
-  {
-    Close();
-
-    if (m_recordItem)
-      CServiceBroker::GetPVRManager().Get<PVR::GUI::EPG>().FindSimilar(*m_recordItem);
 
     bReturn = true;
   }

@@ -11,7 +11,6 @@ set(SOURCES Addon.cpp
             AddonVersion.cpp
             AudioDecoder.cpp
             ContextMenuAddon.cpp
-            ContextMenus.cpp
             ExtsMimeSupportList.cpp
             FontResource.cpp
             FilesystemInstaller.cpp
@@ -47,7 +46,6 @@ set(HEADERS Addon.h
             AddonVersion.h
             AudioDecoder.h
             ContextMenuAddon.h
-            ContextMenus.h
             ExtsMimeSupportList.h
             FilesystemInstaller.h
             FontResource.h

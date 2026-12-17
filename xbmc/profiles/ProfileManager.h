@@ -9,7 +9,6 @@
 #pragma once
 
 #include "profiles/Profile.h"
-#include "settings/lib/ISettingCallback.h"
 #include "settings/lib/ISettingsHandler.h"
 #include "threads/CriticalSection.h"
 
@@ -22,8 +21,7 @@ class CEventLogManager;
 class CSettings;
 class TiXmlNode;
 
-class CProfileManager : protected ISettingsHandler,
-                         protected ISettingCallback
+class CProfileManager : protected ISettingsHandler
 {
 public:
   CProfileManager();
@@ -188,10 +186,6 @@ public:
 
   // Event log access
   CEventLog &GetEventLog();
-
-protected:
-  // implementation of ISettingCallback
-  void OnSettingAction(const std::shared_ptr<const CSetting>& setting) override;
 
 private:
   /*! \brief Set the current profile id and update the special://profile path

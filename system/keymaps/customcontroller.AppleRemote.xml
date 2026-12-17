@@ -12,8 +12,6 @@
 <!-- not used in the current window's section.                                            -->
 <!--                                                                                      -->
 <!-- Actions can be built-in functions.                                                   -->
-<!--  eg <button id="6">ActivateWindow(Music)</button>                                    -->
-<!-- would automatically go to Music on the press of the "Menu" button.                   -->
 <!--                                                                                      -->
 <!--                                                                                      -->
 <!-- An empty action removes the corresponding mapping from default and parent keymaps.   -->
@@ -91,7 +89,6 @@
   </global>
   <Home>
     <customcontroller name="AppleRemote">
-      <button id="6">ActivateWindow(FavouritesBrowser)</button>
       <button id="8">ActivateWindow(shutdownmenu)</button>
     </customcontroller>
   </Home>

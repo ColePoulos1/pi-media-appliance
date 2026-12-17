@@ -74,7 +74,6 @@ bool CDialogGameSaves::OnMessage(CGUIMessage& message)
           break;
         }
         case ACTION_CONTEXT_MENU:
-        case ACTION_MOUSE_RIGHT_CLICK:
         {
           int selectedItem = m_viewControl->GetSelectedItem();
           if (selectedItem >= 0 && selectedItem < m_vecList->Size())

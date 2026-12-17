@@ -23,7 +23,7 @@ namespace PVR
 bool CPVRGUIActionsUtils::HasInfoForItem(const CFileItem& item) const
 {
   return item.HasPVRRecordingInfoTag() || item.HasPVRChannelInfoTag() ||
-         item.HasPVRTimerInfoTag() || item.HasEPGSearchFilter();
+         item.HasPVRTimerInfoTag();
 }
 
 bool CPVRGUIActionsUtils::OnInfo(const CFileItem& item)
@@ -35,10 +35,6 @@ bool CPVRGUIActionsUtils::OnInfo(const CFileItem& item)
   else if (item.HasPVRChannelInfoTag() || item.HasPVRTimerInfoTag())
   {
     return CServiceBroker::GetPVRManager().Get<PVR::GUI::EPG>().ShowEPGInfo(item);
-  }
-  else if (item.HasEPGSearchFilter())
-  {
-    return CServiceBroker::GetPVRManager().Get<PVR::GUI::EPG>().EditSavedSearch(item);
   }
   return false;
 }

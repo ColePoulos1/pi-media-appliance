@@ -1,7 +1,6 @@
 set(SOURCES ExifParse.cpp
             GUIDialogPictureInfo.cpp
             GUIViewStatePictures.cpp
-            GUIWindowPictures.cpp
             GUIWindowSlideShow.cpp
             IptcParse.cpp
             JpegParse.cpp
@@ -18,7 +17,6 @@ set(SOURCES ExifParse.cpp
 set(HEADERS interfaces/ISlideShowDelegate.h
             GUIDialogPictureInfo.h
             GUIViewStatePictures.h
-            GUIWindowPictures.h
             GUIWindowSlideShow.h
             Picture.h
             PictureFolderImageFileLoader.h

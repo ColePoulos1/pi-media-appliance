@@ -15,7 +15,6 @@
 #include "pvr/PVRManager.h"
 #include "pvr/addons/PVRClient.h"
 #include "pvr/epg/EpgInfoTag.h"
-#include "pvr/guilib/PVRGUIActionsEPG.h"
 #include "pvr/guilib/PVRGUIActionsPlayback.h"
 #include "pvr/guilib/PVRGUIActionsTimers.h"
 #include "pvr/guilib/PVRGUIRecordingsPlayActionProcessor.h"
@@ -27,7 +26,6 @@
 
 using namespace PVR;
 
-#define CONTROL_BTN_FIND 4
 #define CONTROL_BTN_SWITCH 5
 #define CONTROL_BTN_RECORD 6
 #define CONTROL_BTN_OK 7
@@ -163,27 +161,13 @@ bool CGUIDialogPVRGuideInfo::OnClickButtonPlay(const CGUIMessage& message)
   return bReturn;
 }
 
-bool CGUIDialogPVRGuideInfo::OnClickButtonFind(const CGUIMessage& message)
-{
-  bool bReturn = false;
-
-  if (message.GetSenderId() == CONTROL_BTN_FIND)
-  {
-    Close();
-    if (m_progItem)
-      return CServiceBroker::GetPVRManager().Get<PVR::GUI::EPG>().FindSimilar(*m_progItem);
-  }
-
-  return bReturn;
-}
-
 bool CGUIDialogPVRGuideInfo::OnMessage(CGUIMessage& message)
 {
   switch (message.GetMessage())
   {
     case GUI_MSG_CLICKED:
       return OnClickButtonOK(message) || OnClickButtonRecord(message) ||
-             OnClickButtonPlay(message) || OnClickButtonFind(message) ||
+             OnClickButtonPlay(message) ||
              OnClickButtonAddTimer(message) || OnClickButtonSetReminder(message);
   }
 

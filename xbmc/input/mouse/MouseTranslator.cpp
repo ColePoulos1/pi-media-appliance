@@ -29,7 +29,6 @@ using KeyID = uint32_t;
 
 static const std::map<ActionName, KeyID> MouseKeys = {{"click", KEY_MOUSE_CLICK},
                                                       {"leftclick", KEY_MOUSE_CLICK},
-                                                      {"rightclick", KEY_MOUSE_RIGHTCLICK},
                                                       {"middleclick", KEY_MOUSE_MIDDLECLICK},
                                                       {"doubleclick", KEY_MOUSE_DOUBLE_CLICK},
                                                       {"longclick", KEY_MOUSE_LONG_CLICK},
@@ -38,10 +37,7 @@ static const std::map<ActionName, KeyID> MouseKeys = {{"click", KEY_MOUSE_CLICK}
                                                       {"mousemove", KEY_MOUSE_MOVE},
                                                       {"mousedrag", KEY_MOUSE_DRAG},
                                                       {"mousedragstart", KEY_MOUSE_DRAG_START},
-                                                      {"mousedragend", KEY_MOUSE_DRAG_END},
-                                                      {"mouserdrag", KEY_MOUSE_RDRAG},
-                                                      {"mouserdragstart", KEY_MOUSE_RDRAG_START},
-                                                      {"mouserdragend", KEY_MOUSE_RDRAG_END}};
+                                                      {"mousedragend", KEY_MOUSE_DRAG_END}};
 
 } // anonymous namespace
 

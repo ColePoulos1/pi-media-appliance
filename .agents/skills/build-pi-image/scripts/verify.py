@@ -55,6 +55,27 @@ def partitions(mbr, length):
     return boot[1] * 512
 
 
+def check_packages(paths, test_ssh):
+    units = "usr/lib/systemd/system/"
+    addons = "usr/share/kodi/addons/"
+    required = {"usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
+                addons + "metadata.local/addon.xml", addons + "metadata.local/local.xml",
+                units + "avahi-daemon.service", units + "connman.service", units + "iwd.service",
+                units + "udevil-mount@.service"}
+    excluded = {"usr/sbin/smbd", "usr/sbin/nmbd", "usr/sbin/wsdd2", "usr/sbin/openvpn",
+                "usr/bin/wg", "usr/bin/espeak-ng", "usr/bin/texturecache.py",
+                units + "samba-config.service", "usr/lib/samba/samba-autoshare",
+                "usr/lib/libbluray.so", "usr/lib/libshairplay.so", "usr/lib/libplist-2.0.so",
+                addons + "skin.estuary/xml/Settings.xml", addons + "skin.estuary/xml/SettingsCategory.xml"}
+    excluded.update(addons + name + "/addon.xml" for name in (
+        "peripheral.joystick", "repository.libreelec.tv", "repository.xbmc.org",
+        "webinterface.default", "resource.images.weathericons.default", "service.xbmc.versioncheck",
+        "metadata.themoviedb.org.python", "script.module.pil", "script.module.pycryptodome"))
+    (required if test_ssh else excluded).add("usr/bin/gdb")
+    require(not required - paths, f"Missing appliance files: {sorted(required - paths)}")
+    require(not excluded & paths, f"Unexpected appliance files: {sorted(excluded & paths)}")
+
+
 def verify_image(target, revision, version, online, evaluation, credential, public=None):
     images = list(target.glob(f"LibreELEC-RPi5.aarch64-*-{version}.img.gz"))
     require(len(images) == 1, "Missing or ambiguous flash image for this build")
@@ -112,6 +133,7 @@ def verify_image(target, revision, version, online, evaluation, credential, publ
         unit = content(units + "sshd.service")
         require((key_path in paths) == (public is not None) and
                 (key_path.encode() in unit) == (public is not None), "Wrong test SSH mode")
+        check_packages(paths, public is not None)
         if public is not None:
             require(content(key_path) == public.read_bytes(), "Wrong test SSH public key")
             require({units + "multi-user.target.wants/sshd.service", "usr/sbin/sshd",

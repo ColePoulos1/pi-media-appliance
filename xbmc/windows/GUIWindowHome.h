@@ -12,7 +12,6 @@
 #include "guilib/GUIWindow.h"
 #include "favourites/FavouritesService.h"
 #include "interfaces/IAnnouncer.h"
-#include "utils/Job.h"
 #include "utils/Variant.h"
 #include "video/ApplianceWatch.h"
 
@@ -22,10 +21,7 @@
 #include <set>
 #include <vector>
 
-class CGUIWindowHome :
-      public CGUIWindow,
-      public ANNOUNCEMENT::IAnnouncer,
-      public IJobCallback
+class CGUIWindowHome : public CGUIWindow, public ANNOUNCEMENT::IAnnouncer
 {
 public:
   CGUIWindowHome(void);
@@ -40,7 +36,6 @@ public:
   bool OnMessage(CGUIMessage& message) override;
   bool OnAction(const CAction &action) override;
 
-  void OnJobComplete(unsigned int jobID, bool success, CJob *job) override;
 private:
   enum class CatalogRequest
   {
@@ -108,10 +103,4 @@ private:
   int m_titleView{0};
   int m_catalogError{0};
   bool m_importing{false};
-
-  int m_updateRA; // flag for which recently added items needs to be queried
-  void AddRecentlyAddedJobs(int flag);
-
-  bool m_recentlyAddedRunning = false;
-  int m_cumulativeUpdateFlag = 0;
 };

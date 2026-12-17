@@ -78,6 +78,15 @@ if [[ $action == start ]]; then
   git -C LibreELEC fetch -q --depth 1 https://github.com/LibreELEC/LibreELEC.tv.git "$le_pin"
   git -C LibreELEC checkout -q --detach "$le_pin"
   recipe=LibreELEC/packages/mediacenter/kodi/package.mk
+  # The fork owns the power binding and omits the stock grid, system info and repositories.
+  kodi_patches=LibreELEC/packages/mediacenter/kodi/patches
+  rm "$kodi_patches/kodi-100.16-remove-sysinfo-battery.patch" \
+     "$kodi_patches/kodi-100.32.add-le-repository-to-officials.patch" \
+     "$kodi_patches/kodi-100.40-estuary-settings-icon.patch" \
+     "$kodi_patches/kodi-100.41-keymaps-change-remote-poweroff-action-to-show-shutdo.patch"
+  # Only the last hunk targets the deleted window. Preserve the online-check changes.
+  sed -i '\|^--- a/xbmc/windows/GUIWindowSystemInfo.cpp$|,$d' \
+    "$kodi_patches/kodi-100.03-disable-online-check.patch"
   digest=$(sha256sum "sources/$archive" | cut -d' ' -f1)
   sed -i -e "s|^PKG_SHA256=.*|PKG_SHA256=\"$digest\"|" \
          -e "s|^PKG_URL=.*|PKG_URL=\"http://127.0.0.1:19753/$archive\"|" "$recipe"

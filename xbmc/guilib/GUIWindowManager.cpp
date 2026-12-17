@@ -21,26 +21,15 @@
 #include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
-#include "events/windows/GUIWindowEventLog.h"
-#include "favourites/GUIWindowFavourites.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
 #include "messaging/ApplicationMessenger.h"
 #include "messaging/helpers/DialogHelper.h"
-#include "music/dialogs/GUIDialogInfoProviderSettings.h"
 #include "music/dialogs/GUIDialogMusicInfo.h"
-#include "music/windows/GUIWindowMusicNav.h"
-#include "music/windows/GUIWindowMusicPlaylist.h"
-#include "music/windows/GUIWindowMusicPlaylistEditor.h"
 #include "music/windows/GUIWindowVisualisation.h"
-#include "pictures/GUIWindowPictures.h"
 #include "pictures/GUIWindowSlideShow.h"
-#include "profiles/windows/GUIWindowSettingsProfile.h"
-#include "programs/GUIWindowPrograms.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
-#include "settings/windows/GUIWindowSettings.h"
-#include "settings/windows/GUIWindowSettingsCategory.h"
 #include "settings/windows/GUIWindowSettingsScreenCalibration.h"
 #include "threads/SingleLock.h"
 #include "utils/StringUtils.h"
@@ -54,9 +43,7 @@
 #include "video/windows/GUIWindowFullScreen.h"
 #include "video/windows/GUIWindowVideoNav.h"
 #include "video/windows/GUIWindowVideoPlaylist.h"
-#include "weather/GUIWindowWeather.h"
 #include "windows/GUIWindowDebugInfo.h"
-#include "windows/GUIWindowFileManager.h"
 #include "windows/GUIWindowHome.h"
 #include "windows/GUIWindowLoginScreen.h"
 #include "windows/GUIWindowPointer.h"
@@ -64,7 +51,6 @@
 #include "windows/GUIWindowScreensaverDim.h"
 #include "windows/GUIWindowSplash.h"
 #include "windows/GUIWindowStartup.h"
-#include "windows/GUIWindowSystemInfo.h"
 
 #include <mutex>
 
@@ -114,23 +100,12 @@
 
 /* PVR related include Files */
 #include "pvr/dialogs/GUIDialogPVRChannelGuide.h"
-#include "pvr/dialogs/GUIDialogPVRChannelManager.h"
 #include "pvr/dialogs/GUIDialogPVRChannelsOSD.h"
-#include "pvr/dialogs/GUIDialogPVRClientPriorities.h"
-#include "pvr/dialogs/GUIDialogPVRGroupManager.h"
-#include "pvr/dialogs/GUIDialogPVRGuideControls.h"
 #include "pvr/dialogs/GUIDialogPVRGuideInfo.h"
-#include "pvr/dialogs/GUIDialogPVRGuideSearch.h"
 #include "pvr/dialogs/GUIDialogPVRRadioRDSInfo.h"
 #include "pvr/dialogs/GUIDialogPVRRecordingInfo.h"
 #include "pvr/dialogs/GUIDialogPVRRecordingSettings.h"
 #include "pvr/dialogs/GUIDialogPVRTimerSettings.h"
-#include "pvr/windows/GUIWindowPVRChannels.h"
-#include "pvr/windows/GUIWindowPVRGuide.h"
-#include "pvr/windows/GUIWindowPVRRecordings.h"
-#include "pvr/windows/GUIWindowPVRSearch.h"
-#include "pvr/windows/GUIWindowPVRTimerRules.h"
-#include "pvr/windows/GUIWindowPVRTimers.h"
 
 #include "video/dialogs/GUIDialogTeletext.h"
 #include "dialogs/GUIDialogSlider.h"
@@ -156,7 +131,6 @@
 #include "games/dialogs/osd/DialogGameVolume.h"
 #include "games/dialogs/osd/DialogInGameSaves.h"
 #include "games/ports/windows/GUIPortWindow.h"
-#include "games/windows/GUIWindowGames.h"
 
 using namespace KODI;
 using namespace PVR;
@@ -185,18 +159,10 @@ void CGUIWindowManager::Initialize()
 void CGUIWindowManager::CreateWindows()
 {
   Add(new CGUIWindowHome);
-  Add(new CGUIWindowPrograms);
-  Add(new CGUIWindowPictures);
-  Add(new CGUIWindowFileManager);
-  Add(new CGUIWindowSettings);
-  Add(new CGUIWindowSystemInfo);
   Add(new CGUIWindowSettingsScreenCalibration);
-  Add(new CGUIWindowSettingsCategory);
   Add(new CGUIWindowVideoNav);
   Add(new CGUIWindowVideoPlaylist);
   Add(new CGUIWindowLoginScreen);
-  Add(new CGUIWindowSettingsProfile);
-  Add(new CGUIWindow(WINDOW_SKIN_SETTINGS, "SkinSettings.xml"));
   Add(new CGUIWindowAddonBrowser);
   Add(new CGUIWindowScreensaverDim);
   Add(new CGUIWindowDebugInfo);
@@ -245,7 +211,6 @@ void CGUIWindowManager::CreateWindows()
 
   Add(new CGUIDialogLibExportSettings);
 
-  Add(new CGUIDialogInfoProviderSettings);
 
 #ifdef HAS_OPTICAL_DRIVE
   Add(new CGUIDialogPlayEject);
@@ -257,36 +222,15 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIDialogMediaFilter);
   Add(new CGUIDialogSubtitles);
 
-  Add(new CGUIWindowMusicPlayList);
-  Add(new CGUIWindowMusicNav);
-  Add(new CGUIWindowMusicPlaylistEditor);
-
-  /* Load PVR related Windows and Dialogs */
+  /* Playback dialogs */
   Add(new CGUIDialogTeletext);
-  Add(new CGUIWindowPVRTVChannels);
-  Add(new CGUIWindowPVRTVRecordings);
-  Add(new CGUIWindowPVRTVGuide);
-  Add(new CGUIWindowPVRTVTimers);
-  Add(new CGUIWindowPVRTVTimerRules);
-  Add(new CGUIWindowPVRTVSearch);
-  Add(new CGUIWindowPVRRadioChannels);
-  Add(new CGUIWindowPVRRadioRecordings);
-  Add(new CGUIWindowPVRRadioGuide);
-  Add(new CGUIWindowPVRRadioTimers);
-  Add(new CGUIWindowPVRRadioTimerRules);
-  Add(new CGUIWindowPVRRadioSearch);
   Add(new CGUIDialogPVRRadioRDSInfo);
   Add(new CGUIDialogPVRGuideInfo);
   Add(new CGUIDialogPVRRecordingInfo);
   Add(new CGUIDialogPVRTimerSettings);
-  Add(new CGUIDialogPVRGroupManager);
-  Add(new CGUIDialogPVRChannelManager);
-  Add(new CGUIDialogPVRGuideSearch);
   Add(new CGUIDialogPVRChannelsOSD);
   Add(new CGUIDialogPVRChannelGuide);
   Add(new CGUIDialogPVRRecordingSettings);
-  Add(new CGUIDialogPVRClientPriorities);
-  Add(new CGUIDialogPVRGuideControls);
 
   Add(new CGUIDialogSelect);
   Add(new CGUIDialogColorPicker);
@@ -305,17 +249,11 @@ void CGUIWindowManager::CreateWindows()
 
   Add(new CGUIDialogVideoOSD);
   Add(new CGUIWindowScreensaver);
-  Add(new CGUIWindowWeather);
   Add(new CGUIWindowStartup);
   Add(new CGUIWindowSplash);
 
-  Add(new CGUIWindowEventLog);
-
-  Add(new CGUIWindowFavourites);
-
   Add(new GAME::CGUIControllerWindow);
   Add(new GAME::CGUIPortWindow);
-  Add(new GAME::CGUIWindowGames);
   Add(new GAME::CDialogGameOSD);
   Add(new GAME::CDialogGameSaves);
   Add(new GAME::CDialogGameVideoFilter);
@@ -333,9 +271,6 @@ bool CGUIWindowManager::DestroyWindows()
   try
   {
     DestroyWindow(WINDOW_SPLASH);
-    DestroyWindow(WINDOW_MUSIC_PLAYLIST);
-    DestroyWindow(WINDOW_MUSIC_PLAYLIST_EDITOR);
-    DestroyWindow(WINDOW_MUSIC_NAV);
     DestroyWindow(WINDOW_DIALOG_MUSIC_INFO);
     DestroyWindow(WINDOW_DIALOG_VIDEO_INFO);
     DestroyWindow(WINDOW_DIALOG_SELECT_VIDEO_EXTRA);
@@ -344,7 +279,6 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_MANAGE_VIDEO_VERSIONS);
     DestroyWindow(WINDOW_VIDEO_PLAYLIST);
     DestroyWindow(WINDOW_VIDEO_NAV);
-    DestroyWindow(WINDOW_FILES);
     DestroyWindow(WINDOW_DIALOG_YES_NO);
     DestroyWindow(WINDOW_DIALOG_PROGRESS);
     DestroyWindow(WINDOW_DIALOG_NUMERIC);
@@ -371,7 +305,6 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_SUBTITLE_OSD_SETTINGS);
     DestroyWindow(WINDOW_DIALOG_VIDEO_BOOKMARKS);
     DestroyWindow(WINDOW_DIALOG_CONTENT_SETTINGS);
-    DestroyWindow(WINDOW_DIALOG_INFOPROVIDER_SETTINGS);
     DestroyWindow(WINDOW_DIALOG_LIBEXPORT_SETTINGS);
     DestroyWindow(WINDOW_DIALOG_SONG_INFO);
     DestroyWindow(WINDOW_DIALOG_SMART_PLAYLIST_EDITOR);
@@ -386,25 +319,10 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_SUBTITLES);
     DestroyWindow(WINDOW_DIALOG_COLOR_PICKER);
 
-    /* Delete PVR related windows and dialogs */
-    DestroyWindow(WINDOW_TV_CHANNELS);
-    DestroyWindow(WINDOW_TV_RECORDINGS);
-    DestroyWindow(WINDOW_TV_GUIDE);
-    DestroyWindow(WINDOW_TV_TIMERS);
-    DestroyWindow(WINDOW_TV_TIMER_RULES);
-    DestroyWindow(WINDOW_TV_SEARCH);
-    DestroyWindow(WINDOW_RADIO_CHANNELS);
-    DestroyWindow(WINDOW_RADIO_RECORDINGS);
-    DestroyWindow(WINDOW_RADIO_GUIDE);
-    DestroyWindow(WINDOW_RADIO_TIMERS);
-    DestroyWindow(WINDOW_RADIO_TIMER_RULES);
-    DestroyWindow(WINDOW_RADIO_SEARCH);
+    /* Playback dialogs */
     DestroyWindow(WINDOW_DIALOG_PVR_GUIDE_INFO);
     DestroyWindow(WINDOW_DIALOG_PVR_RECORDING_INFO);
     DestroyWindow(WINDOW_DIALOG_PVR_TIMER_SETTING);
-    DestroyWindow(WINDOW_DIALOG_PVR_GROUP_MANAGER);
-    DestroyWindow(WINDOW_DIALOG_PVR_CHANNEL_MANAGER);
-    DestroyWindow(WINDOW_DIALOG_PVR_GUIDE_SEARCH);
     DestroyWindow(WINDOW_DIALOG_PVR_CHANNEL_SCAN);
     DestroyWindow(WINDOW_DIALOG_PVR_RADIO_RDS_INFO);
     DestroyWindow(WINDOW_DIALOG_PVR_UPDATE_PROGRESS);
@@ -412,8 +330,6 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_PVR_CHANNEL_GUIDE);
     DestroyWindow(WINDOW_DIALOG_OSD_TELETEXT);
     DestroyWindow(WINDOW_DIALOG_PVR_RECORDING_SETTING);
-    DestroyWindow(WINDOW_DIALOG_PVR_CLIENT_PRIORITIES);
-    DestroyWindow(WINDOW_DIALOG_PVR_GUIDE_CONTROLS);
 
     DestroyWindow(WINDOW_DIALOG_TEXT_VIEWER);
 #ifdef HAS_OPTICAL_DRIVE
@@ -422,23 +338,15 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_STARTUP_ANIM);
     DestroyWindow(WINDOW_LOGIN_SCREEN);
     DestroyWindow(WINDOW_VISUALISATION);
-    DestroyWindow(WINDOW_SETTINGS_MENU);
-    DestroyWindow(WINDOW_SETTINGS_PROFILES);
     DestroyWindow(WINDOW_SCREEN_CALIBRATION);
-    DestroyWindow(WINDOW_SYSTEM_INFORMATION);
     DestroyWindow(WINDOW_SCREENSAVER);
     DestroyWindow(WINDOW_DIALOG_VIDEO_OSD);
     DestroyWindow(WINDOW_SLIDESHOW);
     DestroyWindow(WINDOW_ADDON_BROWSER);
-    DestroyWindow(WINDOW_SKIN_SETTINGS);
 
     DestroyWindow(WINDOW_HOME);
-    DestroyWindow(WINDOW_PROGRAMS);
-    DestroyWindow(WINDOW_PICTURES);
-    DestroyWindow(WINDOW_WEATHER);
     DestroyWindow(WINDOW_DIALOG_GAME_CONTROLLERS);
     DestroyWindow(WINDOW_DIALOG_GAME_PORTS);
-    DestroyWindow(WINDOW_GAMES);
     DestroyWindow(WINDOW_DIALOG_GAME_OSD);
     DestroyWindow(WINDOW_DIALOG_GAME_SAVES);
     DestroyWindow(WINDOW_DIALOG_GAME_VIDEO_FILTER);
@@ -450,21 +358,9 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_GAME_AGENTS);
     DestroyWindow(WINDOW_FULLSCREEN_GAME);
 
-    Remove(WINDOW_SETTINGS_SERVICE);
-    Remove(WINDOW_SETTINGS_MYPVR);
-    Remove(WINDOW_SETTINGS_PLAYER);
-    Remove(WINDOW_SETTINGS_MEDIA);
-    Remove(WINDOW_SETTINGS_INTERFACE);
-    Remove(WINDOW_SETTINGS_MYGAMES);
-    DestroyWindow(WINDOW_SETTINGS_SYSTEM);  // all the settings categories
-
     Remove(WINDOW_DIALOG_KAI_TOAST);
     Remove(WINDOW_DIALOG_SEEK_BAR);
     Remove(WINDOW_DIALOG_VOLUME_BAR);
-
-    DestroyWindow(WINDOW_EVENT_LOG);
-
-    DestroyWindow(WINDOW_FAVOURITES);
 
     DestroyWindow(WINDOW_DIALOG_PERIPHERALS);
     DestroyWindow(WINDOW_DIALOG_PERIPHERAL_SETTINGS);

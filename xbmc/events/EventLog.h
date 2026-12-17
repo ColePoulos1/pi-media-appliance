@@ -49,8 +49,6 @@ public:
   static std::string EventLevelToString(EventLevel level);
   static EventLevel EventLevelFromString(const std::string& level);
 
-  void ShowFullEventLog(EventLevel level = EventLevel::Basic, bool includeHigherLevels = true);
-
 private:
   void SendMessage(const EventPtr& event, int message);
 

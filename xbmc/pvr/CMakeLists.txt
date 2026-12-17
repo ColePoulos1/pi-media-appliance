@@ -3,7 +3,6 @@ set(SOURCES PVRCachedImage.cpp
             PVRChannelGroupImageFileLoader.cpp
             PVRChannelNumberInputHandler.cpp
             PVRComponentRegistration.cpp
-            PVRContextMenus.cpp
             PVRDatabase.cpp
             PVREdl.cpp
             PVREventLogJob.cpp
@@ -19,7 +18,6 @@ set(HEADERS IPVRComponent.h
             PVRChannelGroupImageFileLoader.h
             PVRChannelNumberInputHandler.h
             PVRComponentRegistration.h
-            PVRContextMenus.h
             PVRDatabase.h
             PVREdl.h
             PVREventLogJob.h

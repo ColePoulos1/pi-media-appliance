@@ -149,7 +149,6 @@ bool CGUIDialogVideoBookmarks::OnAction(const CAction &action)
   switch(action.GetID())
   {
   case ACTION_CONTEXT_MENU:
-  case ACTION_MOUSE_RIGHT_CLICK:
     {
       OnPopupMenu(m_viewControl.GetSelectedItem());
       return true;
