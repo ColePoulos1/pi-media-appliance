@@ -520,7 +520,7 @@ def recovery_check(userdata, port, phase):
                 write_json(root / "index.json", index)
                 counts = provider.calls.copy()
                 kodi.call("Player.Open", item={"file": str(capped)})
-                kodi.wait_until(lambda: kodi.window() == 12000)
+                kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                 assert kodi.call("Player.GetActivePlayers") == []
                 assert provider.calls == counts
                 # Retry is the first row, the final playable local is the third.
@@ -541,12 +541,12 @@ def recovery_check(userdata, port, phase):
                 index["movie:tmdb:900000014"] = {"local": [str(repaired)]}
                 write_json(root / "index.json", index)
                 kodi.call("Player.Open", item={"file": str(retry)})
-                kodi.wait_until(lambda: kodi.window() == 12000)
+                kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                 kodi.call("Input.Back")
-                kodi.wait_until(lambda: kodi.window() != 12000)
+                kodi.wait_until(lambda: kodi.window() != 12018)
                 assert kodi.call("Player.GetActivePlayers") == []
                 kodi.call("Player.Open", item={"file": str(retry)})
-                kodi.wait_until(lambda: kodi.window() == 12000)
+                kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                 repaired.write_bytes(local.read_bytes())
                 kodi.request("Input.Select")
                 player_id = kodi.start()
@@ -1087,14 +1087,14 @@ def home_check(userdata, port, phase):
                 folder.rename(missing)
                 try:
                     kodi.call("Player.Open", item={"movieid": movie["movieid"]})
-                    kodi.wait_until(lambda: kodi.window() == 12000)
+                    kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                     assert "Retry" in kodi.label()
                     kodi.call("Input.Select")
                     sleep(0.6)
-                    kodi.wait_until(lambda: kodi.window() == 12000)
+                    kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                     assert not provider.calls, provider.calls
                     kodi.call("Input.Back")
-                    kodi.wait_until(lambda: kodi.window() != 12000)
+                    kodi.wait_until(lambda: kodi.window() != 12018)
                 finally:
                     missing.rename(folder)
                 kodi.stop(kodi.play(media))
@@ -1134,10 +1134,10 @@ def home_check(userdata, port, phase):
                 missing_episode.rename(moved_episode)
                 try:
                     kodi.call("Player.Open", item={"episodeid": episode["episodeid"]})
-                    kodi.wait_until(lambda: kodi.window() == 12000)
+                    kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                     assert provider.calls == {"discover": 1, "list": 1}, provider.calls
                     kodi.call("Input.Back")
-                    kodi.wait_until(lambda: kodi.window() != 12000)
+                    kodi.wait_until(lambda: kodi.window() != 12018)
                 finally:
                     moved_episode.rename(missing_episode)
 
@@ -2330,7 +2330,8 @@ def play_to_frame(kodi, path, channel, resume=False):
             colors = (red, blue) if channel == "red" else (blue, red)
             return colors[0] > 180 and max(green, colors[1]) < 50
 
-        assert not first_frame(), "Synthetic frame was already visible before Play"
+        # OnStop can arrive one render before the previous video disappears.
+        kodi.wait_until(lambda: not first_frame(), timeout=3)
         started = monotonic()
         kodi.request("Player.Open", item={"file": str(path)}, options={"resume": resume})
         while not first_frame():
@@ -2487,7 +2488,9 @@ def run(userdata, port, measure_frames=False):
                         listed = provider.calls["list"]
                         kodi.call("Player.Open", item={"file": str(episode)})
                         assert provider.discovery_started.wait(3)
-                        kodi.wait_until(lambda: kodi.visible(41), timeout=1)
+                        kodi.wait_until(lambda: kodi.window() == 12018 and kodi.visible(20), timeout=1)
+                        assert kodi.label("Control.GetLabel(1)") == "Searching for sources"
+                        assert "timeout" in kodi.label("Window.Property(Time)")
                         if cancel == "stop":
                             kodi.call("Player.Open", item={"file": str(episode)})
                             kodi.call("Input.ExecuteAction", action="stop")
@@ -2496,7 +2499,7 @@ def run(userdata, port, measure_frames=False):
                             kodi.call("Input.Back")
                         else:
                             player_id = kodi.play(local)
-                        kodi.wait_until(lambda: not kodi.visible(41))
+                        kodi.wait_until(lambda: kodi.window() != 12018)
                         provider.release_discovery.set()
                         assert provider.discovery_replied.wait(3)
                         sleep(0.25)
@@ -2507,7 +2510,7 @@ def run(userdata, port, measure_frames=False):
                             kodi.stop(player_id)
                         else:
                             assert kodi.call("Player.GetActivePlayers") == []
-                    print("Discovery spinner, duplicate Play, Stop, Back and ordinary playback passed")
+                    print("Retrieval modal, duplicate Play, Stop, Back and ordinary playback passed")
                     if measure_frames:
                         clean = library / "episode-tmdb-900000003.s01e02.mkv"
                         clean.touch()
@@ -2623,10 +2626,10 @@ def prowlarr_playback_check(userdata, port):
                         assert kodi.wait_for("Player.OnStop")["end"] is True
                     else:
                         kodi.call("Player.Open", item={"file": str(anchor)})
-                        kodi.wait_until(lambda: kodi.window() == 12000)
+                        kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                         assert kodi.label("Control.GetLabel(1)") == reason, mode
                         kodi.call("Input.Back")
-                        kodi.wait_until(lambda: kodi.window() != 12000)
+                        kodi.wait_until(lambda: kodi.window() != 12018)
                 assert server.calls["link"] == 3
                 print("Delayed and large Prowlarr results, proxy torrent and magnet playback, "
                       "and seven distinct source failures passed.")
@@ -2704,13 +2707,14 @@ def cached_discovery_check(userdata, port, public=False):
             url = urlsplit(self.path)
             query = parse_qs(url.query)
             if url.path == "/api/torznab":
-                assert public and "Authorization" not in self.headers and "X-Api-Key" not in self.headers
+                assert public or query.get("tmdbid") == ["900000053"] or query.get("q") == ["Cold Movie"]
+                assert "Authorization" not in self.headers and "X-Api-Key" not in self.headers
                 assert query["limit"] == ["50"]
                 if "q" in query:
                     terms, = query["q"]
                     queries.append(terms)
-                    assert query["t"] == ["tvsearch"]
-                    digits = {"Wider Show s01e02": "d", "Wider Show s01": "",
+                    assert query["t"] == (["movie"] if terms == "Cold Movie" else ["tvsearch"])
+                    digits = {"Cold Movie": "", "Wider Show s01e02": "d", "Wider Show s01": "",
                               "Wider Show Season 1": "f", "Empty Show s01e02": "",
                               "Empty Show s01": "1", "Empty Show Season 1": "",
                               "Alex Reed 2026.01.03": "2", "Nightly Starring Alex Reed 2026.01.03": "",
@@ -2731,6 +2735,8 @@ def cached_discovery_check(userdata, port, public=False):
                     digits = {"900000051": "a", "900000055": "e" if episode == "2" else "b",
                               "900000053": "c", "900000056": "d", "900000059": "d",
                               "900000060": "", "900000062": ""}[title_id]
+                if query.get("tmdbid") == ["900000053"] and "c" * 40 in additions:
+                    digits = ""
                 rss = ElementTree.Element("rss", {"xmlns:torznab": "http://torznab.com/schemas/2015/feed"})
                 channel = ElementTree.SubElement(rss, "channel")
                 for digit in digits:
@@ -2747,7 +2753,9 @@ def cached_discovery_check(userdata, port, public=False):
                           "Cache Show s01": "be", "Cold Movie": "c",
                           "Double Show s01e02": "d", "Double Show s01": "d",
                           "Double Show Season 1": "d"}[terms]
-                results = [{"infohash": digit * 40, "title": releases[digit * 40][-1],
+                if terms == "Cold Movie" and "c" * 40 in additions:
+                    digits = ""
+                results = [{"infohash": digit * 40, "title": releases[digit * 40][-1], "seeders": 42,
                             "size": 40_000_000_000} for digit in digits]
                 body = {"success": True, "results": results}
                 self.reply(200, json.dumps(body).encode(), "application/json")
@@ -2778,7 +2786,11 @@ def cached_discovery_check(userdata, port, public=False):
                     torrent_id = int(query["id"][0])
                     member_lookups[torrent_id] += 1
                     assert query["files"] == ["true"]
-                    if torrent_id == 1 and member_lookups[torrent_id] == 1:
+                    if account[torrent_id]["hash"] == "c" * 40:
+                        if complete.is_set():
+                            account[torrent_id].update(download_present=True, download_finished=True)
+                        self.json_reply(account[torrent_id])
+                    elif torrent_id == 1 and member_lookups[torrent_id] == 1:
                         self.json_reply(dict(account[torrent_id], files=None, download_present=False))
                     else:
                         self.json_reply(account[torrent_id])
@@ -2799,10 +2811,19 @@ def cached_discovery_check(userdata, port, public=False):
                 f"Content-Type: {self.headers['Content-Type']}\r\n\r\n".encode() + body)
             fields = {part.get_param("name", header="Content-Disposition"): part.get_content()
                       for part in message.iter_parts()}
-            assert fields["add_only_if_cached"] == "true", fields
             prefix = "magnet:?xt=urn:btih:"
             assert fields["magnet"].startswith(prefix)
             hash_ = fields["magnet"][len(prefix):]
+            if hash_ == "c" * 40:
+                assert fields["add_only_if_cached"] == "false" and hash_ not in additions
+                additions.append(hash_)
+                torrent_id = len(additions)
+                account[torrent_id] = dict(id=torrent_id, hash=hash_, progress=0.42,
+                    download_finished=False, download_present=False, download_state="downloading",
+                    files=[dict(id=30, name=releases[hash_][0], size=len(media))])
+                self.json_reply({"hash": hash_, "torrent_id": torrent_id})
+                return
+            assert fields["add_only_if_cached"] == "true", fields
             assert hash_ not in additions and hash_ in cache, hash_
             additions.append(hash_)
             if hash_ == "e" * 40:
@@ -2822,6 +2843,7 @@ def cached_discovery_check(userdata, port, public=False):
 
         do_HEAD = do_GET
 
+    complete = Event()
     with ThreadingHTTPServer(("127.0.0.1", 0), CacheProvider) as provider:
         provider.media = media
         provider.calls = Counter()
@@ -2863,9 +2885,9 @@ def cached_discovery_check(userdata, port, public=False):
 
                 for anchor in (uncached, ambiguous):
                     kodi.call("Player.Open", item={"file": str(anchor)})
-                    kodi.wait_until(lambda: kodi.window() == 12000)
+                    kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                     kodi.call("Input.Back")
-                    kodi.wait_until(lambda: kodi.window() != 12000)
+                    kodi.wait_until(lambda: kodi.window() != 12018)
                     assert kodi.call("Player.GetActivePlayers") == []
                 assert len(additions) == 3 and len(resolutions) == 5
                 assert optional == ["Cache Movie (2026)", "Cache Show", "Cold Movie",
@@ -2891,6 +2913,55 @@ def cached_discovery_check(userdata, port, public=False):
                     assert ("900000062", "103") in queries and "Alex Reed 2026.01.03" in queries
                     assert optional[-1] == "Alex Reed 2026.01.03", optional
                     print("Date-based discovery verified the host, air date and first guest.")
+                write_json(root / "providers.json", {"fixture": base, "combinedFixture": True})
+
+                def request_cold(later=False):
+                    kodi.call("Player.Open", item={"file": str(uncached)})
+                    kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
+                    if later:
+                        assert "42 seeders" in kodi.label("Window.Property(Detail)")
+                    else:
+                        assert kodi.label("Control.GetLabel(1)") == "Already downloading on TorBox"
+                    assert set(queries[-2 if later else -3:]) == {("900000053", ""), "Cold Movie"}
+                    kodi.call("Input.Down")
+                    if later:
+                        kodi.wait_until(lambda: "play when ready" in kodi.label())
+                        kodi.call("Input.Down")
+                    kodi.wait_until(lambda: ("for later" if later else "play when ready") in kodi.label())
+                    kodi.request("Input.Select")
+
+                request_cold(later=True)
+                kodi.wait_until(lambda: "c" * 40 in additions and kodi.window() != 12018)
+                assert not kodi.call("Player.GetActivePlayers")
+                for action in ("Input.Back", "Input.Select"):
+                    request_cold()
+                    kodi.wait_until(lambda: kodi.focused(7) and kodi.label("Window.Property(Time)") == "42%")
+                    assert kodi.visible(20) and kodi.label("Control.GetLabel(1)") == "Caching on TorBox"
+                    kodi.call(action)
+                    kodi.wait_until(lambda: kodi.window() != 12018)
+                    assert not kodi.call("Player.GetActivePlayers")
+                # A completed download still needs an exact file. An unrelated
+                # member must stop here without ever requesting a playable URL.
+                before = len(resolutions)
+                pending = account[len(additions)]
+                pending["files"][0]["name"] = "Unrelated.Movie.mkv"
+                request_cold()
+                kodi.wait_until(lambda: kodi.label("Window.Property(Time)") == "42%")
+                complete.set()
+                kodi.wait_until(lambda: kodi.focused(3) and kodi.label("Control.GetLabel(1)") == "No Matching File")
+                assert len(resolutions) == before
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.window() != 12018)
+                complete.clear()
+                pending.update(download_finished=False, download_present=False)
+                pending["files"][0]["name"] = releases["c" * 40][0]
+                request_cold()
+                kodi.wait_until(lambda: kodi.label("Window.Property(Time)") == "42%")
+                complete.set()
+                player = kodi.start()
+                assert additions.count("c" * 40) == 1 and resolutions[-1] == (len(additions), 30)
+                kodi.stop(player)
+                print("Combined search, cache for later, Back, Cancel and verified auto-play used one add.")
                 kodi.call("Application.Quit")
         finally:
             provider.shutdown()

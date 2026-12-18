@@ -2623,6 +2623,39 @@ std::string MemberPath(const CVariant& file, const CVariant& torrent)
   return name;
 }
 
+FileCandidate ConfirmedCandidate(const std::string& titleKey,
+                                 const std::string& hash,
+                                 const CVariant& selected,
+                                 const CVariant& torrent,
+                                 int64_t torrentId,
+                                 std::vector<FileEvidence> evidence)
+{
+  std::string member = MemberPath(selected, torrent);
+  FileEvidence file = NameEvidence(URIUtils::GetFileName(member), true);
+  file.reportedBy = TORBOX_PROVIDER;
+  file.titleKey = titleKey;
+  file.size = FileSize::FromMemberBytes(selected["size"]);
+  file.availability = Availability::Available;
+
+  for (auto& report : evidence)
+  {
+    if (file.resolution)
+      report.resolution = 0;
+    if (!file.codec.empty())
+      report.codec.clear();
+    if (file.source != Source::Unknown)
+      report.source = Source::Unknown;
+    if (!file.hdr.empty())
+      report.hdr.clear();
+  }
+  evidence.push_back(std::move(file));
+  ResolverRoute route = torrentId >= 0
+                            ? ResolverRoute{TORBOX_PROVIDER, std::to_string(torrentId),
+                                            std::to_string(ReadId(selected["id"]))}
+                            : ResolverRoute{TORBOX_CACHE_ROUTE, hash, member};
+  return {{Tier::Remote, hash, std::move(member)}, {std::move(route)}, std::move(evidence)};
+}
+
 bool TorrentReady(const CVariant& torrent)
 {
   return ReadId(torrent["id"]) >= 0 && torrent["download_finished"].asBoolean() &&
@@ -2725,17 +2758,20 @@ CVariant SearchPublicReleases(const std::string& base,
     {
       if (attribute->Attribute("name", "infohash") && attribute->Attribute("value"))
         release["infoHash"] = attribute->Attribute("value");
+      if (attribute->Attribute("name", "seeders"))
+        release["seeders"] = attribute->IntAttribute("value", -1);
     }
     releases.push_back(std::move(release));
   }
   return releases;
 }
 
-int64_t AcquireCached(const std::string& base,
+int64_t AcquireTorrent(const std::string& base,
                       const std::string& auth,
                       const FileIdentity& identity,
                       const std::atomic_bool& cancelled,
-                      ProviderIssue& issue)
+                      ProviderIssue& issue,
+                      bool cachedOnly)
 {
   const auto findAccountTorrent = [&]() -> std::pair<bool, int64_t>
   {
@@ -2762,7 +2798,7 @@ int64_t AcquireCached(const std::string& base,
   };
 
   const auto [found, existing] = findAccountTorrent();
-  if (found)
+  if (found || cancelled)
     return existing;
 
   constexpr char contentType[] = "Content-Type: multipart/form-data; boundary=KodiAppliance";
@@ -2771,9 +2807,10 @@ int64_t AcquireCached(const std::string& base,
       "magnet:?xt=urn:btih:" +
       identity.torrentHash +
       "\r\n--KodiAppliance\r\nContent-Disposition: form-data; name=\"add_only_if_cached\"\r\n\r\n"
-      "true\r\n--KodiAppliance--\r\n";
+      + (cachedOnly ? "true" : "false") + "\r\n--KodiAppliance--\r\n";
   const CVariant added = ProviderJson(base + "createtorrent", cancelled, auth, "cache-acquisition",
-                                      ProviderIssue::Link, issue, 5000, post, contentType);
+                                      cachedOnly ? ProviderIssue::Link : ProviderIssue::CacheFailed,
+                                      issue, 5000, post, contentType);
   const CVariant& data = added["data"];
   if (added["success"].asBoolean() &&
       NormalizeInfoHash(data["hash"].asString()) == identity.torrentHash &&
@@ -2817,16 +2854,35 @@ int ProviderMessage(ProviderIssue issue)
       return 42142;
     case ProviderIssue::Playback:
       return 42143;
+    case ProviderIssue::CacheFailed:
+      return 42207;
+    case ProviderIssue::CacheWaiting:
+      return 42208;
+    case ProviderIssue::CacheSubmitted:
     case ProviderIssue::NoIssue:
       break;
   }
   return 0;
 }
 
+// Private, account-scoped pointer to the last accepted download for this title.
+// Even if a search result disappears, recheck its hash and exact member on Play.
+static std::string DownloadPath(const CVariant& providers, const std::string& titleKey)
+{
+  using KODI::UTILITY::CDigest;
+  const auto fixture = PlaybackFixture(providers);
+  const auto account = fixture.empty() ? providers["torboxKey"].asString() : fixture;
+  return std::string(ROOT) + "downloads/" +
+         CDigest::Calculate(CDigest::Type::SHA256, account + ":" + titleKey);
+}
+
 struct DiscoveryState
 {
   std::set<std::string> checked;
-  bool searchBuiltIn{true};
+  bool searchPublic{true};
+  bool searchBitSearch{true};
+  RetrievalProgress& progress;
+  std::vector<CacheOffer>& offers;
   bool searchProwlarr{true};
 };
 
@@ -2846,7 +2902,8 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
 
   const bool cacheFixture = !fixture.empty() && providers["cacheFixture"].asBoolean();
   const bool publicFixture = !fixture.empty() && providers["publicDiscoveryFixture"].asBoolean();
-  const bool legacyFixture = !fixture.empty() && !cacheFixture && !publicFixture;
+  const bool both = !fixture.empty() && providers["combinedFixture"].asBoolean();
+  const bool legacyFixture = !fixture.empty() && !cacheFixture && !publicFixture && !both;
   const std::string prowlarr = legacyFixture ? fixture : providers["prowlarr"].asString();
   const std::string apiKey = providers["prowlarrKey"].asString();
   const std::string torboxKey = providers["torboxKey"].asString();
@@ -2857,6 +2914,7 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
   }
 
   std::map<std::string, std::vector<FileEvidence>> releaseEvidence;
+  std::map<std::string, CacheOffer> possible;
   unsigned int releasesSeen = 0;
   const auto addReleases = [&](const CVariant& releases, const std::string& provider)
   {
@@ -2897,6 +2955,16 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
       evidence.size = FileSize::FromMemberBytes(release["size"]);
       if (evidence.size.bytes)
         evidence.size.kind = SizeKind::PackTotal;
+      const auto name = release["title"].asString();
+      CVariant hint;
+      hint["name"] = URIUtils::HasExtension(name, VIDEO_EXTENSIONS) ? name : name + ".mkv";
+      if (name.size() <= 255 && name.find_first_of("/\\") == std::string::npos &&
+          MatchesFile(hint, entry))
+      {
+        const auto seeds = ReadId(release["seeders"]);
+        if (!possible.count(hash) || seeds > possible.at(hash).seeders)
+          possible[hash] = {hash, name, seeds, evidence};
+      }
       releaseEvidence[hash].push_back(std::move(evidence));
     }
     CLog::Log(LOGDEBUG, "Appliance: {} returned {} releases, {} proxy requests, {} distinct hashes so far",
@@ -2924,15 +2992,33 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
     if (const auto host = TalkShowHost(entry); !host.empty())
       hosted = host + " " + date;
   }
-  const bool bitsearch = CEnvironment::getenv("APPLIANCE_BITSEARCH_EVALUATION") == "1";
-  if (state.searchBuiltIn && ((fixture.empty() && !bitsearch) || publicFixture))
+  state.progress.phase = wider ? 42201 : 42200;
+  // Workers only collect responses. Merge in a fixed order on this thread so
+  // timing cannot affect rank, deduplication or a different provider's fallback.
+  struct Search
   {
+    std::string provider;
+    bool& enabled;
+    ProviderIssue issue{ProviderIssue::NoReleases};
+    std::vector<CVariant> batches{};
+  };
+  state.searchPublic &= publicFixture || both ||
+      (fixture.empty() && CEnvironment::getenv("APPLIANCE_BITSEARCH_EVALUATION") != "1");
+  state.searchBitSearch &= cacheFixture || both || fixture.empty();
+  state.searchProwlarr &= !prowlarr.empty() && (legacyFixture || !apiKey.empty());
+  Search rar{"therarbg", state.searchPublic}, bit{"bitsearch", state.searchBitSearch},
+      optional{"prowlarr", state.searchProwlarr};
+  auto publicJob = std::async(std::launch::async, [&]
+  {
+    if (!rar.enabled)
+      return;
+    auto& issue = rar.issue;
+    auto& batches = rar.batches;
     const auto search = [&](const std::string& parameters)
     {
-      if (!cancelled && issue != ProviderIssue::Throttled)
-        addReleases(SearchPublicReleases(fixture.empty() ? PUBLIC_DISCOVERY : fixture, parameters,
-                                         cancelled, issue),
-                    "therarbg");
+      if (!cancelled && issue == ProviderIssue::NoReleases)
+        batches.push_back(SearchPublicReleases(fixture.empty() ? PUBLIC_DISCOVERY : fixture, parameters,
+                                         cancelled, issue));
     };
     if (wider)
     {
@@ -2954,25 +3040,29 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
     else if (episode.empty() && std::regex_match(titleKey, id, movieId))
     {
       search("&t=movie&tmdbid=" + id[1].str());
-      if (issue == ProviderIssue::NoReleases && !releasesSeen)
+      if (issue == ProviderIssue::NoReleases && !batches.empty() && batches.front().empty())
         search("&t=movie&q=" + CURL::Encode(query));
     }
     else
       search(std::string(episode.empty() ? "&t=movie&q=" : "&t=tvsearch&q=") +
              CURL::Encode(standalone));
-  }
-  if (state.searchBuiltIn && (cacheFixture || (fixture.empty() && bitsearch)))
+  });
+  auto bitJob = std::async(std::launch::async, [&]
   {
+    if (!bit.enabled)
+      return;
+    auto& issue = bit.issue;
+    auto& batches = bit.batches;
     const auto search = [&](const std::string& terms)
     {
-      if (cancelled || issue == ProviderIssue::Throttled)
+      if (cancelled || issue != ProviderIssue::NoReleases)
         return;
-      const auto reply = ProviderJson((cacheFixture ? fixture : BITSEARCH) +
+      const auto reply = ProviderJson((!fixture.empty() ? fixture : BITSEARCH) +
                                           "/api/v1/search?limit=" + std::to_string(RELEASE_LIMIT) +
                                           "&q=" + CURL::Encode(terms),
                                       cancelled, {}, "bitsearch", ProviderIssue::SearchFailed, issue);
       if (reply["success"].asBoolean())
-        addReleases(reply["results"], "bitsearch");
+        batches.push_back(reply["results"]);
     };
     if (wider)
     {
@@ -2988,13 +3078,10 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
       if (!episode.empty())
         search(seasonCode);
     }
-  }
-  // A failed provider must not block name fallback on the healthy one, or
-  // be queried again after a timeout, authentication failure or rate limit.
-  state.searchBuiltIn = issue == ProviderIssue::NoReleases;
-  if (state.searchProwlarr && !prowlarr.empty() && (legacyFixture || !apiKey.empty()) && !cancelled)
+  });
+  if (optional.enabled && !cancelled)
   {
-    auto optionalIssue = ProviderIssue::NoDiscovery;
+    auto& issue = optional.issue;
     const auto& fallback = !hosted.empty() ? hosted
                            : !dated.empty() && entry["talkShow"].asBoolean() ? dated
                                                                              : seasonCode;
@@ -3002,17 +3089,30 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
                                             std::to_string(RELEASE_LIMIT) + "&query=" +
                                             CURL::Encode(wider ? fallback : query),
                                         cancelled, apiKey.empty() ? "" : "X-Api-Key: " + apiKey,
-                                        "prowlarr", ProviderIssue::SearchFailed, optionalIssue,
+                                        "prowlarr", ProviderIssue::SearchFailed, issue,
                                         wider ? 5000 : 15000);
-    state.searchProwlarr = releases.isArray();
-    if (state.searchProwlarr)
-    {
-      if (!state.searchBuiltIn)
-        issue = ProviderIssue::NoDiscovery;
-      addReleases(releases, "prowlarr");
-    }
-    else if (!state.searchBuiltIn)
-      issue = optionalIssue;
+    if (releases.isArray())
+      optional.batches.push_back(releases);
+  }
+  publicJob.get();
+  bitJob.get();
+  if (cancelled)
+    return {};
+  for (auto* result : {&rar, &bit, &optional})
+  {
+    if (!result->enabled)
+      continue;
+    result->enabled = result->issue == ProviderIssue::NoReleases;
+    if (!result->enabled && issue == ProviderIssue::NoDiscovery)
+      issue = result->issue;
+    for (const auto& batch : result->batches)
+      addReleases(batch, result->provider);
+  }
+  if (!wider && !legacyFixture)
+  {
+    const auto saved = NormalizeInfoHash(ReadState(DownloadPath(providers, titleKey)));
+    if (!saved.empty())
+      releaseEvidence.try_emplace(saved);
   }
   if (releaseEvidence.empty())
   {
@@ -3027,37 +3127,7 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
   const std::string base = (fixture.empty() ? TORBOX : fixture) + std::string(TORBOX_TORRENTS);
   const std::string auth = fixture.empty() ? "Authorization: Bearer " + torboxKey : "";
   std::vector<FileCandidate> candidates;
-  const auto addCandidate = [&](const std::string& hash, const CVariant& selected,
-                                const CVariant& torrent, int64_t torrentId)
-  {
-    std::string member = MemberPath(selected, torrent);
-    FileEvidence file = NameEvidence(URIUtils::GetFileName(member), true);
-    file.reportedBy = TORBOX_PROVIDER;
-    file.titleKey = titleKey;
-    file.size = FileSize::FromMemberBytes(selected["size"]);
-    file.availability = Availability::Available;
-
-    auto evidence = releaseEvidence.at(hash);
-    for (auto& report : evidence)
-    {
-      if (file.resolution)
-        report.resolution = 0;
-      if (!file.codec.empty())
-        report.codec.clear();
-      if (file.source != Source::Unknown)
-        report.source = Source::Unknown;
-      if (!file.hdr.empty())
-        report.hdr.clear();
-    }
-    evidence.push_back(std::move(file));
-    ResolverRoute route = torrentId >= 0
-                              ? ResolverRoute{TORBOX_PROVIDER, std::to_string(torrentId),
-                                              std::to_string(ReadId(selected["id"]))}
-                              : ResolverRoute{TORBOX_CACHE_ROUTE, hash, member};
-    candidates.push_back({{Tier::Remote, hash, std::move(member)},
-                          {std::move(route)}, std::move(evidence)});
-  };
-
+  state.progress.phase = 42202;
   const CVariant listing =
       ProviderJson(base + "mylist?files=true&limit=" + std::to_string(TORRENT_LIMIT), cancelled, auth,
                    "account-list", ProviderIssue::TorBoxUnavailable, issue);
@@ -3072,18 +3142,39 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
       if (!releaseEvidence.count(hash))
         continue;
       if (!TorrentReady(torrent) || !torrent["files"].isArray() || torrent["files"].empty())
+      {
+        const auto status = torrent["download_state"].asString();
+        if (status == "failed" || status == "error" || status == "cancelled")
+        {
+          inAccount.insert(hash);
+          issue = ProviderIssue::CacheFailed;
+          continue;
+        }
+        const auto id = ReadId(torrent["id"]);
+        if (id >= 0 && (!torrent["download_finished"].asBoolean()) &&
+            (possible.count(hash) || releaseEvidence.at(hash).empty()))
+        {
+          auto offer = possible.count(hash) ? possible.at(hash) : CacheOffer{hash, query, -1, {}};
+          offer.pendingId = id;
+          state.offers.push_back(std::move(offer));
+          inAccount.insert(hash);
+        }
         continue;
+      }
       inAccount.insert(hash);
       const CVariant selected = SelectFile(torrent["files"], entry, torrent["name"].asString());
       if (issue == ProviderIssue::Uncached)
         issue = ProviderIssue::Member;
       if (!selected.isNull())
-        addCandidate(hash, selected, torrent, ReadId(torrent["id"]));
+        candidates.push_back(ConfirmedCandidate(titleKey, hash, selected, torrent,
+                                                ReadId(torrent["id"]), releaseEvidence.at(hash)));
     }
   }
 
-  if (cacheFixture || publicFixture || fixture.empty())
+  if (cacheFixture || publicFixture || both || fixture.empty())
   {
+    state.progress.phase = 42203;
+    std::set<std::string> batch;
     const auto checkCached = [&](const std::string& hashes)
     {
       const CVariant reply = ProviderJson(base + "checkcached?format=object&list_files=true" + hashes,
@@ -3093,15 +3184,21 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
       for (auto it = reply["data"].begin_map(); it != reply["data"].end_map(); ++it)
       {
         const std::string hash = NormalizeInfoHash(it->first);
-        if (!releaseEvidence.count(hash) || inAccount.count(hash))
+        if (!batch.count(hash))
           continue;
+        batch.erase(hash);
         if (issue == ProviderIssue::Uncached)
           issue = ProviderIssue::Member;
         const CVariant selected =
             MatchingMember(it->second["files"], entry, it->second["name"].asString());
         if (!selected.isNull())
-          addCandidate(hash, selected, it->second, -1);
+          candidates.push_back(ConfirmedCandidate(titleKey, hash, selected, it->second, -1,
+                                                  releaseEvidence.at(hash)));
       }
+      // Offer only explicit misses from successful checks, never ambiguous hits.
+      for (const auto& hash : batch)
+        if (possible.count(hash))
+          state.offers.push_back(possible.at(hash));
     };
     // Bound each cache reply independently of the number of discovery sources.
     unsigned int count = 0;
@@ -3110,11 +3207,13 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
     {
       if (inAccount.count(hash))
         continue;
+      batch.insert(hash);
       hashes += "&hash=" + hash;
       if (++count % RELEASE_LIMIT == 0)
       {
         checkCached(hashes);
         hashes.clear();
+        batch.clear();
       }
     }
     if (!hashes.empty())
@@ -3131,9 +3230,11 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
                                     const CVariant& providers,
                                     const std::string& titleKey,
                                     const std::atomic_bool& cancelled,
-                                    ProviderIssue& issue)
+                                    ProviderIssue& issue,
+                                    RetrievalProgress& progress,
+                                    std::vector<CacheOffer>& offers)
 {
-  DiscoveryState state;
+  DiscoveryState state{{}, true, true, progress, offers};
   auto files = DiscoverPass(entry, providers, titleKey, cancelled, issue, false, state);
   // Keep the same cancellation token and playback deadline. Alternate search
   // terms may reveal a pack, but never change the requested episode identity.
@@ -3149,6 +3250,110 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
       (fallback == ProviderIssue::Uncached && issue != ProviderIssue::Member))
     issue = fallback;
   return files;
+}
+
+std::optional<CacheOffer> ChooseCacheOffer(const std::vector<CacheOffer>& offers,
+                                          const TitleContext& title,
+                                          const SelectionPreferences& preferences,
+                                          const DeviceCapabilities& device)
+{
+  std::map<std::string, const CacheOffer*> byHash;
+  std::vector<FileCandidate> proposals;
+  for (const auto& offer : offers)
+  {
+    if ((offer.seeders == 0 && offer.pendingId < 0) ||
+        std::any_of(preferences.skipped.begin(), preferences.skipped.end(),
+                    [&](const auto& skip) { return skip.torrentHash == offer.hash; }))
+      continue;
+    auto hint = offer.evidence;
+    hint.titleKey = title.key;
+    proposals.push_back({{Tier::Remote, offer.hash, offer.name}, {}, {hint}});
+    byHash[offer.hash] = &offer;
+  }
+  // Prefer healthy swarms, then preserve the profile order within each band.
+  // A release's total bytes cannot establish the size of the selected member.
+  int best = -1;
+  std::optional<CacheOffer> chosen;
+  for (const auto& ranked : RankFiles(std::move(proposals), title, preferences, device))
+  {
+    const auto& offer = *byHash.at(ranked.file.identity.torrentHash);
+    const int health = offer.pendingId >= 0 ? 3
+                       : offer.seeders >= 10 ? 2
+                       : offer.seeders > 0   ? 1
+                                             : 0;
+    if (health > best)
+    {
+      chosen = offer;
+      best = health;
+    }
+  }
+  return chosen;
+}
+
+std::vector<FileCandidate> RequestCache(const CacheOffer& offer,
+                                        const CVariant& entry,
+                                        const CVariant& providers,
+                                        const std::string& titleKey,
+                                        const std::atomic_bool& cancelled,
+                                        RetrievalProgress& progress,
+                                        ProviderIssue& issue,
+                                        bool later)
+{
+  const auto fixture = PlaybackFixture(providers);
+  const auto key = providers["torboxKey"].asString();
+  issue = ProviderIssue::CacheFailed;
+  if (NormalizeInfoHash(offer.hash).empty() || (fixture.empty() && !TokenValid(key)))
+    return {};
+  const auto base = (fixture.empty() ? TORBOX : fixture) + std::string(TORBOX_TORRENTS);
+  const std::string auth = fixture.empty() ? "Authorization: Bearer " + key : "";
+  const auto id = offer.pendingId >= 0
+                      ? offer.pendingId
+                      : AcquireTorrent(base, auth, {Tier::Remote, offer.hash, {}}, cancelled,
+                                       issue, false);
+  if (id < 0)
+    return {};
+  if (!cancelled && offer.pendingId < 0 &&
+      !WriteState(DownloadPath(providers, titleKey), offer.hash, true))
+    CLog::Log(LOGWARNING, "Appliance: could not remember TorBox request");
+  issue = ProviderIssue::CacheFailed;
+  if (later)
+  {
+    issue = ProviderIssue::CacheSubmitted;
+    return {};
+  }
+  progress.phase = 42205;
+  const auto torrentId = std::to_string(id);
+  while (!cancelled)
+  {
+    const auto reply = ProviderJson(base + "mylist?bypass_cache=true&files=true&id=" + torrentId,
+                                    cancelled, auth, "cache-progress",
+                                    ProviderIssue::TorBoxUnavailable, issue);
+    if (!reply["success"].asBoolean())
+      return {};
+    const auto& torrent = reply["data"];
+    if (ReadId(torrent["id"]) != id || NormalizeInfoHash(torrent["hash"].asString()) != offer.hash)
+      return {};
+    if (TorrentReady(torrent) && torrent["files"].isArray() && !torrent["files"].empty())
+    {
+      const auto selected = SelectFile(torrent["files"], entry, torrent["name"].asString());
+      if (selected.isNull())
+      {
+        issue = ProviderIssue::Member;
+        return {};
+      }
+      issue = ProviderIssue::NoIssue;
+      return {ConfirmedCandidate(titleKey, offer.hash, selected, torrent, id, {offer.evidence})};
+    }
+    const auto status = torrent["download_state"].asString();
+    if (status == "failed" || status == "error" || status == "cancelled")
+      return {};
+    progress.phase = status == "stalled" ? 42210 : status == "queued" ? 42211 : 42205;
+    const double fraction = torrent["progress"].asDouble(-1);
+    progress.percent = fraction >= 0 && fraction <= 1 ? static_cast<int>(fraction * 100) : -1;
+    for (int tick = 0; tick < 30 && !cancelled; ++tick)
+      std::this_thread::sleep_for(std::chrono::milliseconds{100});
+  }
+  return {};
 }
 
 std::string Resolve(const CVariant& providers,
@@ -3179,7 +3384,7 @@ std::string Resolve(const CVariant& providers,
         identity.member != fileId)
       return {};
     const std::string auth = fixture.empty() ? "Authorization: Bearer " + key : "";
-    const int64_t acquired = AcquireCached(base, auth, identity, cancelled, issue);
+    const int64_t acquired = AcquireTorrent(base, auth, identity, cancelled, issue, true);
     if (acquired < 0)
       return {};
     torrentId = std::to_string(acquired);

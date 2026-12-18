@@ -233,6 +233,7 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIDialogPVRRecordingSettings);
 
   Add(new CGUIDialogSelect);
+  Add(new CGUIDialogSelect(WINDOW_DIALOG_RETRIEVAL));
   Add(new CGUIDialogColorPicker);
   Add(new CGUIDialogMusicInfo);
   Add(new CGUIDialogOK);
@@ -290,6 +291,7 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_PLAYER_PROCESS_INFO);
     DestroyWindow(WINDOW_DIALOG_MUSIC_OSD);
     DestroyWindow(WINDOW_DIALOG_VIS_PRESET_LIST);
+    DestroyWindow(WINDOW_DIALOG_RETRIEVAL);
     DestroyWindow(WINDOW_DIALOG_SELECT);
     DestroyWindow(WINDOW_DIALOG_OK);
     DestroyWindow(WINDOW_DIALOG_KEYBOARD);

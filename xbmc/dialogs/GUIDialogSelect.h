@@ -14,6 +14,8 @@
 #include <string>
 #include <vector>
 
+inline constexpr int WINDOW_DIALOG_RETRIEVAL = 12018;
+
 class CFileItem;
 class CFileItemList;
 

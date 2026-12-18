@@ -292,7 +292,39 @@ enum class ProviderIssue
   TimedOut,
   ProwlarrAuth,
   Playback,
+  CacheSubmitted,
+  CacheFailed,
+  CacheWaiting,
 };
+
+struct RetrievalProgress
+{
+  std::atomic_int phase{42200};
+  std::atomic_int percent{-1};
+};
+
+// Only a proposal. Never put a release in the playback queue before verifying its member.
+struct CacheOffer
+{
+  std::string hash;
+  std::string name;
+  int64_t seeders{-1};
+  FileEvidence evidence;
+  int64_t pendingId{-1};
+};
+
+std::optional<CacheOffer> ChooseCacheOffer(const std::vector<CacheOffer>& offers,
+                                           const TitleContext& title,
+                                           const SelectionPreferences& preferences,
+                                           const DeviceCapabilities& device);
+std::vector<FileCandidate> RequestCache(const CacheOffer& offer,
+                                        const CVariant& entry,
+                                        const CVariant& providers,
+                                        const std::string& titleKey,
+                                        const std::atomic_bool& cancelled,
+                                        RetrievalProgress& progress,
+                                        ProviderIssue& issue,
+                                        bool later);
 
 int ProviderMessage(ProviderIssue issue);
 
@@ -300,7 +332,9 @@ std::vector<FileCandidate> Discover(const CVariant& entry,
                                     const CVariant& providers,
                                     const std::string& titleKey,
                                     const std::atomic_bool& cancelled,
-                                    ProviderIssue& issue);
+                                    ProviderIssue& issue,
+                                    RetrievalProgress& progress,
+                                    std::vector<CacheOffer>& offers);
 std::string Resolve(const CVariant& providers,
                     const ResolverRoute& route,
                     const FileIdentity& identity,

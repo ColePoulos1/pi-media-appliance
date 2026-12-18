@@ -24858,3 +24858,79 @@ msgid "50th Anniversary Edition"
 msgstr ""
 
 # 40000 to 40800 are reserved for Video Versions feature
+
+msgctxt "#42200"
+msgid "Searching for sources"
+msgstr ""
+
+msgctxt "#42201"
+msgid "Trying other episode names"
+msgstr ""
+
+msgctxt "#42202"
+msgid "Checking your TorBox library"
+msgstr ""
+
+msgctxt "#42203"
+msgid "Checking the TorBox cache"
+msgstr ""
+
+msgctxt "#42204"
+msgid "Getting the stream from TorBox"
+msgstr ""
+
+msgctxt "#42205"
+msgid "Caching on TorBox"
+msgstr ""
+
+msgctxt "#42206"
+msgid "Starting playback"
+msgstr ""
+
+msgctxt "#42207"
+msgid "TorBox could not cache this release"
+msgstr ""
+
+msgctxt "#42208"
+msgid "Still waiting for TorBox. Try Play again later."
+msgstr ""
+
+msgctxt "#42209"
+msgid "Cache on TorBox and play when ready"
+msgstr ""
+
+msgctxt "#42210"
+msgid "Waiting for seeders"
+msgstr ""
+
+msgctxt "#42211"
+msgid "Queued on TorBox"
+msgstr ""
+
+msgctxt "#42212"
+msgid "{} seeders"
+msgstr ""
+
+msgctxt "#42213"
+msgid "Cache on TorBox for later"
+msgstr ""
+
+msgctxt "#42214"
+msgid "Requesting a TorBox download"
+msgstr ""
+
+msgctxt "#42215"
+msgid "Cancel stops waiting. TorBox keeps the download."
+msgstr ""
+
+msgctxt "#42216"
+msgid "{} seconds until timeout"
+msgstr ""
+
+msgctxt "#42217"
+msgid "Already downloading on TorBox"
+msgstr ""
+
+msgctxt "#42218"
+msgid "Wait and play when ready"
+msgstr ""

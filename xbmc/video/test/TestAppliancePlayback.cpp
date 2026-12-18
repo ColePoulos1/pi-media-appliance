@@ -921,3 +921,27 @@ TEST(TestAppliancePlayback, KeepsDistinctLocalFilesInIndexOrder)
   EXPECT_EQ(ranked[1].file.evidence.front().source, Source::WebDl);
   EXPECT_EQ(ranked[1].file.evidence.front().codec, "h264");
 }
+
+TEST(TestAppliancePlayback, CacheOffersRespectHealthFiltersAndExplicitSkips)
+{
+  const TitleContext title{"movie:tmdb:900000001", 120min};
+  SelectionPreferences preferences;
+  const CacheOffer unknown{std::string(40, 'a'), "Example", -1, {}};
+  const CacheOffer weak{std::string(40, 'b'), "Example", 2, {}};
+  CacheOffer healthy{std::string(40, 'c'), "Example", 20, {}};
+  healthy.evidence.resolution = 2160;
+  const CacheOffer dead{std::string(40, 'd'), "Example", 0, {}};
+  const std::vector<CacheOffer> offers{unknown, weak, healthy, dead};
+  auto best = ChooseCacheOffer(offers, title, preferences, {});
+  ASSERT_TRUE(best);
+  EXPECT_EQ(best->hash, healthy.hash);
+  preferences.maxResolution = 1080;
+  best = ChooseCacheOffer(offers, title, preferences, {});
+  ASSERT_TRUE(best);
+  EXPECT_EQ(best->hash, weak.hash);
+  preferences.skipped.insert({Tier::Remote, weak.hash, "Example.mkv"});
+  best = ChooseCacheOffer(offers, title, preferences, {});
+  ASSERT_TRUE(best);
+  EXPECT_EQ(best->hash, unknown.hash);
+  EXPECT_FALSE(ChooseCacheOffer({dead}, title, preferences, {}));
+}

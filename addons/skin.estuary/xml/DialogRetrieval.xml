@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol always="true">3</defaultcontrol>
+	<depth>DepthOSD</depth>
+	<controls>
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture colordiffuse="99000000">colors/white.png</texture>
+		</control>
+		<control type="group">
+			<centerleft>50%</centerleft>
+			<centertop>50%</centertop>
+			<width>1020</width>
+			<height>480</height>
+			<control type="image">
+				<width>1020</width>
+				<height>480</height>
+				<texture border="35" colordiffuse="FF0D1B30">appliance/round.png</texture>
+			</control>
+			<control type="label" id="1">
+				<left>48</left>
+				<top>28</top>
+				<width>924</width>
+				<height>60</height>
+				<font>font30_title</font>
+				<aligny>center</aligny>
+				<scroll>true</scroll>
+			</control>
+			<control type="label">
+				<left>48</left>
+				<top>92</top>
+				<width>924</width>
+				<height>50</height>
+				<font>font13</font>
+				<textcolor>grey</textcolor>
+				<scroll>true</scroll>
+				<label>$INFO[Window.Property(Detail)]</label>
+			</control>
+			<control type="group">
+				<visible>String.IsEqual(Window.Property(Retrieving),true)</visible>
+				<control type="progress" id="20">
+					<left>48</left>
+					<top>214</top>
+					<width>924</width>
+					<height>18</height>
+				</control>
+				<control type="label">
+					<left>48</left>
+					<top>248</top>
+					<width>924</width>
+					<height>50</height>
+					<font>font13</font>
+					<align>right</align>
+					<label>$INFO[Window.Property(Time)]</label>
+				</control>
+			</control>
+			<control type="list" id="3">
+				<visible>!String.IsEqual(Window.Property(Retrieving),true)</visible>
+				<left>48</left>
+				<top>150</top>
+				<width>924</width>
+				<height>210</height>
+				<onup>7</onup>
+				<ondown>7</ondown>
+				<include content="DefaultSimpleListLayout">
+					<param name="width" value="924" />
+					<param name="list_id" value="3" />
+				</include>
+			</control>
+			<control type="button" id="7">
+				<left>48</left>
+				<top>380</top>
+				<width>924</width>
+				<height>62</height>
+				<include>ApplianceRowButton</include>
+				<align>center</align>
+				<onup>3</onup>
+				<ondown>3</ondown>
+			</control>
+		</control>
+	</controls>
+</window>

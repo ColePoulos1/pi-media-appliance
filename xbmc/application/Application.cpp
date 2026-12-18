@@ -2376,15 +2376,17 @@ bool CApplication::PlayStack(CFileItem& item, bool bRestart)
 
 namespace
 {
-// Kodi's player busy dialog only starts once a source has been opened.
-// Keep discovery nonmodal so Stop and replacement requests still work.
-void SetApplianceLoading(bool loading)
+CGUIDialogSelect* RetrievalDialog()
 {
-  if (auto* gui = CServiceBroker::GetGUI())
-  {
-    if (auto* home = gui->GetWindowManager().GetWindow(WINDOW_HOME))
-      home->SetProperty("ApplianceLoading", loading);
-  }
+  auto* gui = CServiceBroker::GetGUI();
+  return gui ? gui->GetWindowManager().GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_RETRIEVAL)
+             : nullptr;
+}
+
+void CloseRetrieval()
+{
+  if (auto* dialog = RetrievalDialog(); dialog && dialog->IsDialogRunning())
+    dialog->Close(true);
 }
 } // namespace
 
@@ -2395,6 +2397,7 @@ struct CApplication::AppliancePlayback
     CVariant providers;
     KODI::APPLIANCE::ProviderIssue issue{};
     std::vector<KODI::APPLIANCE::FileCandidate> files;
+    std::vector<KODI::APPLIANCE::CacheOffer> offers;
   };
   static constexpr unsigned int MAX_RESOLUTIONS_PER_ROUTE = 2;
 
@@ -2428,6 +2431,39 @@ struct CApplication::AppliancePlayback
   bool avStarted{false};
   bool recovering{false};
   bool selecting{false};
+  bool caching{false};
+  std::optional<KODI::APPLIANCE::CacheOffer> offer;
+  std::shared_ptr<KODI::APPLIANCE::RetrievalProgress> progress;
+  KODI::APPLIANCE::PlaybackClock::time_point started;
+
+  void BeginPhase(int phase)
+  {
+    using namespace KODI::APPLIANCE;
+    started = PlaybackClock::now();
+    progress = std::make_shared<RetrievalProgress>();
+    progress->phase = phase;
+    if (auto* dialog = RetrievalDialog())
+    {
+      dialog->SetHeading(CVariant{phase});
+      dialog->SetProperty("Detail", caching ? g_localizeStrings.Get(42215) : entry["query"].asString());
+      dialog->SetProperty("Time", "");
+      if (!dialog->IsDialogRunning())
+      {
+        dialog->Reset();
+        dialog->SetProperty("Retrieving", true);
+        dialog->SetButtonFocus(true);
+        dialog->Open(false);
+      }
+    }
+  }
+
+  bool Cancelled() const
+  {
+    if (!progress || selecting)
+      return false;
+    auto* dialog = RetrievalDialog();
+    return dialog && !dialog->IsDialogRunning();
+  }
 
   std::vector<KODI::APPLIANCE::RankedFile> Rank(
       const std::vector<KODI::APPLIANCE::FileCandidate>& files) const
@@ -2510,16 +2546,10 @@ void CApplication::CancelAppliancePlayback()
 {
   if (m_appliancePlayback)
   {
-    SetApplianceLoading(false);
+    CloseRetrieval();
     auto attempt = std::move(m_appliancePlayback);
     if (attempt->lookup)
       *attempt->lookup = true;
-    if (auto* gui = CServiceBroker::GetGUI(); gui && attempt->selecting)
-    {
-      auto* dialog = gui->GetWindowManager().GetDialog(WINDOW_DIALOG_SELECT);
-      if (dialog)
-        dialog->Close(true);
-    }
   }
 }
 
@@ -2550,7 +2580,6 @@ void CApplication::TryApplianceSource()
   if (!attempt)
     return;
 
-  SetApplianceLoading(true);
   attempt->avStarted = false;
   while (attempt->nextLocal < attempt->local.size() &&
          attempt->budget.CanTry(PlaybackClock::now()))
@@ -2580,14 +2609,17 @@ void CApplication::TryApplianceSource()
     ++attempt->budget.attempts;
     attempt->lookup = lookup;
     attempt->lookupUntil = std::min(attempt->budget.deadline, now + RETRY_TIME);
+    attempt->BeginPhase(42200);
     CServiceBroker::GetJobManager()->Submit(
-        [entry = attempt->entry, key = attempt->context.key, lookup, token]()
+        [entry = attempt->entry, key = attempt->context.key, lookup, token,
+         progress = attempt->progress]()
         {
           if (*lookup)
             return;
           auto result = std::make_shared<AppliancePlayback::Discovery>();
           result->providers = LoadProviders();
-          result->files = Discover(entry, result->providers, key, *lookup, result->issue);
+          result->files = Discover(entry, result->providers, key, *lookup, result->issue,
+                                   *progress, result->offers);
           if (*lookup)
             return;
           CGUIMessage message(GUI_MSG_APPLIANCE_SOURCE_READY, 0, 0, token, 0, result);
@@ -2618,6 +2650,7 @@ void CApplication::TryApplianceSource()
     attempt->opening = file.identity;
     attempt->lookup = lookup;
     attempt->lookupUntil = std::min(attempt->budget.deadline, now + RETRY_TIME);
+    attempt->BeginPhase(42204);
     CServiceBroker::GetJobManager()->Submit(
         [providers = attempt->providers, entry = attempt->entry, identity = file.identity, lookup,
          route, token]()
@@ -2643,6 +2676,7 @@ bool CApplication::OpenApplianceSource(const std::string& path)
   using namespace KODI::APPLIANCE;
   m_appliancePlayback->openingUntil =
       std::min(m_appliancePlayback->budget.deadline, PlaybackClock::now() + RETRY_TIME);
+  m_appliancePlayback->BeginPhase(42206);
   CFileItem item{m_appliancePlayback->title};
   if (m_appliancePlayback->resumeOffset)
   {
@@ -2662,6 +2696,11 @@ void CApplication::FailApplianceSource(bool refreshLink)
 {
   using namespace KODI::APPLIANCE;
   const auto attempt = m_appliancePlayback;
+  if (attempt->Cancelled())
+  {
+    StopPlaying();
+    return;
+  }
   attempt->openingUntil.reset();
   const auto now = PlaybackClock::now();
   attempt->budget.Start(now);
@@ -2695,8 +2734,9 @@ void CApplication::FailApplianceSource(bool refreshLink)
 void CApplication::ShowApplianceExhaustion()
 {
   using namespace KODI::APPLIANCE;
-  SetApplianceLoading(false);
+  CloseRetrieval();
   const auto attempt = m_appliancePlayback;
+  attempt->progress.reset();
   const int64_t token = m_applianceSourceToken = ++m_applianceSerial;
   if (attempt->lookup)
   {
@@ -2711,7 +2751,7 @@ void CApplication::ShowApplianceExhaustion()
     CGUIMessage stopped(GUI_MSG_PLAYBACK_STOPPED, 0, 0);
     windows.SendMessage(stopped);
   }
-  auto* dialog = windows.GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
+  auto* dialog = RetrievalDialog();
   if (!dialog)
   {
     CancelAppliancePlayback();
@@ -2719,11 +2759,34 @@ void CApplication::ShowApplianceExhaustion()
   }
   attempt->ResetQueue();
   dialog->Reset();
+  dialog->SetProperty("Retrieving", false);
+  dialog->SetProperty("Detail", attempt->entry["query"].asString());
   int heading = ProviderMessage(attempt->providerIssue);
   if (!heading)
     heading = attempt->budget.CanTry(PlaybackClock::now()) ? 42021 : 42022;
   dialog->SetHeading(CVariant{heading});
   dialog->Add(g_localizeStrings.Get(42023));
+  if (attempt->offer)
+  {
+    const auto& offer = *attempt->offer;
+    std::string detail = offer.name;
+    if (offer.evidence.size.bytes)
+      detail += StringUtils::Format("  •  {:.2f} GB", offer.evidence.size.bytes / 1e9);
+    if (offer.seeders > 0)
+      detail += "  •  " + StringUtils::Format(g_localizeStrings.Get(42212), offer.seeders);
+    dialog->SetProperty("Detail", detail);
+    if (offer.pendingId >= 0)
+    {
+      dialog->SetHeading(CVariant{42217});
+      dialog->Add(g_localizeStrings.Get(42218));
+    }
+    else
+    {
+      dialog->Add(g_localizeStrings.Get(42209));
+      dialog->Add(g_localizeStrings.Get(42213));
+    }
+  }
+  const int firstFile = !attempt->offer ? 1 : attempt->offer->pendingId >= 0 ? 2 : 3;
   std::vector<std::pair<Tier, size_t>> choices;
   auto addFiles = [&](const auto& files, Tier tier)
   {
@@ -2766,11 +2829,36 @@ void CApplication::ShowApplianceExhaustion()
   {
     // An intentional retry may rediscover sources while keeping explicit skips.
     attempt->discovered = false;
+    attempt->offer.reset();
     attempt->providerIssue = ProviderIssue::NoIssue;
+  }
+  else if (selected < firstFile)
+  {
+    const bool later = selected == 2;
+    const auto offer = std::move(*attempt->offer);
+    attempt->offer.reset();
+    attempt->caching = true;
+    attempt->lookup = std::make_shared<std::atomic_bool>(false);
+    attempt->lookupUntil = PlaybackClock::now() + std::chrono::minutes{15};
+    attempt->BeginPhase(offer.pendingId >= 0 ? 42205 : 42214);
+    CServiceBroker::GetJobManager()->Submit(
+        [offer, later, entry = attempt->entry, providers = attempt->providers,
+         key = attempt->context.key, token, lookup = attempt->lookup, progress = attempt->progress]()
+        {
+          auto result = std::make_shared<AppliancePlayback::Discovery>();
+          result->providers = providers;
+          result->files = RequestCache(offer, entry, providers, key, *lookup, *progress,
+                                       result->issue, later);
+          if (*lookup)
+            return;
+          CGUIMessage ready(GUI_MSG_APPLIANCE_SOURCE_READY, 0, 0, token, 0, result);
+          CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(ready);
+        }, CJob::PRIORITY_NORMAL);
+    return;
   }
   else
   {
-    const auto [tier, index] = choices[selected - 1];
+    const auto [tier, index] = choices.at(selected - firstFile);
     if (tier == Tier::Local)
       std::rotate(attempt->local.begin(), attempt->local.begin() + index,
                   attempt->local.begin() + index + 1);
@@ -2816,8 +2904,9 @@ void CApplication::TryAnotherApplianceSource()
 void CApplication::AcceptApplianceSource()
 {
   using namespace KODI::APPLIANCE;
-  SetApplianceLoading(false);
+  CloseRetrieval();
   const auto attempt = m_appliancePlayback;
+  attempt->progress.reset();
   attempt->avStarted = true;
   attempt->recovering = false;
   attempt->openingUntil.reset();
@@ -2839,9 +2928,34 @@ void CApplication::CheckApplianceTimeouts()
   const auto attempt = m_appliancePlayback;
   if (!attempt)
     return;
+  if (attempt->Cancelled())
+  {
+    StopPlaying();
+    return;
+  }
+  if (attempt->progress && !attempt->selecting && (attempt->lookup || attempt->openingUntil))
+  {
+    if (auto* dialog = RetrievalDialog())
+    {
+      const auto until = attempt->openingUntil.value_or(attempt->lookupUntil);
+      const auto now = PlaybackClock::now();
+      const auto duration = std::max<int64_t>(1, (until - attempt->started).count());
+      const int actual = attempt->progress->percent;
+      const int percent = actual >= 0 ? actual :
+          std::clamp<int>(100 * (now - attempt->started).count() / duration, 0, 100);
+      const auto seconds = std::max<int64_t>(0,
+          std::chrono::ceil<std::chrono::seconds>(until - now).count());
+      dialog->SetHeading(CVariant{attempt->progress->phase.load()});
+      dialog->SetProperty("Time", actual >= 0 ? std::to_string(actual) + "%" :
+                          StringUtils::Format(g_localizeStrings.Get(42216), seconds));
+      CGUIMessage bar(GUI_MSG_ITEM_SELECT, WINDOW_DIALOG_RETRIEVAL, 20, percent);
+      dialog->OnMessage(bar);
+    }
+  }
   if (attempt->lookup && PlaybackClock::now() >= attempt->lookupUntil)
   {
-    attempt->providerIssue = ProviderIssue::TimedOut;
+    attempt->providerIssue = attempt->caching ? ProviderIssue::CacheWaiting : ProviderIssue::TimedOut;
+    attempt->caching = false;
     attempt->budget.Start(attempt->lookupUntil - RETRY_TIME);
     ShowApplianceExhaustion();
     return;
@@ -3250,6 +3364,11 @@ bool CApplication::OnMessage(CGUIMessage& message)
       const auto attempt = m_appliancePlayback;
       if (!attempt->lookup)
         return true;
+      if (attempt->Cancelled())
+      {
+        StopPlaying();
+        return true;
+      }
       if (KODI::APPLIANCE::PlaybackClock::now() >= attempt->lookupUntil)
       {
         CheckApplianceTimeouts();
@@ -3263,6 +3382,15 @@ bool CApplication::OnMessage(CGUIMessage& message)
       }
       if (auto result = std::static_pointer_cast<AppliancePlayback::Discovery>(message.GetItem()))
       {
+        attempt->caching = false;
+        if (result->issue == KODI::APPLIANCE::ProviderIssue::CacheSubmitted)
+        {
+          CancelAppliancePlayback();
+          m_applianceSourceToken = 0;
+          return true;
+        }
+        attempt->offer = KODI::APPLIANCE::ChooseCacheOffer(
+            result->offers, attempt->context, attempt->preferences, attempt->device);
         attempt->discovered = true;
         attempt->providers = std::move(result->providers);
         attempt->remoteFiles = std::move(result->files);
@@ -3440,8 +3568,8 @@ bool CApplication::OnMessage(CGUIMessage& message)
 
       // we don't want a busy dialog when switching channels
       const auto appPlayer = GetComponent<CApplicationPlayer>();
-      if (!m_itemCurrentFile->IsLiveTV() ||
-          (!appPlayer->IsPlayingVideo() && !appPlayer->IsPlayingAudio()))
+      if (!token && (!m_itemCurrentFile->IsLiveTV() ||
+                     (!appPlayer->IsPlayingVideo() && !appPlayer->IsPlayingAudio())))
         CGUIDialogBusy::WaitOnEvent(m_playerEvent);
 
       return true;
@@ -3608,6 +3736,11 @@ bool CApplication::OnMessage(CGUIMessage& message)
       const auto attempt = m_appliancePlayback;
       if (attempt->avStarted)
         return true;
+      if (attempt->Cancelled())
+      {
+        StopPlaying();
+        return true;
+      }
       if (attempt->openingUntil && PlaybackClock::now() >= *attempt->openingUntil)
       {
         FailApplianceSource(true);

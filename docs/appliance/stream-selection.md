@@ -7,7 +7,7 @@ When the viewer presses **Play** on a movie or episode, the player chooses a sui
 | Priority | Candidate source | Required behavior |
 | --- | --- | --- |
 | 1 | Downloaded media in a configured directory or library, including a mounted share | Try every eligible, distinct downloaded copy before remote candidates. A matching and playable downloaded file wins even when a remote release scores higher or is marked as a preferred provider. Start it without waiting for remote search or resolution. |
-| 2 | Remote sources from configured integrations | Combine results from the built-in adapter and optional Prowlarr. Use TorBox to check availability and resolve a confirmed file to a playable URL. A remote cloud copy still belongs in this tier. |
+| 2 | Remote sources from configured integrations | Combine results from The RarBg, BitSearch and optional Prowlarr. Use TorBox to check availability and resolve a confirmed file to a playable URL. A remote cloud copy still belongs in this tier. |
 
 **Local-first is an ordering rule, independent of the ranker's weights.** Match the exact movie or episode. A missing, unreadable, corrupt, incompatible, or explicitly skipped local file leaves the next eligible local copy at the head of the queue. If the local tier is exhausted, continue with remote sources. Device exclusions still apply to local files. Track preferences guide ranking without excluding a playable fallback. Streaming size and internet bandwidth limits are for remote playback. When several local files qualify, use the viewer's format and track preferences to order them.
 
@@ -58,7 +58,7 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 | Viewer presses **Stop** or leaves the player | Stop immediately and record the last file and stop time. Stop alone never starts a replacement. |
 | Viewer quickly presses Play again on the same movie or episode | Treat it as a request for another distinct file. Keep the bookmark and apply current playback preferences. Two minutes is a provisional window to validate in real use. |
 | Viewer returns later | Restore the bookmark. Use the last working eligible file first within its tier, subject to any changed settings. An eligible downloaded copy still precedes a previously used remote source. |
-| Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. |
+| Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. Offer [explicit TorBox caching](providers.md#retrieval-and-caching) for eligible misses. Verify and rank the completed file before playing it. |
 
 Keep attempt state per viewer and title or episode. Tie player callbacks to the attempt that started them so a stale error or repeated click cannot advance a newer queue. Keep transient failures on a short cooldown and scope ordinary skips to the current session. A brief exit can signal a request for another file without becoming a permanent blacklist or a training label.
 

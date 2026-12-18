@@ -276,20 +276,5 @@
 				</control>
 			</control>
 		</control>
-		<control type="group" id="41">
-			<visible>String.IsEqual(Window.Property(ApplianceLoading),true) + !Window.IsActive(busydialog)</visible>
-			<control type="image">
-				<include>FullScreenDimensions</include>
-				<texture colordiffuse="88000000">colors/white.png</texture>
-			</control>
-			<control type="image">
-				<centerleft>50%</centerleft>
-				<centertop>50%</centertop>
-				<width>80</width>
-				<height>80</height>
-				<texture colordiffuse="FFFFFFFF">spinner.png</texture>
-				<animation effect="rotate" center="auto" end="-360" time="1000" loop="true" condition="true">Conditional</animation>
-			</control>
-		</control>
 	</controls>
 </window>
