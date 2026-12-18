@@ -14,6 +14,7 @@
 #include "URL.h"
 #include "addons/AddonManager.h"
 #include "addons/Scraper.h"
+#include "application/ApplianceUpdate.h"
 #include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
@@ -1397,6 +1398,7 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int account = dialog->Add(g_localizeStrings.Get(42033));
     const int remote = dialog->Add(g_localizeStrings.Get(42073));
     const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
+    const int updates = KODI::APPLIANCE::UPDATE::Enabled() ? dialog->Add("System Updates") : -1;
     const int power = dialog->Add(g_localizeStrings.Get(33060));
     dialog->SetInitialFocus(selected);
     dialog->Open();
@@ -1423,6 +1425,13 @@ void CGUIWindowHome::OpenApplianceSettings()
       OpenRemoteSettings();
     else if (selected == network)
       OpenNetworkSettings();
+    else if (selected == updates)
+    {
+      if (CGUIDialogYesNo::ShowAndGetInput(CVariant{"System Updates"},
+                                           CVariant{KODI::APPLIANCE::UPDATE::Status() +
+                                                    "\nCheck for updates now?"}))
+        KODI::APPLIANCE::UPDATE::Check();
+    }
     else if (selected == power)
       CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
   }

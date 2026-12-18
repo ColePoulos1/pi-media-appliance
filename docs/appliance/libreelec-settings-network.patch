@@ -902,3 +902,11 @@ diff --git a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow
 -        </control>
      </controls>
  </window>
+--- a/resources/lib/defaults.py
++++ b/resources/lib/defaults.py
+@@ -88,4 +88,4 @@
+ updates = {
+-    'ENABLED': not os.path.exists('/dev/.update_disabled'),
++    'ENABLED': False,
+     'UPDATE_REQUEST_URL': 'https://update.libreelec.tv/updates.php',
+     'UPDATE_DOWNLOAD_URL': 'http://%s.libreelec.tv/%s',

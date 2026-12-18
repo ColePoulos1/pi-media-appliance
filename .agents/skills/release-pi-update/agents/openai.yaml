@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release Pi Update"
+  short_description: "Publish, count or stop Pi appliance updates"
+  default_prompt: "Use $release-pi-update to check how many Pis received the latest update."

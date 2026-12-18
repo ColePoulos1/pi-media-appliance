@@ -8,7 +8,9 @@
 
 #include "Application.h"
 
+#include "ApplianceUpdate.h"
 #include "Autorun.h"
+#include "XBDateTime.h"
 #include "CompileInfo.h"
 #include "DatabaseManager.h"
 #include "FileItem.h"
@@ -2089,6 +2091,7 @@ bool CApplication::Stop(int exitCode)
 #endif
 
   CLog::Log(LOGINFO, "Stopping the application...");
+  KODI::APPLIANCE::UPDATE::Shutdown();
 
   bool success = true;
 
@@ -3885,6 +3888,15 @@ void CApplication::ProcessSlow()
   // Check if we need to activate the screensaver / DPMS.
   const auto appPower = GetComponent<CApplicationPowerHandling>();
   appPower->CheckScreenSaverAndDPMS();
+
+  if (KODI::APPLIANCE::UPDATE::Enabled() && !IsStopping())
+  {
+    const auto player = GetComponent<CApplicationPlayer>();
+    if (KODI::APPLIANCE::UPDATE::Process(player->IsPlaying() || player->IsPausedPlayback(),
+                                         appPower->GlobalIdleTime(),
+                                         CDateTime::GetCurrentDateTime().GetHour()))
+      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_RESTART);
+  }
 
   // Check if we need to shutdown (if enabled).
 #if defined(TARGET_DARWIN)

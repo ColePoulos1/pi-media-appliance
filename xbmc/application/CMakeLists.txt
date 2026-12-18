@@ -1,5 +1,6 @@
 set(SOURCES AppEnvironment.cpp
             AppInboundProtocol.cpp
+            ApplianceUpdate.cpp
             Application.cpp
             ApplicationActionListeners.cpp
             ApplicationPlayer.cpp
@@ -14,6 +15,7 @@ set(SOURCES AppEnvironment.cpp
 
 set(HEADERS AppEnvironment.h
             AppInboundProtocol.h
+            ApplianceUpdate.h
             Application.h
             ApplicationActionListeners.h
             ApplicationPlayer.h

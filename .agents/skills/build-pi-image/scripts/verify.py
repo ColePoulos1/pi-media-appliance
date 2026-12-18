@@ -76,7 +76,7 @@ def check_packages(paths, test_ssh):
     require(not excluded & paths, f"Unexpected appliance files: {sorted(excluded & paths)}")
 
 
-def verify_image(target, revision, version, online, evaluation, credential, public=None):
+def verify_image(target, revision, version, online, evaluation, credential, epoch, public=None):
     images = list(target.glob(f"LibreELEC-RPi5.aarch64-*-{version}.img.gz"))
     require(len(images) == 1, "Missing or ambiguous flash image for this build")
     image, = images
@@ -125,6 +125,11 @@ def verify_image(target, revision, version, online, evaluation, credential, publ
         settings = "usr/share/kodi/system/"
         require(content(settings + "appliance-revision").decode().strip() == revision,
                 "Wrong appliance revision in SYSTEM")
+        defaults = content(addons + "service.libreelec.settings/resources/lib/defaults.pyc")
+        require(b"appliance-update.conf" in kodi and
+                content(settings + "appliance-update-version").strip() == epoch and
+                b"UPDATE_REQUEST_URL" in defaults and b"/dev/.update_disabled" not in defaults,
+                "Missing appliance updater, wrong release number or competing stock updates")
         with subprocess.Popen(["unsquashfs", "-ls", system], stdout=subprocess.PIPE, text=True) as proc:
             paths = {line.strip().removeprefix("squashfs-root/") for line in proc.stdout}
             require(proc.wait() == 0, "Cannot list SYSTEM")
@@ -171,7 +176,7 @@ if __name__ == "__main__":
             verify_image(Path("/build/target"), os.environ["APPLIANCE_REVISION"],
                          os.environ["CUSTOM_VERSION"], os.environ["APPLIANCE_CATALOG"] == "online",
                          os.environ["APPLIANCE_EVALUATION"] == "yes", Path("/run/secrets/appliance-tmdb"),
-                         public if public.is_file() else None)
+                         Path("/job-tools/update-version").read_bytes().strip(), public if public.is_file() else None)
         elif len(sys.argv) == 3 and sys.argv[1] == "credential":
             check_credential(Path(sys.argv[2]))
         else:

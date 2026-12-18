@@ -1,0 +1,365 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "ApplianceUpdate.h"
+
+#if defined(TARGET_LINUX)
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <future>
+#include <memory>
+#include <random>
+#include <sstream>
+#include <stdexcept>
+
+#include <curl/curl.h>
+#include <openssl/evp.h>
+
+namespace KODI::APPLIANCE::UPDATE
+{
+namespace
+{
+namespace fs = std::filesystem;
+using namespace std::chrono_literals;
+using Clock = std::chrono::steady_clock;
+#ifdef APPLIANCE_UPDATE_FIXTURE
+const fs::path SYSTEM = "system";
+const fs::path STORAGE = "storage";
+#else
+const fs::path SYSTEM = "/usr/share/kodi/system";
+const fs::path STORAGE = "/storage";
+#endif
+const fs::path CONFIG = STORAGE / ".config/appliance-update.conf";
+const fs::path CACHE = STORAGE / ".cache/appliance-update";
+const fs::path INSTALL = STORAGE / ".update";
+std::atomic_bool playing{false};
+
+void Require(bool ok)
+{
+  if (!ok)
+    throw std::runtime_error("Update check failed");
+}
+
+std::string Read(const fs::path& path)
+{
+  std::ifstream file(path);
+  return {std::istreambuf_iterator<char>(file), {}};
+}
+
+void Save(const fs::path& path, const std::string& value)
+{
+  const auto tmp = path.string() + ".tmp";
+  std::ofstream file(tmp);
+  file << value;
+  file.close();
+  Require(file.good());
+  fs::rename(tmp, path);
+}
+
+std::string Hex(const std::string& value, size_t bytes)
+{
+  Require(value.size() == bytes * 2 && value.find_first_not_of("0123456789abcdef") == std::string::npos);
+  std::string result;
+  for (size_t i = 0; i < value.size(); i += 2)
+    result += static_cast<char>(std::stoi(value.substr(i, 2), nullptr, 16));
+  return result;
+}
+
+struct Device
+{
+  std::string url, token, key, channel;
+  Device()
+  {
+    std::istringstream input(Read(CONFIG));
+    Require(bool(input >> url >> token >> key >> channel));
+    Require(url.find("https://") == 0 && (channel == "stable" || channel == "testing"));
+    Hex(token, 32);
+    key = Hex(key, 32);
+  }
+};
+
+struct Release
+{
+  int64_t number{};
+  uint64_t size{};
+  std::string revision, hash;
+
+  Release(const Device& device, const std::string& manifest)
+  {
+    Require(manifest.size() > 129 && manifest[128] == '\n');
+    const auto sig = Hex(manifest.substr(0, 128), 64);
+    const auto body = manifest.substr(129);
+    std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(
+        EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, nullptr,
+                                    reinterpret_cast<const unsigned char*>(device.key.data()), 32),
+        EVP_PKEY_free);
+    std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+    Require(key && ctx && EVP_DigestVerifyInit(ctx.get(), nullptr, nullptr, nullptr, key.get()) == 1 &&
+            EVP_DigestVerify(ctx.get(), reinterpret_cast<const unsigned char*>(sig.data()), sig.size(),
+                             reinterpret_cast<const unsigned char*>(body.data()), body.size()) == 1);
+    std::string board, channel;
+    std::istringstream input(body);
+    Require(bool(input >> board >> channel >> number >> revision >> size >> hash));
+    Require(board == "RPi5.aarch64" && channel == device.channel && number > 0 && size > 0 &&
+            size <= 1024ULL * 1024 * 1024);
+    Hex(revision, 20);
+    hash = Hex(hash, 32);
+  }
+
+  std::string Id() const { return std::to_string(number); }
+};
+
+struct Transfer
+{
+  std::string text;
+  std::ofstream file;
+  uint64_t remaining{4096};
+
+  static size_t Write(char* data, size_t width, size_t count, void* user)
+  {
+    auto& self = *static_cast<Transfer*>(user);
+    const auto length = width * count;
+    if (length > self.remaining || playing)
+      return 0;
+    self.remaining -= length;
+    if (self.file.is_open())
+      return self.file.write(data, length) ? length : 0;
+    self.text.append(data, length);
+    return length;
+  }
+};
+
+std::string Request(const Device& device,
+                    const std::string& path,
+                    bool receipt = false,
+                    const Release* archive = nullptr)
+{
+  Transfer transfer;
+  const auto part = CACHE / "partial";
+  curl_off_t offset = 0;
+  if (archive)
+  {
+    offset = fs::exists(part) ? fs::file_size(part) : 0;
+    Require(static_cast<uint64_t>(offset) <= archive->size);
+    transfer.remaining = archive->size - offset;
+    if (!transfer.remaining)
+      return {};
+    Require(fs::space(CACHE).available > transfer.remaining + archive->size + 128 * 1024 * 1024);
+    transfer.file.open(part, std::ios::binary | std::ios::app);
+    Require(transfer.file.good());
+  }
+  std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(
+      curl_slist_append(nullptr, ("Authorization: Bearer " + device.token).c_str()), curl_slist_free_all);
+  std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
+  Require(curl && headers);
+  auto* handle = curl.get();
+  curl_easy_setopt(handle, CURLOPT_URL, (device.url + "/v1/" + path).c_str());
+  curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers.get());
+#ifdef APPLIANCE_UPDATE_FIXTURE
+  curl_easy_setopt(handle, CURLOPT_CAINFO, "cert.pem");
+#endif
+  curl_easy_setopt(handle, CURLOPT_NOPROGRESS, 0L);
+  curl_easy_setopt(handle, CURLOPT_XFERINFOFUNCTION,
+                   +[](void*, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int {
+                     return playing ? 1 : 0;
+                   });
+  curl_easy_setopt(handle, CURLOPT_FAILONERROR, 1L);
+  curl_easy_setopt(handle, CURLOPT_NOSIGNAL, 1L);
+  curl_easy_setopt(handle, CURLOPT_CONNECTTIMEOUT, 10L);
+  curl_easy_setopt(handle, CURLOPT_TIMEOUT, archive ? 7200L : 20L);
+  curl_easy_setopt(handle, CURLOPT_LOW_SPEED_LIMIT, 1L);
+  curl_easy_setopt(handle, CURLOPT_LOW_SPEED_TIME, 30L);
+  curl_easy_setopt(handle, CURLOPT_WRITEFUNCTION, Transfer::Write);
+  curl_easy_setopt(handle, CURLOPT_WRITEDATA, &transfer);
+  if (receipt)
+    curl_easy_setopt(handle, CURLOPT_POSTFIELDS, "");
+  if (offset)
+    curl_easy_setopt(handle, CURLOPT_RESUME_FROM_LARGE, offset);
+  const auto result = curl_easy_perform(handle);
+  long code = 0;
+  curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &code);
+  Require(result == CURLE_OK && code == (receipt ? 204 : offset ? 206 : 200));
+  if (archive)
+  {
+    transfer.file.close();
+    Require(transfer.file.good() && !transfer.remaining);
+  }
+  return transfer.text;
+}
+
+bool Verified(const Release& release)
+{
+  const auto part = CACHE / "partial";
+  if (!fs::exists(part) || fs::file_size(part) != release.size)
+    return false;
+  std::ifstream file(part, std::ios::binary);
+  std::unique_ptr<EVP_MD_CTX, decltype(&EVP_MD_CTX_free)> ctx(EVP_MD_CTX_new(), EVP_MD_CTX_free);
+  Require(ctx && EVP_DigestInit_ex(ctx.get(), EVP_sha256(), nullptr) == 1);
+  std::array<char, 65536> block;
+  while (file)
+  {
+    file.read(block.data(), block.size());
+    Require(!playing && EVP_DigestUpdate(ctx.get(), block.data(), file.gcount()) == 1);
+  }
+  unsigned char hash[32];
+  Require(file.eof() && EVP_DigestFinal_ex(ctx.get(), hash, nullptr) == 1);
+  if (release.hash == std::string(reinterpret_cast<char*>(hash), sizeof(hash)))
+    return true;
+  fs::remove(part);
+  return false;
+}
+
+struct Result
+{
+  std::string message;
+  std::string stage;
+  std::chrono::seconds delay{24h};
+};
+
+Result Run(bool install)
+{
+  try
+  {
+    Device device;
+    fs::create_directories(CACHE);
+    const auto current = std::stoll(Read(SYSTEM / "appliance-update-version"));
+    const auto saved = Read(CACHE / "manifest");
+    const auto manifest = install ? saved : Request(device, "latest");
+    const Release release(device, manifest);
+    if (!install)
+      Save(CACHE / "checked", std::to_string(std::time(nullptr)));
+    if (release.number == current && Read(SYSTEM / "appliance-revision") == release.revision + "\n")
+    {
+      Request(device, release.Id() + "/installed", true);
+      return {"Up to date", {}};
+    }
+    Require(release.number > current);
+    if (Read(CACHE / "attempt") == release.Id())
+      return {"Update failed. Manual recovery required", {}};
+    if (install)
+    {
+      Require(Read(CACHE / "verified") == release.Id() && Verified(release));
+      Require(fs::space(CACHE).available > release.size + 128 * 1024 * 1024);
+      return {"Ready to restart", release.Id()};
+    }
+    if (saved != manifest)
+    {
+      if (!saved.empty())
+        Require(release.number > Release(device, saved).number);
+      fs::remove(CACHE / "verified");
+      fs::remove(CACHE / "partial");
+      Save(CACHE / "manifest", manifest);
+    }
+    Request(device, release.Id() + ".tar", false, &release);
+    Require(Verified(release));
+    Save(CACHE / "verified", release.Id());
+    Request(device, release.Id() + "/verified", true);
+    return {"Ready for overnight update", {}};
+  }
+  catch (const std::exception&)
+  {
+    return {"Update unavailable. Will retry", {}, playing ? 5min : 1h};
+  }
+}
+
+std::future<Result> worker;
+Clock::time_point nextCheck = Clock::now() + 1min;
+Clock::time_point nextInstall{};
+std::string message = "Waiting for update check";
+bool staging = false;
+} // namespace
+
+bool Enabled()
+{
+  static const bool enabled = std::ifstream(CONFIG).good() &&
+                              std::ifstream(SYSTEM / "appliance-update-version").good();
+  return enabled;
+}
+
+void Shutdown()
+{
+  playing = true;
+  if (worker.valid())
+    worker.wait();
+}
+
+void Check()
+{
+  nextCheck = Clock::now();
+  message = "Check requested";
+}
+
+std::string Status()
+{
+  std::string checked = Read(CACHE / "checked");
+  std::time_t when{};
+  std::istringstream(checked) >> when;
+  char date[32]{};
+  std::tm local{};
+  if (when && localtime_r(&when, &local))
+    std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M", &local);
+  return "Installed " + Read(SYSTEM / "appliance-revision").substr(0, 12) +
+         " · Last check " + (date[0] ? date : "never") + "\n" + message;
+}
+
+bool Process(bool active, int idleSeconds, int hour)
+{
+  playing = active;
+  const auto now = Clock::now();
+  const bool overnight = !active && idleSeconds >= 1800 && hour >= 3 && hour < 5;
+  try
+  {
+    if (worker.valid())
+    {
+      if (worker.wait_for(0s) != std::future_status::ready)
+        return false;
+      auto result = worker.get();
+      message = result.message;
+      if (!staging)
+        nextCheck = now + result.delay + std::chrono::seconds(std::random_device{}() % 301);
+      if (!result.stage.empty() && overnight)
+      {
+        fs::create_directories(INSTALL);
+        for (const auto& entry : fs::directory_iterator(INSTALL))
+        {
+          const auto name = entry.path().filename();
+          if (name != ".keep" && name != "README" && name != "README.txt")
+            return false;
+        }
+        Save(CACHE / "attempt", result.stage);
+        fs::rename(CACHE / "partial", INSTALL / "appliance.tar");
+        return true;
+      }
+    }
+    if (active || std::time(nullptr) < 1704067200)
+      return false;
+    staging = overnight && now >= nextInstall && std::ifstream(CACHE / "partial").good() &&
+              std::ifstream(CACHE / "verified").good();
+    if (staging || now >= nextCheck)
+    {
+      if (staging)
+        nextInstall = now + 15min;
+      message = staging ? "Verifying overnight update" : "Checking for updates";
+      worker = std::async(std::launch::async, Run, staging);
+    }
+  }
+  catch (const std::exception&)
+  {
+    message = "Unable to stage update";
+    nextCheck = now + 1h;
+  }
+  return false;
+}
+} // namespace KODI::APPLIANCE::UPDATE
+#else
+namespace KODI::APPLIANCE::UPDATE
+{
+bool Enabled() { return false; }
+void Shutdown() {}
+void Check() {}
+std::string Status() { return {}; }
+bool Process(bool, int, int) { return false; }
+} // namespace KODI::APPLIANCE::UPDATE
+#endif

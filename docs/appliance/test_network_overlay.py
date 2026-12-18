@@ -58,6 +58,10 @@ def check_connections_menu(lib):
 
 def exercise(addon):
     lib = addon / "resources/lib"
+    defaults = ast.parse((lib / "defaults.py").read_text())
+    updates = next(item.value for item in defaults.body if isinstance(item, ast.Assign)
+                   and getattr(item.targets[0], "id", None) == "updates")
+    assert ast.literal_eval(updates)["ENABLED"] is False
     check_connections_menu(lib)
     check_timeout(lib)
 

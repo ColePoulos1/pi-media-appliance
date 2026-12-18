@@ -69,6 +69,7 @@ if [[ $action == start ]]; then
     awk '{print $1, $2}' "$public" > tools/test-ssh.pub
     ssh-keygen -lf tools/test-ssh.pub >/dev/null
   fi
+  git -C "$repo" show -s --format=%ct "$revision" > tools/update-version
   printf '%s\n' "$revision" > revision
   printf '%s\n' "$key" > credential-path
   printf '%s\n' "$evaluation" > evaluation

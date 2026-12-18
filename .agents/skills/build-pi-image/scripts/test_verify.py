@@ -67,8 +67,10 @@ class ImageVerification(unittest.TestCase):
                 "usr/lib/systemd/system/tz-data.service":
                     b"[Service]\nEnvironment=TIMEZONE=America/Phoenix\n",
                 settings + "appliance-revision": revision.encode(),
+                settings + "appliance-update-version": b"1704067200",
+                addons + "service.libreelec.settings/resources/lib/defaults.pyc": b"UPDATE_REQUEST_URL",
                 settings + "appliance-tmdb-token": credential.read_bytes(),
-                "usr/lib/kodi/kodi.bin": b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00/trending/all/day",
+                "usr/lib/kodi/kodi.bin": b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00/trending/all/day appliance-update.conf",
                 addons + "skin.estuary/xml/Home.xml": b"ApplianceSection",
                 addons + "skin.estuary/media/Textures.xbt": b"appliancetorboxqr.png",
                 addons + "skin.estuary/xml/DialogConfirm.xml": b"ApplianceTorBoxQR.png",
@@ -112,24 +114,26 @@ class ImageVerification(unittest.TestCase):
                         out.add(job / src, arcname=f"{name}/{dest}")
 
             update()
+            with self.assertRaisesRegex(ValueError, "wrong release number"):
+                verify_image(job, revision, "fixture", True, False, credential, b"1704067201")
             with self.assertRaisesRegex(ValueError, "test SSH mode"):
-                verify_image(job, revision, "fixture", True, False, credential, None if ssh else public)
-            verify_image(job, revision, "fixture", True, False, credential, public if ssh else None)
+                verify_image(job, revision, "fixture", True, False, credential, b"1704067200", None if ssh else public)
+            verify_image(job, revision, "fixture", True, False, credential, b"1704067200", public if ssh else None)
             if ssh:
                 public.write_bytes(b"other")
                 with self.assertRaisesRegex(ValueError, "public key"):
-                    verify_image(job, revision, "fixture", True, False, credential, public)
+                    verify_image(job, revision, "fixture", True, False, credential, b"1704067200", public)
                 return
             self.assertEqual(len((job / "SHA256SUMS.appliance").read_text().splitlines()), 2)
             with self.assertRaisesRegex(ValueError, "catalog build mode"):
-                verify_image(job, revision, "fixture", False, False, credential)
+                verify_image(job, revision, "fixture", False, False, credential, b"1704067200")
             credential.write_bytes(b"different-fixture")
             with self.assertRaisesRegex(ValueError, "credential differs"):
-                verify_image(job, revision, "fixture", True, False, credential)
+                verify_image(job, revision, "fixture", True, False, credential, b"1704067200")
             (job / "kernel.img").write_bytes(b"other kernel")
             update()
             with self.assertRaisesRegex(ValueError, "disagree"):
-                verify_image(job, revision, "fixture", True, False, credential)
+                verify_image(job, revision, "fixture", True, False, credential, b"1704067200")
 
 
 if __name__ == "__main__":
