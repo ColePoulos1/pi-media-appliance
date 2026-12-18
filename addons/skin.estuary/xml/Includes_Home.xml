@@ -103,12 +103,8 @@
 		</definition>
 	</include>
 	<variable name="ApplianceHeading">
-		<value condition="String.IsEqual(Window.Property(ApplianceSetupComplete),true)">$LOCALIZE[10000]</value>
-		<value>$LOCALIZE[42159]</value>
-	</variable>
-	<variable name="ApplianceSearchLabel">
-		<value condition="!String.IsEmpty(Window.Property(ApplianceQuery))">$INFO[Window.Property(ApplianceQuery)]</value>
-		<value>$LOCALIZE[137]</value>
+		<value condition="String.IsEqual(Window.Property(ApplianceAtHome),true)">$LOCALIZE[10000]</value>
+		<value>$INFO[Window.Property(ApplianceSection)]</value>
 	</variable>
 	<variable name="ApplianceSearchTint">
 		<value condition="Control.HasFocus(11)">FF0D1B30</value>
@@ -119,10 +115,29 @@
 		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
 	</variable>
 	<variable name="ApplianceMediaIcon">
-		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),movie)">icons/sidemenu/movies.png</value>
-		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),tv)">icons/sidemenu/tv.png</value>
+		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),movie) | String.IsEqual(ListItem.DBType,movie)">icons/sidemenu/movies.png</value>
+		<value condition="String.IsEqual(ListItem.Property(ApplianceCatalogType),tv) | String.IsEqual(ListItem.DBType,tvshow)">icons/sidemenu/tv.png</value>
 		<value>icons/sidemenu/videos.png</value>
 	</variable>
+	<include name="AppliancePosterPlaceholder">
+		<param name="visible">true</param>
+		<definition>
+			<control type="image">
+				<width>$PARAM[width]</width>
+				<height>$PARAM[height]</height>
+				<texture colordiffuse="20FFFFFF">colors/white.png</texture>
+				<visible>$PARAM[visible]</visible>
+			</control>
+			<control type="image">
+				<centerleft>$PARAM[cx]</centerleft>
+				<centertop>$PARAM[cy]</centertop>
+				<width>$PARAM[size]</width>
+				<height>$PARAM[size]</height>
+				<texture colordiffuse="FF9FAEC4">$VAR[ApplianceMediaIcon]</texture>
+				<visible>$PARAM[visible]</visible>
+			</control>
+		</definition>
+	</include>
 	<include name="ApplianceBadge">
 		<definition>
 			<control type="group">
@@ -130,42 +145,36 @@
 				<top>$PARAM[top]</top>
 				<visible>String.IsEqual(ListItem.Property($PARAM[property]),true)</visible>
 				<control type="image">
-					<width>48</width>
-					<height>48</height>
-					<texture colordiffuse="$PARAM[background]">appliance/round.png</texture>
+					<width>40</width>
+					<height>40</height>
+					<texture>appliance/badge.png</texture>
 				</control>
 				<control type="image">
-					<left>8</left>
-					<top>8</top>
-					<width>32</width>
-					<height>32</height>
-					<texture colordiffuse="$PARAM[foreground]">$PARAM[icon]</texture>
+					<left>7</left>
+					<top>7</top>
+					<width>26</width>
+					<height>26</height>
+					<texture>$PARAM[icon]</texture>
 				</control>
 			</control>
 		</definition>
 	</include>
 	<include name="ApplianceWatchBadges">
 		<param name="download_x">10</param>
-		<param name="watched_x">166</param>
+		<param name="watched_x">174</param>
 		<param name="top">10</param>
-		<param name="background">CC0D1B30</param>
-		<param name="foreground">white</param>
 		<definition>
 			<include content="ApplianceBadge">
 				<param name="left" value="$PARAM[download_x]" />
 				<param name="top" value="$PARAM[top]" />
 				<param name="property" value="ApplianceDownloaded" />
 				<param name="icon" value="appliance/downloaded.png" />
-				<param name="foreground" value="$PARAM[foreground]" />
-				<param name="background" value="$PARAM[background]" />
 			</include>
 			<include content="ApplianceBadge">
 				<param name="left" value="$PARAM[watched_x]" />
 				<param name="top" value="$PARAM[top]" />
 				<param name="property" value="ApplianceWatched" />
 				<param name="icon" value="appliance/watched.png" />
-				<param name="foreground" value="$PARAM[foreground]" />
-				<param name="background" value="$PARAM[background]" />
 			</include>
 		</definition>
 	</include>
@@ -193,20 +202,14 @@
 	<include name="ApplianceTitleCard">
 		<param name="focused">false</param>
 		<definition>
-			<control type="image">
-				<width>224</width>
-				<height>336</height>
-				<texture colordiffuse="20FFFFFF">colors/white.png</texture>
-				<visible>!String.IsEqual(ListItem.Property(appliance.more),true)</visible>
-			</control>
-			<control type="image">
-				<left>48</left>
-				<top>104</top>
-				<width>128</width>
-				<height>128</height>
-				<texture colordiffuse="FF9FAEC4">$VAR[ApplianceMediaIcon]</texture>
-				<visible>!String.IsEqual(ListItem.Property(appliance.more),true)</visible>
-			</control>
+			<include content="AppliancePosterPlaceholder">
+				<param name="width" value="224" />
+				<param name="height" value="336" />
+				<param name="cx" value="112" />
+				<param name="cy" value="168" />
+				<param name="size" value="128" />
+				<param name="visible" value="!String.IsEqual(ListItem.Property(appliance.more),true)" />
+			</include>
 			<control type="image">
 				<width>224</width>
 				<height>336</height>
@@ -239,23 +242,13 @@
 				<param name="background" value="white" />
 				<param name="foreground" value="FF0D1B30" />
 			</include>
-			<control type="group">
-				<visible>![$PARAM[focused]]</visible>
-				<include>ApplianceWatchBadges</include>
-			</control>
-			<control type="group">
-				<visible>$PARAM[focused]</visible>
-				<include content="ApplianceWatchBadges">
-					<param name="background" value="white" />
-					<param name="foreground" value="FF0D1B30" />
-				</include>
-			</control>
+			<include>ApplianceWatchBadges</include>
 			<control type="progress">
 				<top>336</top>
 				<width>224</width>
 				<height>6</height>
 				<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
-				<midtexture colordiffuse="FF55C7FF">colors/white.png</midtexture>
+				<midtexture>colors/white.png</midtexture>
 				<info>ListItem.PercentPlayed</info>
 				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 			</control>

@@ -61,18 +61,19 @@
 				<texturenofocus />
 			</control>
 			<control type="group" id="78500">
-				<centerleft>59%</centerleft>
+				<centerleft>50%</centerleft>
 				<bottom>0</bottom>
 				<height>480</height>
 				<width>1920</width>
-				<animation effect="slide" end="-60,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(110) | Control.IsVisible(130) | Control.IsVisible(150) | Control.IsVisible(170)">conditional</animation>
-				<animation effect="slide" end="-110,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(111) | Control.IsVisible(131) | Control.IsVisible(151) | Control.IsVisible(171)">conditional</animation>
+				<animation effect="slide" end="-45,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(110) | Control.IsVisible(130) | Control.IsVisible(150) | Control.IsVisible(170)">conditional</animation>
+				<animation effect="slide" end="-45,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(111) | Control.IsVisible(131) | Control.IsVisible(151) | Control.IsVisible(171)">conditional</animation>
+				<animation effect="slide" end="-45,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(112) | Control.IsVisible(132) | Control.IsVisible(152) | Control.IsVisible(172)">conditional</animation>
 				<!-- 1st row -->
 				<control type="grouplist">
-					<left>320</left>
+					<left>315</left>
 					<itemgap>-30</itemgap>
 					<orientation>horizontal</orientation>
-					<onright>95200</onright>
+					<onright>300</onright>
 					<control type="button" id="100">
 						<description>(0,0) key button</description>
 						<onup condition="!Integer.IsGreater(Container(9010).NumItems,0)">304</onup>
@@ -167,11 +168,11 @@
 				</control>
 				<!-- 2nd row -->
 				<control type="grouplist">
-					<left>320</left>
+					<left>315</left>
 					<top>90</top>
 					<itemgap>-30</itemgap>
 					<orientation>horizontal</orientation>
-					<onright>95200</onright>
+					<onright>301</onright>
 					<control type="button" id="120">
 						<description>(1,0) key button</description>
 						<onup>100</onup>
@@ -253,10 +254,11 @@
 				</control>
 				<!-- 3rd row -->
 				<control type="grouplist">
-					<left>320</left>
+					<left>315</left>
 					<top>180</top>
 					<orientation>horizontal</orientation>
-					<onright>95200</onright>
+					<onright condition="Control.IsVisible(310)">310</onright>
+					<onright>309</onright>
 					<itemgap>-30</itemgap>
 					<control type="button" id="140">
 						<description>(2,0) key button</description>
@@ -339,11 +341,12 @@
 				</control>
 				<!-- 4th row -->
 				<control type="grouplist">
-					<left>320</left>
+					<left>315</left>
 					<top>270</top>
 					<itemgap>-30</itemgap>
 					<orientation>horizontal</orientation>
-					<onright>95200</onright>
+					<onright condition="Control.IsVisible(310)">309</onright>
+					<onright>307</onright>
 					<control type="button" id="160">
 						<description>(3,0) key button</description>
 						<onup>140</onup>
@@ -425,11 +428,11 @@
 				</control>
 				<!-- 5th row -->
 				<control type="grouplist">
-					<left>320</left>
+					<left>315</left>
 					<top>360</top>
 					<itemgap>-30</itemgap>
 					<orientation>horizontal</orientation>
-					<onright>95200</onright>
+					<onright>307</onright>
 					<control type="radiobutton" id="304">
 						<description>Symbols button</description>
 						<width>120</width>
@@ -540,38 +543,45 @@
 			</control>
 			<control type="grouplist" id="95200">
 				<bottom>0</bottom>
-				<height>460</height>
-				<centerleft>88%</centerleft>
-				<itemgap>dialogbuttons_itemgap</itemgap>
+				<height>480</height>
+				<left>1215</left>
+				<width>390</width>
+				<orientation>vertical</orientation>
+				<itemgap>-30</itemgap>
+				<animation effect="slide" end="45,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(110) | Control.IsVisible(130) | Control.IsVisible(150) | Control.IsVisible(170)">conditional</animation>
+				<animation effect="slide" end="45,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(111) | Control.IsVisible(131) | Control.IsVisible(151) | Control.IsVisible(171)">conditional</animation>
+				<animation effect="slide" end="45,0" time="200" tween="sine" easing="inout" condition="Control.IsVisible(112) | Control.IsVisible(132) | Control.IsVisible(152) | Control.IsVisible(172)">conditional</animation>
 				<onup condition="!Integer.IsGreater(Container(9010).NumItems,0)">95200</onup>
 				<onup condition="Integer.IsGreater(Container(9010).NumItems,0)">9010</onup>
 				<ondown>95200</ondown>
-				<onleft>78500</onleft>
 				<onright>140</onright>
-				<width>350</width>
-				<orientation>vertical</orientation>
-				<include content="DefaultDialogButton">
+				<include content="KeyboardActionButton">
 					<param name="id" value="300" />
 					<param name="label" value="$LOCALIZE[12321]" />
-					<param name="width" value="350" />
+					<param name="left" value="112" />
+					<param name="password_left" value="112" />
 				</include>
-				<include content="DefaultDialogButton">
+				<include content="KeyboardActionButton">
 					<param name="id" value="301" />
 					<param name="label" value="$LOCALIZE[222]" />
-					<param name="width" value="350" />
+					<param name="left" value="132" />
+					<param name="password_left" value="132" />
 				</include>
-				<include content="DefaultDialogButton">
+				<include content="KeyboardActionButton">
 					<param name="id" value="310" />
-					<param name="width" value="350" />
+					<param name="left" value="152" />
+					<param name="password_left" value="152" />
 				</include>
-				<include content="DefaultDialogButton">
+				<include content="KeyboardActionButton">
 					<param name="id" value="309" />
-					<param name="width" value="350" />
+					<param name="left" value="152" />
+					<param name="password_left" value="172" />
 				</include>
-				<include content="DefaultDialogButton">
+				<include content="KeyboardActionButton">
 					<param name="id" value="307" />
 					<param name="label" value="$LOCALIZE[1006]" />
-					<param name="width" value="350" />
+					<param name="left" value="172" />
+					<param name="password_left" value="8" />
 				</include>
 			</control>
 			<control type="panel" id="9010">

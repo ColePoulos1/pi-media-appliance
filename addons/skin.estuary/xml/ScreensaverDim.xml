@@ -4,7 +4,10 @@
 	<animation effect="fade" start="100" end="0" time="1000">WindowClose</animation>
 	<controls>
 		<control type="group" id="1">
-			<animation effect="fade" start="35" end="75" time="24000" pulse="true" condition="true">Conditional</animation>
+			<!-- Motion keeps the gradient changing between the fade's 8-bit opacity steps. -->
+			<animation effect="zoom" start="120" end="142" center="960,540" time="19000" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>
+			<animation effect="slide" start="-130,-50" end="130,50" time="13000" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>
+			<animation effect="fade" start="42" end="82" time="16000" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>
 			<include>ApplianceBackground</include>
 		</control>
 	</controls>

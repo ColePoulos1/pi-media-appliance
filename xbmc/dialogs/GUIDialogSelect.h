@@ -40,6 +40,8 @@ public:
   bool IsButtonPressed();
   bool IsButton2Pressed();
   void Sort(bool bSortOrder = true);
+  // Restore a menu cursor without marking the row as a saved choice.
+  void SetInitialFocus(int index) { m_initialFocus = index; }
   void SetSelected(int iSelected);
   void SetSelected(const std::string &strSelectedLabel);
   void SetSelected(const std::vector<int>& selectedIndexes);
@@ -71,6 +73,7 @@ private:
   bool m_useDetails;
   bool m_multiSelection;
   bool m_focusToButton{};
+  int m_initialFocus{-1};
 
   std::vector<int> m_selectedItems;
 };

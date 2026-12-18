@@ -559,6 +559,18 @@
           <default>false</default>
           <control type="toggle" />
         </setting>
+        <setting id="appliance.localsort" type="string" label="42191">
+          <level>4</level>
+          <default>title</default>
+          <constraints>
+            <options>
+              <option label="42192">title</option>
+              <option label="570">added</option>
+              <option label="42193">watched</option>
+            </options>
+          </constraints>
+          <control type="list" format="string" />
+        </setting>
         <setting id="appliance.streamsize" type="string" label="42046">
           <level>4</level>
           <default>0</default>

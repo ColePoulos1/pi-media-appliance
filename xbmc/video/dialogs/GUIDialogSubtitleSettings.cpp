@@ -9,7 +9,6 @@
 #include "GUIDialogSubtitleSettings.h"
 
 #include "FileItem.h"
-#include "GUIDialogSubtitles.h"
 #include "GUIPassword.h"
 #include "ServiceBroker.h"
 #include "URL.h"
@@ -21,8 +20,6 @@
 #include "cores/IPlayer.h"
 #include "dialogs/GUIDialogFileBrowser.h"
 #include "dialogs/GUIDialogYesNo.h"
-#include "guilib/GUIComponent.h"
-#include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "profiles/ProfileManager.h"
 #include "settings/AdvancedSettings.h"
@@ -48,7 +45,6 @@
 #define SETTING_SUBTITLE_DELAY                 "subtitles.delay"
 #define SETTING_SUBTITLE_STREAM                "subtitles.stream"
 #define SETTING_SUBTITLE_BROWSER               "subtitles.browser"
-#define SETTING_SUBTITLE_SEARCH                "subtitles.search"
 #define SETTING_MAKE_DEFAULT                   "audio.makedefault"
 
 CGUIDialogSubtitleSettings::CGUIDialogSubtitleSettings()
@@ -195,15 +191,6 @@ void CGUIDialogSubtitleSettings::OnSettingAction(const std::shared_ptr<const CSe
       Close();
     }
   }
-  else if (settingId == SETTING_SUBTITLE_SEARCH)
-  {
-    auto dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSubtitles>(WINDOW_DIALOG_SUBTITLES);
-    if (dialog)
-    {
-      dialog->Open();
-      m_subtitleStreamSetting->UpdateDynamicOptions();
-    }
-  }
   else if (settingId == SETTING_MAKE_DEFAULT)
     Save();
 }
@@ -311,9 +298,6 @@ void CGUIDialogSubtitleSettings::InitializeSettings()
   if (SupportsSubtitleFeature(IPC_SUBS_EXTERNAL))
     AddButton(groupSubtitles, SETTING_SUBTITLE_BROWSER, 13250, SettingLevel::Basic);
 
-  AddButton(groupSubtitles, SETTING_SUBTITLE_SEARCH, 24134, SettingLevel::Basic);
-
-  // subtitle stream setting
   AddButton(groupSaveAsDefault, SETTING_MAKE_DEFAULT, 12376, SettingLevel::Basic);
 }
 
@@ -340,7 +324,8 @@ void CGUIDialogSubtitleSettings::AddSubtitleStreams(const std::shared_ptr<CSetti
   if (m_subtitleStream < 0)
     m_subtitleStream = 0;
 
-  m_subtitleStreamSetting = AddList(group, settingId, 462, SettingLevel::Basic, m_subtitleStream, SubtitleStreamsOptionFiller, 462);
+  AddList(group, settingId, 462, SettingLevel::Basic, m_subtitleStream, SubtitleStreamsOptionFiller,
+          462);
 }
 
 void CGUIDialogSubtitleSettings::SubtitleStreamsOptionFiller(

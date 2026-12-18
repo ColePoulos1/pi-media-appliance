@@ -18,14 +18,16 @@
 				<top>150</top>
 				<left>66</left>
 				<include>OpenClose_Left</include>
-				<control type="image">
-					<top>-16</top>
-					<left>-16</left>
-					<width>566</width>
-					<height>841</height>
-					<texture>colors/black.png</texture>
-					<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
-					<bordersize>20</bordersize>
+				<control type="group">
+					<left>4</left>
+					<top>4</top>
+					<include content="AppliancePosterPlaceholder">
+						<param name="width" value="526" />
+						<param name="height" value="801" />
+						<param name="cx" value="263" />
+						<param name="cy" value="400" />
+						<param name="size" value="300" />
+					</include>
 				</control>
 				<control type="image">
 					<depth>DepthContentPopout</depth>
@@ -34,7 +36,7 @@
 					<width>526</width>
 					<height>801</height>
 					<aspectratio>scale</aspectratio>
-					<texture fallback="DefaultVideo.png" background="true">$VAR[InfoDialogPosterVar]</texture>
+					<texture background="true">$VAR[InfoDialogPosterVar]</texture>
 				</control>
 				<control type="group">
 					<visible>String.IsEqual(ListItem.DBType,episode) | String.IsEqual(ListItem.DBType,video)</visible>
@@ -60,7 +62,7 @@
 				</control>
 				<include content="ApplianceWatchBadges">
 					<param name="download_x" value="14" />
-					<param name="watched_x" value="472" />
+					<param name="watched_x" value="480" />
 					<param name="top" value="14" />
 				</include>
 			</control>
@@ -279,8 +281,8 @@
 					</include>
 					<include content="InfoDialogMetadata">
 						<param name="control_id" value="165" />
-						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[564]: [/COLOR]$INFO[ListItem.DBType]" />
-						<param name="altlabel" value="$LOCALIZE[564]: $INFO[ListItem.DBType]" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[564]: [/COLOR][CAPITALIZE]$INFO[ListItem.DBType][/CAPITALIZE]" />
+						<param name="altlabel" value="$LOCALIZE[564]: [CAPITALIZE]$INFO[ListItem.DBType][/CAPITALIZE]" />
 						<param name="visible" value="!String.IsEmpty(ListItem.DBType)" />
 					</include>
 				</control>
@@ -548,8 +550,8 @@
 							<top>111</top>
 							<width>124</width>
 							<height>6</height>
-							<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
-							<midtexture colordiffuse="FF55C7FF">colors/white.png</midtexture>
+							<texturebg colordiffuse="$VAR[ApplianceResumeTrack]">colors/white.png</texturebg>
+							<midtexture colordiffuse="$VAR[ApplianceResumeFill]">colors/white.png</midtexture>
 							<info>ListItem.PercentPlayed</info>
 							<visible>String.IsEqual(Window.Property(ApplianceTitle),true) + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 						</control>
@@ -641,14 +643,7 @@
 						<param name="id" value="14" />
 						<param name="icon" value="icons/infodialogs/versions.png" />
 						<param name="label" value="$LOCALIZE[40000]" />
-						<param name="visible" value="String.IsEqual(ListItem.DBType,movie)" />
-					</include>
-					<include content="InfoDialogButton">
-						<param name="style" value="ApplianceInfoAction" />
-						<param name="id" value="15" />
-						<param name="icon" value="icons/infodialogs/extras.png" />
-						<param name="label" value="$LOCALIZE[40211]" />
-						<param name="visible" value="String.IsEqual(ListItem.DBType,movie)" />
+						<param name="visible" value="String.IsEqual(ListItem.DBType,movie) + String.IsEqual(ListItem.Property(ApplianceDownloaded),true)" />
 					</include>
 					<include content="InfoDialogButton">
 						<param name="style" value="ApplianceInfoAction" />

@@ -45,7 +45,7 @@ msgstr ""
 
 #: /xml/DialogVideoInfo.xml
 msgctxt "#31003"
-msgid "Cinema mode"
+msgid "Cinema Mode"
 msgstr ""
 
 #: /xml/VideoOSD.xml
@@ -172,7 +172,7 @@ msgstr ""
 
 #: /xml/DialogAlbumInfo.xml /xml/DialogVideoInfo.xml
 msgctxt "#31028"
-msgid "Show fanart"
+msgid "Show Fanart"
 msgstr ""
 
 #: /xml/SettingsProfile.xml
@@ -204,7 +204,7 @@ msgstr ""
 
 #: /xml/DialogVideoInfo.xml
 msgctxt "#31034"
-msgid "Extended info"
+msgid "Extended Info"
 msgstr ""
 
 #: /xml/DialogPVRChannelManager.xml /xml/DialogPVRChannelsOSD.xml /xml/DialogPVRGuideOSD.xml /xml/Variables.xml /xml/FileBrowser.xml
@@ -361,7 +361,7 @@ msgstr ""
 
 #: /xml/DialogButtonMenu.xml /xml/LoginScreen.xml
 msgctxt "#31072"
-msgid "Power Options"
+msgid "Power"
 msgstr ""
 
 #: /xml/MyPlaylist.xml
@@ -513,7 +513,7 @@ msgstr ""
 
 #: /xml/VideoOSD.xml
 msgctxt "#31112"
-msgid "Toggle audio stream"
+msgid "Switch Audio"
 msgstr ""
 
 #: /xml/Custom_1107_SearchDialog.xml
@@ -528,7 +528,7 @@ msgstr ""
 
 #: /xml/VideoOSD.xml
 msgctxt "#31115"
-msgid "Toggle subtitle"
+msgid "Switch Subtitles"
 msgstr ""
 
 #: /xml/Includes_Home.xml
@@ -568,7 +568,7 @@ msgstr ""
 
 #: /xml/DialogVideoInfo.xml
 msgctxt "#31123"
-msgid "Same director"
+msgid "Same Director"
 msgstr ""
 
 #empty string with id 31124
@@ -664,7 +664,7 @@ msgstr ""
 
 #: /xml/Variables.xml
 msgctxt "#31142"
-msgid "Play speed"
+msgid "Playback Speed"
 msgstr ""
 
 #: /xml/Home.xml

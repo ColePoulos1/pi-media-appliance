@@ -8,6 +8,7 @@
 
 #include "GUIDialogButtonMenu.h"
 
+#include "ApplianceDialog.h"
 #include "guilib/GUIMessage.h"
 
 #define CONTROL_BUTTON_LABEL  3100
@@ -34,6 +35,8 @@ bool CGUIDialogButtonMenu::OnMessage(CGUIMessage &message)
 
 void CGUIDialogButtonMenu::FrameMove()
 {
+  KODI::APPLIANCE::FitMenu(*this, 9000, 70);
+
   // get the active control, and put it's label into the label control
   const CGUIControl *pControl = GetFocusedControl();
   if (pControl && (pControl->GetControlType() == CGUIControl::GUICONTROL_BUTTON ||

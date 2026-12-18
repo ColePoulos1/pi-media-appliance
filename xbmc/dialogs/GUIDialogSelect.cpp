@@ -8,6 +8,7 @@
 
 #include "GUIDialogSelect.h"
 
+#include "ApplianceDialog.h"
 #include "FileItem.h"
 #include "guilib/GUIMessage.h"
 #include "guilib/LocalizeStrings.h"
@@ -183,6 +184,7 @@ void CGUIDialogSelect::Reset()
   m_useDetails = false;
   m_multiSelection = false;
   m_focusToButton = false;
+  m_initialFocus = -1;
   m_selectedItem = nullptr;
   m_vecList->Clear();
   m_selectedItems.clear();
@@ -379,6 +381,8 @@ void CGUIDialogSelect::OnInitWindow()
 
   CGUIDialogBoxBase::OnInitWindow();
 
+  KODI::APPLIANCE::FitMenu(*this, m_viewControl.GetCurrentControl(), m_useDetails ? 122 : 70, 9001);
+
   // focus one of the buttons if explicitly requested
   // ATTENTION: this must be done after calling CGUIDialogBoxBase::OnInitWindow()
   if (m_focusToButton)
@@ -389,8 +393,10 @@ void CGUIDialogSelect::OnInitWindow()
       SET_CONTROL_FOCUS(CONTROL_CANCEL_BUTTON, 0);
   }
 
-  // if nothing is selected, select first item
-  m_viewControl.SetSelectedItem(std::max(GetSelectedItem(), 0));
+  const bool restoreFocus = m_initialFocus >= 0 && m_initialFocus < m_vecList->Size();
+  const int index = restoreFocus ? m_initialFocus : GetSelectedItem();
+  m_viewControl.SetSelectedItem(std::max(index, 0));
+  m_initialFocus = -1;
 }
 
 void CGUIDialogSelect::OnDeinitWindow(int nextWindowID)

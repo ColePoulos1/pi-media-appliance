@@ -181,9 +181,9 @@
 			<visible>ListItem.IsSelected + String.IsEmpty(ListItem.Property(ApplianceToggle))</visible>
 			<right>20</right>
 			<centertop>50%</centertop>
-			<width>12</width>
-			<height>12</height>
-			<texture colordiffuse="$PARAM[tint]">appliance/round.png</texture>
+			<width>26</width>
+			<height>26</height>
+			<texture colordiffuse="$PARAM[tint]">appliance/check.png</texture>
 		</control>
 		<control type="image">
 			<visible>!String.IsEmpty(ListItem.Property(ApplianceToggle))</visible>
@@ -707,7 +707,7 @@
 			<control type="group">
 				<width>$PARAM[width]</width>
 				<height>$PARAM[height]</height>
-				<control type="image">
+				<control type="image" id="22001">
 					<left>0</left>
 					<top>0</top>
 					<right>0</right>

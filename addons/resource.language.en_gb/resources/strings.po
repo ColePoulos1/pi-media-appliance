@@ -995,7 +995,7 @@ msgstr ""
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 #: skins/xml/SettingsScreenCalibration.xml
 msgctxt "#214"
-msgid "Video calibration"
+msgid "Video Calibration"
 msgstr ""
 
 msgctxt "#215"
@@ -1004,12 +1004,12 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#216"
-msgid "Zoom amount"
+msgid "Zoom"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#217"
-msgid "Pixel ratio"
+msgid "Pixel Ratio"
 msgstr ""
 
 #: xbmc/dialogs/GUIDialogFileBrowser.cpp
@@ -1064,7 +1064,7 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#225"
-msgid "Vertical shift"
+msgid "Vertical Shift"
 msgstr ""
 
 #empty string with id 226
@@ -1350,7 +1350,7 @@ msgstr ""
 
 #: xbmc/filesystem/AddonsDirectory.cpp
 msgctxt "#283"
-msgid "Search results"
+msgid "Search Results"
 msgstr ""
 
 #. generic "no search results found" label used in different places
@@ -1416,7 +1416,7 @@ msgid "Clear bookmarks"
 msgstr ""
 
 msgctxt "#297"
-msgid "Audio offset"
+msgid "Audio Offset"
 msgstr ""
 
 #: addons/skin.estuary/xml/VideoOSD.xml
@@ -1680,7 +1680,7 @@ msgstr ""
 
 #: system/settings/settings.xml
 msgctxt "#348"
-msgid "Allow passthrough"
+msgid "Allow Passthrough"
 msgstr ""
 
 #: system/settings/settings.xml
@@ -2191,7 +2191,7 @@ msgid "Subs"
 msgstr ""
 
 msgctxt "#460"
-msgid "Audio stream"
+msgid "Audio Stream"
 msgstr ""
 
 msgctxt "#461"
@@ -2695,7 +2695,7 @@ msgstr ""
 #: xbmc/playlists/SmartPlaylist.cpp
 #: xbmc/pvr/windows/GUIViewStatePVR.cpp
 msgctxt "#568"
-msgid "Last played"
+msgid "Last Played"
 msgstr ""
 
 #: xbmc/playlists/SmartPlaylist.cpp
@@ -2707,7 +2707,7 @@ msgstr ""
 #: xbmc/dialogs/GUIDialogMediaFilter.cpp
 #: xbmc/playlists/SmartPlaylist.cpp
 msgctxt "#570"
-msgid "Date added"
+msgid "Date Added"
 msgstr ""
 
 #: xbmc/playlists/SmartPlaylist.cpp
@@ -2740,7 +2740,7 @@ msgid "In progress"
 msgstr ""
 
 msgctxt "#576"
-msgid "Times played"
+msgid "Times Played"
 msgstr ""
 
 msgctxt "#577"
@@ -2944,7 +2944,7 @@ msgstr ""
 #empty strings from id 627 to 628
 
 msgctxt "#629"
-msgid "View mode"
+msgid "View Mode"
 msgstr ""
 
 #. Label for stretching the displayed video to its normal size
@@ -2971,7 +2971,7 @@ msgstr ""
 #: system/settings/settings.xml
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#633"
-msgid "Wide zoom"
+msgid "Wide Zoom"
 msgstr ""
 
 #. Label for stretching the displayed video to a 16:9 aspect ratio
@@ -2985,7 +2985,7 @@ msgstr ""
 #: xbmc/games/dialogs/osd/DialogGameStretchMode.cpp
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#635"
-msgid "Original size"
+msgid "Original Size"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
@@ -3105,11 +3105,11 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#659"
-msgid "Non-linear stretch"
+msgid "Nonlinear Stretch"
 msgstr ""
 
 msgctxt "#660"
-msgid "Volume amplification"
+msgid "Volume Amplification"
 msgstr ""
 
 #: xbmc/interfaces/builtins/LibraryBuiltins.cpp
@@ -3987,11 +3987,11 @@ msgstr ""
 #empty strings from id 1003 to 1005
 
 msgctxt "#1006"
-msgid "IP address"
+msgid "IP Address"
 msgstr ""
 
 msgctxt "#1007"
-msgid "Add network location"
+msgid "Add Network Location"
 msgstr ""
 
 #: addons/skin.estuary/xml/DialogNetworkSetup.xml
@@ -4001,22 +4001,22 @@ msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#1009"
-msgid "Server address"
+msgid "Server Address"
 msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#1010"
-msgid "Server name"
+msgid "Server Name"
 msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#1011"
-msgid "Remote path"
+msgid "Remote Path"
 msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#1012"
-msgid "Shared folder"
+msgid "Shared Folder"
 msgstr ""
 
 #: addons/skin.estuary/xml/DialogNetworkSetup.xml
@@ -4031,7 +4031,7 @@ msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#1015"
-msgid "Browse for network server"
+msgid "Browse Servers"
 msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
@@ -4070,7 +4070,7 @@ msgstr ""
 
 #: xbmc/dialogs/GUIDialogFileBrowser.cpp
 msgctxt "#1023"
-msgid "Browse for new share"
+msgid "Browse Shares"
 msgstr ""
 
 #: addons/skin.estuary/xml/DialogNetworkSetup.xml
@@ -4114,7 +4114,7 @@ msgstr ""
 
 #: xbmc/dialogs/GUIDialogFileBrowser.cpp
 msgctxt "#1032"
-msgid "Add network location..."
+msgid "Add Network Location..."
 msgstr ""
 
 msgctxt "#1033"
@@ -5838,13 +5838,13 @@ msgstr ""
 #. Label of the show password button in the keyboard dialog
 #: xbmc/dialogs/GUIDialogKeyboardGeneric.cpp
 msgctxt "#12308"
-msgid "Show password"
+msgid "Show Password"
 msgstr ""
 
 #. Label of the hide password button in the keyboard dialog
 #: xbmc/dialogs/GUIDialogKeyboardGeneric.cpp
 msgctxt "#12309"
-msgid "Hide password"
+msgid "Hide Password"
 msgstr ""
 
 #: addons/skin.estuary/xml/DialogNumeric.xml
@@ -5920,7 +5920,7 @@ msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#12326"
-msgid "Enter password"
+msgid "Password"
 msgstr ""
 
 #: unknown
@@ -6095,7 +6095,7 @@ msgstr ""
 #: xbmc/video/dialogs/GUIDialogAudioSubtitleSettings.cpp
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#12376"
-msgid "Set as default for all media"
+msgid "Set as Default"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogAudioSubtitleSettings.cpp
@@ -6325,17 +6325,17 @@ msgstr ""
 
 #: addons/skin.estuary/xml/DialogButtonMenu.xml
 msgctxt "#13016"
-msgid "Power off system"
+msgid "Shut Down"
 msgstr ""
 
 #: addons/skin.estuary/xml/DialogButtonMenu.xml
 msgctxt "#13017"
-msgid "Inhibit idle shutdown"
+msgid "Prevent Idle Shutdown"
 msgstr ""
 
 #: addons/skin.estuary/xml/DialogButtonMenu.xml
 msgctxt "#13018"
-msgid "Allow idle shutdown"
+msgid "Allow Idle Shutdown"
 msgstr ""
 
 #empty string with id 13019
@@ -6710,7 +6710,7 @@ msgid "Search for subtitles in RARs"
 msgstr ""
 
 msgctxt "#13250"
-msgid "Browse for subtitle..."
+msgid "Browse Subtitles"
 msgstr ""
 
 msgctxt "#13251"
@@ -7200,18 +7200,18 @@ msgstr ""
 #: addons/skin.estuary/xml/Custom_1106_VideoOSDSettings.xml
 #: addons/skin.estuary/xml/GameOSD.xml
 msgctxt "#13395"
-msgid "Video settings"
+msgid "Video Settings"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogAudioSubtitleSettings.cpp
 #: addons/skin.estuary/xml/Custom_1106_VideoOSDSettings.xml
 #: addons/skin.estuary/xml/Variables.xml
 msgctxt "#13396"
-msgid "Audio settings"
+msgid "Audio Settings"
 msgstr ""
 
 msgctxt "#13397"
-msgid "Enable subtitles"
+msgid "Enable Subtitles"
 msgstr ""
 
 msgctxt "#13398"
@@ -7339,7 +7339,7 @@ msgid "Start slideshow here"
 msgstr ""
 
 msgctxt "#13423"
-msgid "Remember for this path"
+msgid "Remember Password"
 msgstr ""
 
 #empty string with id 13424
@@ -9086,7 +9086,7 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#16019"
-msgid "Auto select"
+msgid "Auto Select"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
@@ -9177,7 +9177,7 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#16038"
-msgid "Deinterlace method"
+msgid "Deinterlace Method"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
@@ -9216,7 +9216,7 @@ msgstr ""
 #: xbmc/video/dialogs/GUIDialogVideoInfo.cpp
 #: xbmc/video/windows/GUIWindowVideoNav.cpp
 msgctxt "#16103"
-msgid "Mark as watched"
+msgid "Mark Watched"
 msgstr ""
 
 #. Label for a context menu entry to mark an item as unwatched
@@ -9225,7 +9225,7 @@ msgstr ""
 #: xbmc/video/dialogs/GUIDialogVideoInfo.cpp
 #: xbmc/video/windows/GUIWindowVideoNav.cpp
 msgctxt "#16104"
-msgid "Mark as unwatched"
+msgid "Set Unwatched"
 msgstr ""
 
 #: xbmc/music/windows/GUIWindowMusicNav.cpp
@@ -9311,12 +9311,12 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#16300"
-msgid "Video scaling method"
+msgid "Video Scaling"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#16301"
-msgid "Nearest neighbour"
+msgid "Nearest Neighbour"
 msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
@@ -9489,7 +9489,7 @@ msgstr ""
 
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#16400"
-msgid "Post-processing"
+msgid "Post-Processing"
 msgstr ""
 
 #empty strings from id 16401 to 17499
@@ -9892,7 +9892,7 @@ msgstr ""
 #: xbmc/video/windows/GUIWindowVideoBase.cpp
 #: xbmc/utils/SystemInfo.cpp
 msgctxt "#19055"
-msgid "No information available"
+msgid "No Information"
 msgstr ""
 
 #. Label for a new timer
@@ -12860,7 +12860,7 @@ msgstr ""
 
 #: addons/skin.estuary/xml/DialogButtonMenu.xml
 msgctxt "#20126"
-msgid "Log off"
+msgid "Log Off"
 msgstr ""
 
 #empty strings from id 20127 to 20128
@@ -12886,12 +12886,12 @@ msgstr ""
 
 #: xbmc/dialogs/GUIDialogFileBrowser.cpp
 msgctxt "#20133"
-msgid "Edit network location"
+msgid "Edit Network Location"
 msgstr ""
 
 #: xbmc/dialogs/GUIDialogFileBrowser.cpp
 msgctxt "#20134"
-msgid "Remove network location"
+msgid "Remove Network Location"
 msgstr ""
 
 msgctxt "#20135"
@@ -12966,7 +12966,7 @@ msgid "Cancel shutdown timer"
 msgstr ""
 
 msgctxt "#20152"
-msgid "Lock preferences for {0:s}"
+msgid "Sign In to {0:s}"
 msgstr ""
 
 #: xbmc/dialogs/GUIDialogFileBrowser.cpp
@@ -13051,7 +13051,7 @@ msgstr ""
 
 #: xbmc/network/GUIDialogNetworkSetup.cpp
 msgctxt "#20171"
-msgid "Windows network (SMB)"
+msgid "Windows Network (SMB)"
 msgstr ""
 
 msgctxt "#20172"
@@ -14124,7 +14124,7 @@ msgstr ""
 
 #: xbmc/playlists/SmartPlaylist.cpp
 msgctxt "#20457"
-msgid "Movie set"
+msgid "Movie Set"
 msgstr ""
 
 #: system/settings/settings.xml
@@ -14684,7 +14684,7 @@ msgid "Edit party mode rules"
 msgstr ""
 
 msgctxt "#21440"
-msgid "Home folder"
+msgid "Home Folder"
 msgstr ""
 
 msgctxt "#21441"
@@ -15335,7 +15335,7 @@ msgid "Ahead by: {0:2.3f}s"
 msgstr ""
 
 msgctxt "#22006"
-msgid "Subtitle offset"
+msgid "Subtitle Offset"
 msgstr ""
 
 #: xbmc/windows/GUIWindowSystemInfo.cpp
@@ -16237,7 +16237,7 @@ msgstr ""
 
 #: xbmc/dialogs/GUIDialogSubtitles.cpp
 msgctxt "#24133"
-msgid "Subtitle settings"
+msgid "Subtitle Settings"
 msgstr ""
 
 #: xbmc/dialogs/GUIDialogSubtitles.cpp
@@ -21430,7 +21430,7 @@ msgstr ""
 #. label of a setting, allowing to specify tonemap method
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#36553"
-msgid "Tone mapping"
+msgid "Tone Mapping"
 msgstr ""
 
 #. label of a setting, tone mapping method
@@ -21448,7 +21448,7 @@ msgstr ""
 #. label of a setting, allowing to specify tone mapping parameter
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 msgctxt "#36556"
-msgid "Tone mapping parameter"
+msgid "Tone Mapping Parameter"
 msgstr ""
 
 #. label of a setting, tone mapping method
@@ -21467,7 +21467,7 @@ msgstr ""
 
 #: system/settings/settings.xml
 msgctxt "#36560"
-msgid "Colour management"
+msgid "Colour Management"
 msgstr ""
 
 #. Description of setting "System -> Video output -> Colour management" with label #36560
@@ -22506,7 +22506,7 @@ msgstr ""
 #: xbmc/video/dialogs/GUIDialogVideoSettings.cpp
 #: xbmc/video/PlayerController.cpp
 msgctxt "#38031"
-msgid "Video stream"
+msgid "Video Stream"
 msgstr ""
 
 #. Label for an option to select the angle to play if current disc has more than one angle
@@ -23327,7 +23327,7 @@ msgstr ""
 #. Used for a setting which allows centre channel (voice/speech) volume to be adjusted when downmixing.
 #: xbmc/video/dialogs/GUIDialogAudioSettings.cpp
 msgctxt "#39112"
-msgid "Downmix: Center Mix Level"
+msgid "Center Mix Level"
 msgstr ""
 
 #. Help text for 39112
@@ -23846,59 +23846,59 @@ msgstr ""
 # 42000 and above are used by the Pi media appliance fork.
 
 msgctxt "#42130"
-msgid "TorBox needs a valid account link. Open TorBox account in Settings."
+msgid "Relink TorBox"
 msgstr ""
 
 msgctxt "#42131"
-msgid "Release search is unavailable. Check your source settings."
+msgid "Search Unavailable"
 msgstr ""
 
 msgctxt "#42132"
-msgid "Release search failed. Check the provider connection and retry."
+msgid "Search Failed"
 msgstr ""
 
 msgctxt "#42133"
-msgid "The release search found no results for this title."
+msgid "No Results Found"
 msgstr ""
 
 msgctxt "#42134"
-msgid "The search returned releases without usable torrent identities."
+msgid "No Usable Releases"
 msgstr ""
 
 msgctxt "#42135"
-msgid "TorBox could not check file availability. Try again."
+msgid "TorBox Unavailable"
 msgstr ""
 
 msgctxt "#42136"
-msgid "TorBox has no ready copy of the releases found."
+msgid "No Cached Copies"
 msgstr ""
 
 msgctxt "#42137"
-msgid "TorBox could not confirm the exact movie or episode file."
+msgid "No Matching File"
 msgstr ""
 
 msgctxt "#42138"
-msgid "The available files do not meet your playback settings."
+msgid "All Sources Filtered"
 msgstr ""
 
 msgctxt "#42139"
-msgid "TorBox could not provide a playable file link. Try again."
+msgid "Link Failed"
 msgstr ""
 
 msgctxt "#42140"
-msgid "A provider is limiting requests. Wait and try again."
+msgid "Too Many Requests"
 msgstr ""
 
 msgctxt "#42141"
-msgid "The provider request timed out. Try again."
+msgid "Request Timed Out"
 msgstr ""
 
 msgctxt "#42142"
-msgid "Prowlarr rejected the API key. Check Prowlarr in Settings."
+msgid "Invalid Prowlarr Key"
 msgstr ""
 
 msgctxt "#42143"
-msgid "The player could not play the available stream."
+msgid "Playback Failed"
 msgstr ""
 
 msgctxt "#42145"
@@ -23906,7 +23906,7 @@ msgid "Account verified and saved."
 msgstr ""
 
 msgctxt "#42144"
-msgid "TorBox account • Linked"
+msgid "TorBox Account • Linked"
 msgstr ""
 
 msgctxt "#42000"
@@ -23914,7 +23914,7 @@ msgid "Playback"
 msgstr ""
 
 msgctxt "#42001"
-msgid "Source quality"
+msgid "Source Quality"
 msgstr ""
 
 msgctxt "#42002"
@@ -23942,7 +23942,7 @@ msgid "Prefer Dub"
 msgstr ""
 
 msgctxt "#42016"
-msgid "Anime language"
+msgid "Anime Language"
 msgstr ""
 
 msgctxt "#42017"
@@ -23954,15 +23954,15 @@ msgid "Prefer English audio or the original audio with English subtitles for ani
 msgstr ""
 
 msgctxt "#42020"
-msgid "Try another source"
+msgid "Try Another Source"
 msgstr ""
 
 msgctxt "#42021"
-msgid "No playable source found"
+msgid "No Playable Source"
 msgstr ""
 
 msgctxt "#42022"
-msgid "Playback retry limit reached"
+msgid "Retry Limit Reached"
 msgstr ""
 
 msgctxt "#42023"
@@ -23970,7 +23970,7 @@ msgid "Retry"
 msgstr ""
 
 msgctxt "#42024"
-msgid "Use local media"
+msgid "Use Local Media"
 msgstr ""
 
 msgctxt "#42025"
@@ -23978,15 +23978,15 @@ msgid "Continue Watching"
 msgstr ""
 
 msgctxt "#42026"
-msgid "Media folders"
+msgid "Media Folders"
 msgstr ""
 
 msgctxt "#42027"
-msgid "Add folder"
+msgid "Add Folder"
 msgstr ""
 
 msgctxt "#42028"
-msgid "No matching titles."
+msgid "No Results Found"
 msgstr ""
 
 msgctxt "#42029"
@@ -23994,31 +23994,31 @@ msgid "Partially watched titles will appear here."
 msgstr ""
 
 msgctxt "#42030"
-msgid "Looking for movies and episodes in the selected folder…"
+msgid "Scanning Media…"
 msgstr ""
 
 msgctxt "#42031"
-msgid "No titles were added. Check the folder connection or review its unmatched files."
+msgid "No titles added. Check the folder and unmatched files."
 msgstr ""
 
 msgctxt "#42032"
-msgid "Changes could not be saved. Try again."
+msgid "Couldn’t save changes. Try again."
 msgstr ""
 
 msgctxt "#42033"
-msgid "TorBox account"
+msgid "TorBox Account"
 msgstr ""
 
 msgctxt "#42034"
-msgid "Link TorBox on your phone"
+msgid "Link by Phone"
 msgstr ""
 
 msgctxt "#42035"
-msgid "Enter TorBox API key"
+msgid "Enter API Key"
 msgstr ""
 
 msgctxt "#42036"
-msgid "Unlink TorBox and use local media"
+msgid "Unlink TorBox"
 msgstr ""
 
 msgctxt "#42037"
@@ -24026,7 +24026,7 @@ msgid "Contacting TorBox…"
 msgstr ""
 
 msgctxt "#42038"
-msgid "TorBox could not verify the key. Check your connection and key, then try again."
+msgid "TorBox couldn’t verify the key. Check your connection and key."
 msgstr ""
 
 msgctxt "#42039"
@@ -24034,7 +24034,7 @@ msgid "Network"
 msgstr ""
 
 msgctxt "#42040"
-msgid "TorBox authorization could not continue. Check your connection and try again."
+msgid "TorBox authorization failed. Check your connection."
 msgstr ""
 
 msgctxt "#42041"
@@ -24054,19 +24054,19 @@ msgid "TorBox is limiting requests. Wait and try again."
 msgstr ""
 
 msgctxt "#42045"
-msgid "Always enable subtitles"
+msgid "Always Enable Subtitles"
 msgstr ""
 
 msgctxt "#42046"
-msgid "Maximum stream file size"
+msgid "File Size Limit"
 msgstr ""
 
 msgctxt "#42047"
-msgid "Maximum average stream bitrate"
+msgid "Bitrate Limit"
 msgstr ""
 
 msgctxt "#42048"
-msgid "Maximum device resolution"
+msgid "Resolution Limit"
 msgstr ""
 
 msgctxt "#42049"
@@ -24122,27 +24122,27 @@ msgid "2160p"
 msgstr ""
 
 msgctxt "#42062"
-msgid "Searching the online catalog…"
+msgid "Searching…"
 msgstr ""
 
 msgctxt "#42063"
-msgid "The catalog details could not be opened. Try again."
+msgid "Couldn’t open details. Try again."
 msgstr ""
 
 msgctxt "#42064"
-msgid "Rescan folder"
+msgid "Rescan Folder"
 msgstr ""
 
 msgctxt "#42065"
-msgid "Remove folder"
+msgid "Remove Folder"
 msgstr ""
 
 msgctxt "#42066"
-msgid "Unmatched files"
+msgid "Unmatched Files"
 msgstr ""
 
 msgctxt "#42067"
-msgid "Match to a library title"
+msgid "Match Title"
 msgstr ""
 
 msgctxt "#42068"
@@ -24154,11 +24154,11 @@ msgid "Prowlarr"
 msgstr ""
 
 msgctxt "#42070"
-msgid "Prowlarr address (leave empty to disable)"
+msgid "Prowlarr Address (clear to disable)"
 msgstr ""
 
 msgctxt "#42071"
-msgid "Prowlarr API key"
+msgid "Prowlarr API Key"
 msgstr ""
 
 msgctxt "#42072"
@@ -24166,19 +24166,19 @@ msgid "Enter a valid Prowlarr address and API key."
 msgstr ""
 
 msgctxt "#42073"
-msgid "Official Kodi Remote for iOS"
+msgid "iOS Remote"
 msgstr ""
 
 msgctxt "#42074"
-msgid "Show connection details"
+msgid "Connection Details"
 msgstr ""
 
 msgctxt "#42075"
-msgid "Enable iOS remote"
+msgid "Enable iOS Remote"
 msgstr ""
 
 msgctxt "#42077"
-msgid "Disable iOS remote"
+msgid "Disable iOS Remote"
 msgstr ""
 
 msgctxt "#42078"
@@ -24191,51 +24191,51 @@ msgid "Host {}\nHTTP port {}\nTCP port {}"
 msgstr ""
 
 msgctxt "#42080"
-msgid "Skip for now"
+msgid "Skip"
 msgstr ""
 
 msgctxt "#42085"
-msgid "Trending movies and shows"
+msgid "Trending"
 msgstr ""
 
 msgctxt "#42086"
-msgid "This image is missing its TMDB catalog credential."
+msgid "The TMDb catalog key is missing."
 msgstr ""
 
 msgctxt "#42087"
-msgid "TMDB is unavailable. Try searching again."
+msgid "TMDb is unavailable. Try again."
 msgstr ""
 
 msgctxt "#42150"
-msgid "Popular movies"
+msgid "Popular Movies"
 msgstr ""
 
 msgctxt "#42151"
-msgid "Popular TV shows"
+msgid "Popular Shows"
 msgstr ""
 
 msgctxt "#42152"
-msgid "Action movies"
+msgid "Action Movies"
 msgstr ""
 
 msgctxt "#42153"
-msgid "Comedies"
+msgid "Comedy Movies"
 msgstr ""
 
 msgctxt "#42154"
-msgid "Science fiction movies"
+msgid "Sci-Fi Movies"
 msgstr ""
 
 msgctxt "#42155"
-msgid "Documentaries"
+msgid "Documentary Movies"
 msgstr ""
 
 msgctxt "#42156"
-msgid "Top rated movies"
+msgid "Top Rated Movies"
 msgstr ""
 
 msgctxt "#42157"
-msgid "Top rated TV shows"
+msgid "Top Rated Shows"
 msgstr ""
 
 msgctxt "#42158"
@@ -24247,7 +24247,7 @@ msgid "Initial Setup"
 msgstr ""
 
 msgctxt "#42180"
-msgid "Reset to unwatched"
+msgid "Set Unwatched"
 msgstr ""
 
 msgctxt "#42181"
@@ -24259,31 +24259,47 @@ msgid "Watch status could not be saved."
 msgstr ""
 
 msgctxt "#42183"
-msgid "Watch status"
+msgid "Watch Status"
 msgstr ""
 
 msgctxt "#42184"
-msgid "Refresh data"
+msgid "Refresh Data"
 msgstr ""
 
 msgctxt "#42185"
-msgid "TV dramas"
+msgid "Drama Shows"
 msgstr ""
 
 msgctxt "#42186"
-msgid "TV mysteries"
+msgid "Mystery Shows"
 msgstr ""
 
 msgctxt "#42187"
-msgid "Refreshing data…"
+msgid "Refreshing Data…"
 msgstr ""
 
 msgctxt "#42188"
-msgid "Data refreshed"
+msgid "Data Refreshed"
 msgstr ""
 
 msgctxt "#42189"
 msgid "Some data could not be refreshed. Existing information is still available."
+msgstr ""
+
+msgctxt "#42190"
+msgid "Anime Shows"
+msgstr ""
+
+msgctxt "#42191"
+msgid "Sort"
+msgstr ""
+
+msgctxt "#42192"
+msgid "A-Z"
+msgstr ""
+
+msgctxt "#42193"
+msgid "Date Watched"
 msgstr ""
 
 msgctxt "#42160"
@@ -24295,7 +24311,7 @@ msgid "Saved"
 msgstr ""
 
 msgctxt "#42111"
-msgid "No saved titles yet"
+msgid "Nothing Saved"
 msgstr ""
 
 msgctxt "#42112"
@@ -24307,7 +24323,7 @@ msgid "Unsave"
 msgstr ""
 
 msgctxt "#42114"
-msgid "See more"
+msgid "See More"
 msgstr ""
 
 msgctxt "#42115"
@@ -24315,11 +24331,11 @@ msgid "No episodes from this show are available offline."
 msgstr ""
 
 msgctxt "#42116"
-msgid "Save show"
+msgid "Save Show"
 msgstr ""
 
 msgctxt "#42117"
-msgid "Unsave show"
+msgid "Unsave Show"
 msgstr ""
 
 #. Generic video versions label (plural)

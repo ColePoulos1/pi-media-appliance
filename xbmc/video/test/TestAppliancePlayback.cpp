@@ -572,6 +572,79 @@ TEST(TestAppliancePlayback, PrefersSupportedHdrAndUsesSavedProviderSortForQualit
   EXPECT_EQ(ranked.front().file.identity.torrentHash, sdr.identity.torrentHash);
 }
 
+TEST(TestAppliancePlayback, HomeUsesOriginalLanguageAndAnimatedAnimeOnly)
+{
+  CVariant row;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({"genre_ids":[35,16]})", row));
+  EXPECT_FALSE(IsHomeCatalogTitle(row, false));
+  EXPECT_FALSE(IsHomeCatalogTitle(row, true));
+  row["original_language"] = "en";
+  EXPECT_TRUE(IsHomeCatalogTitle(row, false));
+  EXPECT_FALSE(IsHomeCatalogTitle(row, true));
+  row["original_language"] = "fr";
+  EXPECT_FALSE(IsHomeCatalogTitle(row, false));
+  EXPECT_FALSE(IsHomeCatalogTitle(row, true));
+  row["original_language"] = "ja";
+  EXPECT_FALSE(IsHomeCatalogTitle(row, false));
+  EXPECT_TRUE(IsHomeCatalogTitle(row, true));
+  row["original_language"] = "zh";
+  EXPECT_TRUE(IsHomeCatalogTitle(row, true));
+  row.erase("genre_ids");
+  EXPECT_FALSE(IsHomeCatalogTitle(row, true));
+}
+
+TEST(TestAppliancePlayback, CalendarDatesMustIdentifyOneEpisodeInTheSeason)
+{
+  CVariant season;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({"episodes":[
+    {"air_date":"2026-01-03"}, {"air_date":"2026-01-04"}, {"air_date":null},
+    {"air_date":"2026-01-03"}, {"air_date":"2026-02-30"}, {}
+  ]})", season));
+  IdentifyUniqueAirDates(season);
+  const auto& episodes = season["episodes"];
+  for (unsigned int i = 0; i < episodes.size(); ++i)
+    EXPECT_EQ(episodes[i]["uniqueAirDate"].asBoolean(), i == 1) << i;
+}
+
+TEST(TestAppliancePlayback, VerifiesDailyShowsByDateAndGuest)
+{
+  CVariant episode;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({
+    "query":"Nightly Starring Alex Reed","title":"Jane Doe, Chris Smith",
+    "episode":"s12e103","airDate":"2026-01-03","talkShow":true
+  })", episode));
+  CVariant files;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"id":1,"name":"Nightly.Starring.Alex.Reed.2026.01.04.Jane.Doe.mkv"},
+    {"id":2,"name":"Nightly.Starring.Alex.Reed.2026.01.03.S12E104.mkv"},
+    {"id":3,"name":"Nightly.Starring.Alex.Reed.2026.01.03.Wrong.Guest.mkv"},
+    {"id":4,"name":"Alex.Reed.2026.01.03.1080p.mkv"},
+    {"id":5,"name":"Other.Show.2026.01.03.Jane.Doe.mkv"},
+    {"id":6,"name":"Alex.Reed.2026.01.03.Jane.Doe.720p.Sample.mkv"},
+    {"id":7,"name":"Season 11/Alex.Reed.2026.01.03.Jane.Doe.mkv"}
+  ])", files));
+  EXPECT_TRUE(SelectFile(files, episode).isNull());
+  for (const auto* name : {"Nightly.Starring.Alex.Reed.2026-01-03.1080p.mkv",
+                           "Nightly.Starring.Alex.Reed.2026.01.03.Jane.Doe.Chris.Smith.mkv",
+                           "Alex.Reed.2026.01.03.Jane.Doe.720p.WEB-DL.mkv"})
+  {
+    auto pack = files;
+    CVariant member;
+    member["id"] = 8;
+    member["name"] = name;
+    pack.push_back(member);
+    EXPECT_EQ(SelectFile(pack, episode)["id"].asInteger(-1), 8) << name;
+    auto unknown = episode;
+    unknown.erase("airDate");
+    EXPECT_TRUE(SelectFile(pack, unknown).isNull());
+    member["id"] = 9;
+    member["name"] = "Nightly.Starring.Alex.Reed.S12E103.720p.mkv";
+    pack.push_back(member);
+    EXPECT_TRUE(SelectFile(pack, episode).isNull());
+    EXPECT_EQ(SelectFile(pack, unknown)["id"].asInteger(-1), 9);
+  }
+}
+
 TEST(TestAppliancePlayback, AcceptsOnlyVerifiedEpisodeAndKeepsExactFileBytes)
 {
   CVariant episode;

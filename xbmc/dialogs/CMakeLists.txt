@@ -29,7 +29,8 @@ set(SOURCES GUIDialogBoxBase.cpp
             GUIDialogVolumeBar.cpp
             GUIDialogYesNo.cpp)
 
-set(HEADERS GUIDialogBoxBase.h
+set(HEADERS ApplianceDialog.h
+            GUIDialogBoxBase.h
             GUIDialogBusy.h
             GUIDialogBusyNoCancel.h
             GUIDialogButtonMenu.h

@@ -91,13 +91,15 @@ bool CGUIDialogLockSettings::ShowAndGetUserAndPassword(std::string &user, std::s
     return false;
 
   dialog->m_getUser = true;
+  dialog->m_changed = false;
   dialog->m_locks.code = password;
   dialog->m_user = user;
   dialog->m_url = url;
   dialog->m_saveUserDetails = saveUserDetails;
   dialog->Open();
 
-  if (!dialog->m_changed)
+  // Editing a field then pressing Back must not submit credentials.
+  if (!dialog->IsConfirmed() || !dialog->m_changed)
     return false;
 
   user = dialog->m_user;

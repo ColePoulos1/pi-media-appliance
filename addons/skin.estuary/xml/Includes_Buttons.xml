@@ -148,6 +148,23 @@
 		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
 		<texturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
 	</include>
+	<include name="KeyboardActionButton">
+		<param name="label"></param>
+		<definition>
+			<control type="button" id="$PARAM[id]">
+				<!-- Match the space bar and the 90-pixel key pitch. -->
+				<width>390</width>
+				<height>120</height>
+				<font>font25_title</font>
+				<align>center</align>
+				<aligny>center</aligny>
+				<label>$PARAM[label]</label>
+				<include>ApplianceDialogAction</include>
+				<onleft condition="Control.IsVisible(310)">$PARAM[password_left]</onleft>
+				<onleft>$PARAM[left]</onleft>
+			</control>
+		</definition>
+	</include>
 	<include name="KeyboardButton">
 		<width>120</width>
 		<height>120</height>

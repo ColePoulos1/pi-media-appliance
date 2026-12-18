@@ -67,7 +67,8 @@ constexpr int SEARCH = 11;
 constexpr int FAVORITES = 12;
 constexpr int CONTINUE_WATCHING = 13;
 constexpr int APPLIANCE_SETTINGS = 14;
-constexpr int POWER_OPTIONS = 19;
+constexpr int SORT_LOCAL = 44;
+constexpr char LOCAL_SORT[] = "appliance.localsort";
 constexpr int MARK_WATCHED = 21;
 constexpr int RESET_WATCHED = 22;
 constexpr int REFRESH_DATA = 42;
@@ -78,6 +79,7 @@ constexpr int TITLE_LIST = 20;
 constexpr int LOCAL_MEDIA = 26;
 constexpr int WATCHED = 27;
 constexpr int TRENDING = 28;
+constexpr int ANIME = 45;
 constexpr int SHELF_PREVIEW_SIZE = 8;
 struct Feed
 {
@@ -91,16 +93,17 @@ struct Feed
 // so both the preview and subsequent pages use the same title identity.
 constexpr std::array FEEDS{
     Feed{24, 42150, "/discover/movie?sort_by=popularity.desc&with_original_language=en", "movie"},
-    Feed{25, 42151, "/tv/popular", "tv"},
+    Feed{25, 42151, "/discover/tv?sort_by=popularity.desc&with_original_language=en", "tv"},
     Feed{TRENDING, 42085, "/trending/all/day", ""},
-    Feed{33, 42152, "/discover/movie?with_genres=28", "movie"},
-    Feed{34, 42153, "/discover/movie?with_genres=35", "movie"},
-    Feed{35, 42154, "/discover/movie?with_genres=878", "movie"},
-    Feed{36, 42155, "/discover/movie?with_genres=99", "movie"},
+    Feed{33, 42152, "/discover/movie?with_genres=28&with_original_language=en", "movie"},
+    Feed{34, 42153, "/discover/movie?with_genres=35&with_original_language=en", "movie"},
+    Feed{35, 42154, "/discover/movie?with_genres=878&with_original_language=en", "movie"},
+    Feed{36, 42155, "/discover/movie?with_genres=99&with_original_language=en", "movie"},
     Feed{37, 42156, "/movie/top_rated", "movie"},
     Feed{38, 42157, "/tv/top_rated", "tv"},
-    Feed{39, 42185, "/discover/tv?with_genres=18", "tv"},
-    Feed{40, 42186, "/discover/tv?with_genres=9648", "tv"},
+    Feed{39, 42185, "/discover/tv?with_genres=18&with_original_language=en", "tv"},
+    Feed{40, 42186, "/discover/tv?with_genres=9648&with_original_language=en", "tv"},
+    Feed{ANIME, 42190, "/discover/tv?with_genres=16&with_original_language=ja", "tv"},
 };
 
 const Feed* FindFeed(int control)
@@ -223,6 +226,35 @@ void OfferRemoteSetup()
     ShowRemoteConnection(true);
 }
 
+bool EditChoice(CGUIDialogSelect& dialog, const std::shared_ptr<CSettingString>& setting)
+{
+  dialog.Reset();
+  dialog.SetHeading(CVariant{setting->GetLabel()});
+  StringSettingOptions options;
+  for (const auto& [label, value] : setting->GetTranslatableOptions())
+    options.emplace_back(g_localizeStrings.Get(label), value);
+  const auto previous = setting->GetValue();
+  for (const auto& option : options)
+  {
+    const auto index = dialog.Add(option.label);
+    if (option.value == previous)
+      dialog.SetSelected(index);
+  }
+  dialog.Open();
+  if (!dialog.IsConfirmed())
+    return false;
+  const auto& value = options.at(dialog.GetSelectedItem()).value;
+  if (value == previous)
+    return false;
+  if (!setting->SetValue(value) || !CServiceBroker::GetSettingsComponent()->GetSettings()->Save())
+  {
+    setting->SetValue(previous);
+    CGUIDialogOK::ShowAndGetInput(CVariant{setting->GetLabel()}, CVariant{42032});
+    return false;
+  }
+  return true;
+}
+
 void EditPlaybackPreferences(CGUIDialogSelect& dialog)
 {
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
@@ -248,7 +280,7 @@ void EditPlaybackPreferences(CGUIDialogSelect& dialog)
     toggle.SetProperty("ApplianceToggle", enabled ? "on" : "off");
     const int toggleIndex = dialog.Add(toggle);
     const int prowlarr = dialog.Add(g_localizeStrings.Get(42069));
-    dialog.SetSelected(selected);
+    dialog.SetInitialFocus(selected);
     dialog.Open();
     if (!dialog.IsConfirmed())
       return;
@@ -267,26 +299,7 @@ void EditPlaybackPreferences(CGUIDialogSelect& dialog)
       KODI::APPLIANCE::ConfigureProwlarr();
       continue;
     }
-    const auto setting = entries.at(selected);
-    dialog.Reset();
-    dialog.SetHeading(CVariant{setting->GetLabel()});
-    StringSettingOptions options;
-    for (const auto& [label, value] : setting->GetTranslatableOptions())
-      options.emplace_back(g_localizeStrings.Get(label), value);
-    auto previous = setting->GetValue();
-    for (const auto& option : options)
-    {
-      const auto index = dialog.Add(option.label);
-      if (option.value == previous)
-        dialog.SetSelected(index);
-    }
-    dialog.Open();
-    if (dialog.IsConfirmed() &&
-        (!setting->SetValue(options.at(dialog.GetSelectedItem()).value) || !settings->Save()))
-    {
-      setting->SetValue(previous);
-      CGUIDialogOK::ShowAndGetInput(CVariant{42000}, CVariant{42032});
-    }
+    EditChoice(dialog, entries.at(selected));
   }
 }
 
@@ -339,7 +352,7 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       if (!cards.IsEmpty())
         shelves.push_back(control);
     const int focus = GetFocusedControlID();
-    const bool header = focus == APPLIANCE_SETTINGS || focus == POWER_OPTIONS;
+    const bool header = focus == APPLIANCE_SETTINGS;
     const auto current = std::find(shelves.begin(), shelves.end(), header ? SEARCH : focus);
     if (current != shelves.end())
     {
@@ -567,7 +580,14 @@ void CGUIWindowHome::ShowTitles()
   const bool search = !browsing && m_titleView == SEARCH;
   const bool showWatching = home || (!browsing && m_titleView == CONTINUE_WATCHING);
   const bool showWatched = home || (!browsing && m_titleView == WATCHED);
-  const bool listLocal = home || (!browsing && m_titleView == LOCAL_MEDIA);
+  const bool localGrid = !browsing && m_titleView == LOCAL_MEDIA;
+  SetProperty("ApplianceBrowseSort", localGrid);
+  const bool listLocal = home || localGrid;
+  const auto order =
+      localGrid ? CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(LOCAL_SORT)
+                : std::string{};
+  const bool byAdded = order == "added";
+  const bool byWatched = order == "watched";
   const auto folders = showWatched || search || unmatchedShow || listLocal
                            ? KODI::APPLIANCE::MediaFolders()
                            : CVariant{};
@@ -580,7 +600,7 @@ void CGUIWindowHome::ShowTitles()
     CFileItemPtr card;
     EpisodeProgress progress;
     std::map<std::pair<int, int>, std::string> episodeKeys;
-    bool downloaded{false};
+    CFileItemPtr localCard;
     bool started{false};
   };
   std::map<int, Series> series;
@@ -592,6 +612,12 @@ void CGUIWindowHome::ShowTitles()
     if (inserted)
       it->second = FavoriteTarget(episode);
     return it->second;
+  };
+  // Sort the expanded local grid only. A series uses its newest local episode.
+  const auto updateDate = [](CFileItem& card, const std::string& date)
+  {
+    if (date > card.GetProperty("ApplianceSortDate").asString())
+      card.SetProperty("ApplianceSortDate", date);
   };
   std::set<std::string> searchKeys;
   CVideoDatabase database;
@@ -637,14 +663,23 @@ void CGUIWindowHome::ShowTitles()
             group.progress[tag->m_iSeason].try_emplace(tag->m_iEpisode, progress);
             if (showWatching && inProgress)
               group.episodeKeys.emplace(std::make_pair(tag->m_iSeason, tag->m_iEpisode), title.key);
-            if (needLocal && !group.downloaded && HasDownloadedCopy(title))
+            std::string added;
+            if (needLocal && (!group.localCard || byAdded || byWatched) &&
+                HasDownloadedCopy(title, byAdded ? &added : nullptr))
             {
-              group.downloaded = true;
-              auto copy = std::make_shared<CFileItem>(*card);
-              copy->SetProperty("ApplianceCatalogType", "tv");
-              copy->SetProperty("ApplianceDownloaded", true);
-              copy->SetProperty("ApplianceLocalShow", true);
-              local.Add(copy);
+              if (!group.localCard)
+              {
+                group.localCard = std::make_shared<CFileItem>(*card);
+                group.localCard->SetProperty("ApplianceCatalogType", "tv");
+                group.localCard->SetProperty("ApplianceDownloaded", true);
+                group.localCard->SetProperty("ApplianceLocalShow", true);
+                local.Add(group.localCard);
+              }
+              if (byAdded)
+                updateDate(*group.localCard,
+                           added.empty() ? tag->m_dateAdded.GetAsDBDateTime() : added);
+              if (byWatched)
+                updateDate(*group.localCard, tag->m_lastPlayed.GetAsDBDateTime());
             }
           }
           continue;
@@ -657,9 +692,16 @@ void CGUIWindowHome::ShowTitles()
           (progress.watched ? completed : ongoing).emplace_back(progress.activity, item);
         if (!match && !needLocal)
           continue;
-        const bool downloaded = HasDownloadedCopy(title);
+        std::string added;
+        const bool downloaded = HasDownloadedCopy(title, byAdded ? &added : nullptr);
         if (needLocal && downloaded)
+        {
+          if (byAdded)
+            updateDate(*item, added.empty() ? tag->m_dateAdded.GetAsDBDateTime() : added);
+          if (byWatched)
+            updateDate(*item, tag->m_lastPlayed.GetAsDBDateTime());
           local.Add(item);
+        }
         if (match || downloaded)
           decorateMovie(*item, downloaded);
         if (match)
@@ -697,7 +739,7 @@ void CGUIWindowHome::ShowTitles()
     // the most recent unfinished episode or season when OK is pressed.
     auto card = std::make_shared<CFileItem>(*group.card);
     card->SetProperty("ApplianceCatalogType", "tv");
-    if (group.downloaded)
+    if (group.localCard)
       card->SetProperty("ApplianceDownloaded", true);
     if (summary.card == SeriesProgress::Card::Episode)
       card->SetProperty("ApplianceContinueEpisode",
@@ -710,7 +752,7 @@ void CGUIWindowHome::ShowTitles()
   // Unmatched files keep their real paths and independent bookmarks. Group
   // recognizable episodes for browsing without assigning a guessed provider ID.
   std::set<std::string> listed;
-  std::set<std::string> unmatchedGroups;
+  std::map<std::string, CFileItemPtr> unmatchedGroups;
   std::map<std::string, CFileItemList> unmatchedByDirectory;
   for (auto folder = folders.begin_map(); folder != folders.end_map(); ++folder)
   {
@@ -729,15 +771,22 @@ void CGUIWindowHome::ShowTitles()
         if (!unmatchedShow)
         {
           if ((!listLocal && !search) || (home && local.Size() >= SHELF_PREVIEW_SIZE) ||
-              !unmatchedGroups.insert(key).second ||
               (search && StringUtils::FindWords(key.c_str(), query.c_str()) == std::string::npos))
             continue;
-          auto card = std::make_shared<CFileItem>("appliance://local-show/" + CURL::Encode(key), true);
-          card->SetLabel(episode->series);
-          card->SetProperty("ApplianceCatalogType", "tv");
-          card->SetProperty("ApplianceDownloaded", true);
-          card->SetProperty("ApplianceUnmatchedShow", key);
-          (search ? grid : local).Add(card);
+          auto& card = unmatchedGroups[key];
+          if (!card)
+          {
+            card = std::make_shared<CFileItem>("appliance://local-show/" + CURL::Encode(key), true);
+            card->SetLabel(episode->series);
+            card->SetProperty("ApplianceCatalogType", "tv");
+            card->SetProperty("ApplianceDownloaded", true);
+            card->SetProperty("ApplianceUnmatchedShow", key);
+            (search ? grid : local).Add(card);
+          }
+          if (byAdded && file->second.isString())
+            updateDate(*card, file->second.asString());
+          if (byWatched && database.IsOpen())
+            updateDate(*card, database.GetLastPlayed(path).GetAsDBDateTime());
           continue;
         }
         if (key != m_catalogShow["unmatched"].asString())
@@ -752,6 +801,8 @@ void CGUIWindowHome::ShowTitles()
       auto item = std::make_shared<CFileItem>(path, false);
       item->SetLabel(label);
       item->SetProperty("ApplianceDownloaded", true);
+      if (byAdded && file->second.isString())
+        updateDate(*item, file->second.asString());
       auto* tag = item->GetVideoInfoTag();
       tag->SetTitle(label);
       tag->m_strFileNameAndPath = path;
@@ -777,6 +828,8 @@ void CGUIWindowHome::ShowTitles()
       {
         const auto progress = GetWatchProgress(*file->GetVideoInfoTag());
         SetWatchProperties(*file, progress);
+        if (byWatched)
+          updateDate(*file, database.GetLastPlayed(file->GetPath()).GetAsDBDateTime());
         if (showWatched && progress.watched)
           completed.emplace_back(database.GetLastPlayed(file->GetPath()), file);
       }
@@ -946,8 +999,21 @@ void CGUIWindowHome::ShowTitles()
   }
   if (!browsing && m_titleView == CONTINUE_WATCHING)
     grid.Assign(watching);
-  if (!browsing && m_titleView == LOCAL_MEDIA)
+  if (localGrid)
+  {
+    local.Sort(SortByLabel, SortOrderAscending, SortAttributeIgnoreFolders);
+    if (byAdded || byWatched)
+    {
+      // Stable sort keeps equal or unknown dates alphabetical.
+      std::stable_sort(local.begin(), local.end(),
+                       [](const CFileItemPtr& a, const CFileItemPtr& b)
+                       {
+                         return a->GetProperty("ApplianceSortDate").asString() >
+                                b->GetProperty("ApplianceSortDate").asString();
+                       });
+    }
     grid.Assign(local);
+  }
   if (!browsing && m_titleView == WATCHED)
     grid.Assign(watched);
   if (!browsing && m_titleView == FAVORITES)
@@ -1037,6 +1103,8 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     const int id = row["id"].asInteger();
     const std::string type = episodes ? "episode" : browsing ? "season" :
                              feed && *feed->mediaType ? feed->mediaType : row["media_type"].asString();
+    if (feed && !browsing && !KODI::APPLIANCE::IsHomeCatalogTitle(row, control == ANIME))
+      continue;
     const auto key = type + ":tmdb:" + std::to_string(id);
     if (id <= 0 || (!browsing && type != "movie" && type != "tv") ||
         !searchKeys.insert(key).second)
@@ -1329,7 +1397,8 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int account = dialog->Add(g_localizeStrings.Get(42033));
     const int remote = dialog->Add(g_localizeStrings.Get(42073));
     const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
-    dialog->SetSelected(selected);
+    const int power = dialog->Add(g_localizeStrings.Get(33060));
+    dialog->SetInitialFocus(selected);
     dialog->Open();
     if (!dialog->IsConfirmed())
       return;
@@ -1354,6 +1423,8 @@ void CGUIWindowHome::OpenApplianceSettings()
       OpenRemoteSettings();
     else if (selected == network)
       OpenNetworkSettings();
+    else if (selected == power)
+      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
   }
 }
 
@@ -1378,7 +1449,7 @@ bool CGUIWindowHome::OpenMediaFolders()
     dialog->Add(g_localizeStrings.Get(42027));
     for (const auto& path : paths)
       dialog->Add(path);
-    dialog->SetSelected(index);
+    dialog->SetInitialFocus(index);
     dialog->Open();
     if (!dialog->IsConfirmed())
       return false;
@@ -1410,7 +1481,7 @@ bool CGUIWindowHome::OpenMediaFolders()
       dialog->Add(g_localizeStrings.Get(42065));
       if (!unmatched.empty())
         dialog->Add(g_localizeStrings.Get(42066));
-      dialog->SetSelected(action);
+      dialog->SetInitialFocus(action);
       dialog->Open();
       if (!dialog->IsConfirmed())
         break;
@@ -1451,7 +1522,7 @@ bool CGUIWindowHome::BrowseUnmatched(const std::string& folder, const CVariant& 
     dialog->SetHeading(CVariant{42066});
     for (const auto& path : paths)
       dialog->Add(URIUtils::GetFileName(path));
-    dialog->SetSelected(index);
+    dialog->SetInitialFocus(index);
     dialog->Open();
     if (!dialog->IsConfirmed())
       return false;
@@ -1465,7 +1536,7 @@ bool CGUIWindowHome::BrowseUnmatched(const std::string& folder, const CVariant& 
       dialog->SetHeading(CVariant{URIUtils::GetFileName(path)});
       dialog->Add(g_localizeStrings.Get(208));
       dialog->Add(g_localizeStrings.Get(42067));
-      dialog->SetSelected(action);
+      dialog->SetInitialFocus(action);
       dialog->Open();
       if (!dialog->IsConfirmed())
         break;
@@ -1696,9 +1767,20 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         if (GetProperty("ApplianceBrowseRefresh").asBoolean())
           RefreshData(m_catalogShow["id"].asInteger());
         return true;
-      case POWER_OPTIONS:
-        CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
+      case SORT_LOCAL:
+      {
+        auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+            WINDOW_DIALOG_SELECT);
+        const auto setting =
+            CServiceBroker::GetSettingsComponent()->GetSettings()->GetSetting(LOCAL_SORT);
+        if (GetProperty("ApplianceBrowseSort").asBoolean() && setting &&
+            EditChoice(*dialog, std::static_pointer_cast<CSettingString>(setting)))
+        {
+          m_titles.Clear();
+          ShowTitles();
+        }
         return true;
+      }
       case APPLIANCE_SETTINGS:
         OpenApplianceSettings();
         return true;

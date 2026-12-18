@@ -10,6 +10,7 @@
 
 #include "GUIUserMessages.h"
 #include "ServiceBroker.h"
+#include "dialogs/ApplianceDialog.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include "guilib/GUIColorButtonControl.h"
 #include "guilib/GUIComponent.h"
@@ -313,6 +314,8 @@ bool CGUIDialogSettingsBase::OnBack(int actionID)
 
 void CGUIDialogSettingsBase::DoProcess(unsigned int currentTime, CDirtyRegionList& dirtyregions)
 {
+  KODI::APPLIANCE::FitMenu(*this, SETTINGS_GROUP_ID, 0, 9000);
+
   // update alpha status of current button
   CGUIControl* control = GetFirstFocusableControl(CONTROL_SETTINGS_START_BUTTONS + m_iCategory);
   if (control)

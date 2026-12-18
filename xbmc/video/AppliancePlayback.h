@@ -234,7 +234,7 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
                                   const DeviceCapabilities& device);
 Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
-bool HasDownloadedCopy(const Title& title);
+bool HasDownloadedCopy(const Title& title, std::string* latestAdded = nullptr);
 std::set<int> DownloadedSeasons(int64_t showId);
 std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,
                                                      const std::string& root);
@@ -254,6 +254,8 @@ bool IsLocalOnly();
 bool IsSetupComplete();
 bool ConfigureTorBox(bool fromSettings = false);
 void ConfigureProwlarr();
+bool IsHomeCatalogTitle(const CVariant& row, bool anime);
+void IdentifyUniqueAirDates(CVariant& season);
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
 CVariant CachedSeries(int showId, int season = -1);
 CVariant QuerySeries(int showId,

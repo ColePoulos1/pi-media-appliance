@@ -44,7 +44,7 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 
 - Prefer English audio and English subtitles for movies and episodes. Do not prompt for a language or use old per-title answers. Prefer verified track matches and keep playable fallbacks when preferred tracks are missing.
 - Identified anime, including films, defaults to **Prefer Dub** for English audio. **Prefer Sub** favors original Japanese or Chinese audio with English subtitles.
-- **Always enable subtitles** in Settings starts off. When off, enable subtitles automatically only when the selected audio stream has a confirmed non-English language. Neither an unknown language nor the catalog's original language is sufficient. Prefer full English dialogue over forced-only subtitles.
+- **Always Enable Subtitles** in Settings starts off. When off, enable subtitles automatically only when the selected audio stream has a confirmed non-English language. Neither an unknown language nor the catalog's original language is sufficient. Prefer full English dialogue over forced-only subtitles.
 - The OSD subtitle switch changes only the current play. Reapply the main preference on the next play.
 
 ## Playback, retry, and resume
@@ -54,7 +54,7 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 | First Play | Check the local tier first. If no eligible local file starts, discover or reuse remote candidates, rank them, and resolve one at a time. |
 | File open, link resolution, or playback startup fails | Advance automatically. A temporary provider failure applies to the affected route or provider. A dead route can still have a working alternate for the same file. |
 | Playback fails midstream | Retain the bookmark and try the next eligible source. Cap attempts and time spent retrying, including any fresh search. |
-| Viewer selects **Try another source** | Keep the bookmark, skip all known routes to the current file for this attempt, and play the next distinct file. Local alternatives still precede remote ones. |
+| Viewer selects **Try Another Source** | Keep the bookmark, skip all known routes to the current file for this attempt, and play the next distinct file. Local alternatives still precede remote ones. |
 | Viewer presses **Stop** or leaves the player | Stop immediately and record the last file and stop time. Stop alone never starts a replacement. |
 | Viewer quickly presses Play again on the same movie or episode | Treat it as a request for another distinct file. Keep the bookmark and apply current playback preferences. Two minutes is a provisional window to validate in real use. |
 | Viewer returns later | Restore the bookmark. Use the last working eligible file first within its tier, subject to any changed settings. An eligible downloaded copy still precedes a previously used remote source. |
@@ -71,7 +71,7 @@ Keep attempt state per viewer and title or episode. Tie player callbacks to the 
 | A 120-minute feature has a 1.2 GB Blu-ray encode and a 7.2 GB WEB-DL with equivalent codec, resolution, and tracks | Balanced and High Quality choose the more credible 60 MB/min WEB-DL over the 10 MB/min Blu-ray encode. At comparable sizes, favor Blu-ray. |
 | A 22-minute low-motion animated episode has competent 0.55 GB and 2.2 GB encodes | Data Saver chooses 0.55 GB. Balanced gives little benefit to the extra size when other quality signals are comparable. |
 | A 45-minute episode is 1.8 GB inside a 40 GB pack | Score 40 MB/min using the individual file. If only the pack total is known, mark the episode size uncertain. |
-| Dual-audio anime with Prefer Sub and Always enable subtitles off | Start with original Japanese or Chinese audio and full English subtitles. Switching subtitles off in the OSD does not change the next episode. |
+| Dual-audio anime with Prefer Sub and Always Enable Subtitles off | Start with original Japanese or Chinese audio and full English subtitles. Switching subtitles off in the OSD does not change the next episode. |
 | A file is listed by two scrapers and the viewer skips it | Both entries are treated as the same file. The next distinct eligible file plays. |
 | The viewer stops, clicks the same title shortly afterward, and later comes back to continue | Stop leaves playback stopped. The quick reclick advances to another file. The later return honors the bookmark and local-first priority. |
 

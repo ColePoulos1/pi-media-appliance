@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
 	<include name="DefaultDialogSelectLayout">
-		<control type="group">
+		<control type="group" id="22000">
 			<centertop>50%</centertop>
 			<centerleft>50%</centerleft>
 			<height>620</height>
@@ -17,9 +17,9 @@
 			</include>
 			<control type="list" id="3">
 				<left>30</left>
-				<top>100</top>
+				<top>88</top>
 				<width>880</width>
-				<bottom>30</bottom>
+				<height>490</height>
 				<onup>3</onup>
 				<ondown>3</ondown>
 				<onleft condition="Control.IsVisible(5) | Control.IsVisible(8)">9001</onleft>
@@ -33,9 +33,9 @@
 			</control>
 			<control type="list" id="6">
 				<left>30</left>
-				<top>100</top>
+				<top>88</top>
 				<width>880</width>
-				<bottom>30</bottom>
+				<height>490</height>
 				<onup>6</onup>
 				<ondown>6</ondown>
 				<onleft condition="Control.IsVisible(5) | Control.IsVisible(8)">9001</onleft>
@@ -147,9 +147,9 @@
 			</control>
 			<control type="scrollbar" id="61">
 				<left>924</left>
-				<top>100</top>
+				<top>88</top>
 				<width>12</width>
-				<bottom>30</bottom>
+				<height>490</height>
 				<onleft condition="Control.IsVisible(3)">3</onleft>
 				<onleft condition="Control.IsVisible(6)">6</onleft>
 				<onright condition="Control.IsVisible(5) | Control.IsVisible(8)">9001</onright>
@@ -169,7 +169,7 @@
 			</control>
 			<control type="grouplist" id="9001">
 				<centerleft>50%</centerleft>
-				<top>632</top>
+				<top>580</top>
 				<width>620</width>
 				<height>100</height>
 				<orientation>horizontal</orientation>

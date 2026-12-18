@@ -3,7 +3,7 @@
 	<defaultcontrol>9000</defaultcontrol>
 	<include>Animation_DialogPopupOpenClose</include>
 	<controls>
-		<control type="group">
+		<control type="group" id="22000">
 			<centerleft>50%</centerleft>
 			<width>660</width>
 			<centertop>50%</centertop>
@@ -26,17 +26,6 @@
 						<label>$LOCALIZE[13016]</label>
 						<onclick>Powerdown()</onclick>
 						<visible>System.CanPowerDown</visible>
-					</item>
-					<item>
-						<label>$LOCALIZE[20150]</label>
-						<onclick>AlarmClock(shutdowntimer,Shutdown())</onclick>
-						<visible>!System.HasAlarm(shutdowntimer)</visible>
-						<visible>System.CanPowerDown | System.CanSuspend | System.CanHibernate</visible>
-					</item>
-					<item>
-						<label>$LOCALIZE[20151] $INFO[System.AlarmPos,(,)]</label>
-						<onclick>CancelAlarm(shutdowntimer)</onclick>
-						<visible>System.HasAlarm(shutdowntimer)</visible>
 					</item>
 					<item>
 						<label>$LOCALIZE[13011]</label>

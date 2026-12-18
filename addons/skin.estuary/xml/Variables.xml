@@ -226,6 +226,14 @@
 		<value condition="!String.IsEmpty(ListItem.Title)">$INFO[ListItem.Title]$INFO[ListItem.Year, ([COLOR grey],[/COLOR])]</value>
 		<value>$INFO[ListItem.Label]$INFO[ListItem.Year, ([COLOR grey],[/COLOR])]</value>
 	</variable>
+	<variable name="ApplianceResumeTrack">
+		<value condition="Control.HasFocus(8)">FFB6C2D2</value>
+		<value>FF526079</value>
+	</variable>
+	<variable name="ApplianceResumeFill">
+		<value condition="Control.HasFocus(8)">FF0D1B30</value>
+		<value>white</value>
+	</variable>
 	<variable name="VideoInfoPlayButtonLabelVar">
 		<value condition="String.IsEqual(ListItem.DBType,tvshow) | String.IsEqual(ListItem.DBType,season) | String.IsEqual(ListItem.DBType,set)">$LOCALIZE[1024]</value>
 		<value condition="String.IsEqual(ListItem.Property(ApplianceResume),true)">$LOCALIZE[13404]</value>
@@ -295,6 +303,7 @@
 		<value condition="ListItem.IsResumable">overlays/watched/resume.png</value>
 		<value condition="ListItem.HasVideoExtras">overlays/extras.png</value>
 		<value condition="ListItem.IsFolder + String.IsEmpty(Listitem.dbtype) + !String.IsEqual(ListItem.Overlay,OverlayWatched.png) + !ListItem.IsParentFolder">overlays/folder.png</value>
+		<value condition="String.IsEqual(ListItem.Overlay,OverlayWatched.png)">appliance/watched.png</value>
 		<value condition="!String.IsEmpty(ListItem.Overlay)">$INFO[ListItem.Overlay]</value>
 		<value condition="!ListItem.IsParentFolder">OverlayUnwatched.png</value>
 	</variable>

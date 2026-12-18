@@ -14,6 +14,7 @@
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "Util.h"
+#include "XBDateTime.h"
 #include "application/ApplicationPlayer.h"
 #include "cores/IPlayer.h"
 #include "cores/VideoPlayer/Interface/StreamInfo.h"
@@ -377,6 +378,59 @@ std::string TitleWords(std::string text)
   return Words(std::move(text));
 }
 
+bool ValidAirDate(const std::string& date)
+{
+  if (date.size() != 10 || date[4] != '-' || date[7] != '-')
+    return false;
+  const auto parsed = CDateTime::FromDBDate(date);
+  return parsed.IsValid() && parsed.GetAsDBDate() == date;
+}
+
+// Daily talk shows may be listed under the host's name. Only derive a host
+// from an explicit credit, and verify the date and guest before using it.
+std::string TalkShowHost(const CVariant& entry)
+{
+  if (!entry["talkShow"].asBoolean())
+    return {};
+  const auto series = entry["query"].asString();
+  constexpr std::string_view credit = " starring ";
+  const auto pos = StringUtils::ToLower(series).rfind(credit);
+  if (pos == std::string::npos)
+    return {};
+  const auto host = series.substr(pos + credit.size());
+  return host.find(' ') != std::string::npos ? host : "";
+}
+
+bool MatchesDatedEpisode(const std::string& stem,
+                         const std::string& series,
+                         const std::string& title,
+                         const CVariant& entry)
+{
+  const auto date = entry["airDate"].asString();
+  if (!ValidAirDate(date))
+    return false;
+
+  const auto marker = " " + Words(date);
+  auto prefix = series + marker;
+  if (stem == prefix)
+    return true;
+  if (!StringUtils::StartsWith(stem, prefix + " "))
+  {
+    const auto host = TitleWords(TalkShowHost(entry));
+    prefix = host + marker;
+    if (host.empty() || !StringUtils::StartsWith(stem, prefix + " "))
+      return false;
+  }
+  const auto suffix = stem.substr(prefix.size() + 1);
+  if (suffix == title)
+    return true;
+  // Releases frequently list only the first guest of a longer guest list.
+  const auto name = entry["title"].asString();
+  const auto end = name.find_first_of(",;/");
+  return entry["talkShow"].asBoolean() && end != std::string::npos &&
+         suffix.find(' ') != std::string::npos && suffix == TitleWords(name.substr(0, end));
+}
+
 bool MatchesFile(const CVariant& file,
                  const CVariant& entry,
                  const std::string& torrentRoot = {})
@@ -475,6 +529,8 @@ bool MatchesFile(const CVariant& file,
   const bool seasonFolder = std::regex_match(folder, folderMatch, seasonFolderPattern);
   if (seasonFolder && std::stoi(folderMatch[1].str()) != seasonValue)
     return false;
+  if (MatchesDatedEpisode(stem, series, title, entry))
+    return true;
   const bool namedSeason = seasonFolder && (underSeries || seriesPrefix);
   const bool namedFile = StringUtils::StartsWith(stem, series + " ");
   if (!namedFile && parent != series && !namedSeason)
@@ -1223,6 +1279,8 @@ private:
     response = QueryCatalog(route, std::atomic_bool{false}, configured);
     if (showId > 0)
       CacheSeriesResponse(root, showId, season, response);
+    if (season >= 0)
+      IdentifyUniqueAirDates(response);
     if (!configured || (!response.isObject() && ++m_failures >= 2))
       m_enabled = false;
     return response;
@@ -1264,6 +1322,7 @@ bool AddLocalCopy(const std::string& root,
     CVariant copy;
     copy["path"] = path;
     copy["format"] = URIUtils::GetFileName(path);
+    copy["added"] = CDateTime::GetCurrentDateTime().GetAsDBDateTime();
     local.push_back(copy);
     existing = std::prev(local.end_array());
   }
@@ -1343,13 +1402,21 @@ CVariant LoadIndexEntry(const Title& title)
   return LoadIndexEntry(title, ROOT);
 }
 
-bool HasDownloadedCopy(const Title& title)
+bool HasDownloadedCopy(const Title& title, std::string* latestAdded)
 {
   const auto entry = LoadIndexEntry(title);
   const auto& copies = entry["local"];
-  return copies.isArray() &&
-         std::any_of(copies.begin_array(), copies.end_array(),
-                     [](const CVariant& copy) { return !LocalPath(copy).empty(); });
+  bool found = false;
+  for (auto it = copies.begin_array(); it != copies.end_array(); ++it)
+  {
+    if (LocalPath(*it).empty())
+      continue;
+    if (!latestAdded)
+      return true;
+    found = true;
+    *latestAdded = std::max(*latestAdded, (*it)["added"].asString());
+  }
+  return found;
 }
 
 std::set<int> DownloadedSeasons(int64_t showId)
@@ -1594,7 +1661,10 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
     }
     if (title.key.empty())
     {
-      sourceRecord["unmatched"][path] = true;
+      // Older profiles used true here. Preserve known dates across rescans.
+      auto& added = sourceRecord["unmatched"][path];
+      if (added.isNull())
+        added = CDateTime::GetCurrentDateTime().GetAsDBDateTime();
       continue;
     }
     entry = LoadIndexEntry(title, root);
@@ -1792,6 +1862,32 @@ bool IsSetupComplete()
   return IsLocalOnly() || LoadProviders()["accountMode"].asString() == "online";
 }
 
+bool IsHomeCatalogTitle(const CVariant& row, bool anime)
+{
+  const auto language = NormalizeLanguage(row["original_language"].asString());
+  if (!anime)
+    return language == "eng";
+  const auto& genres = row["genre_ids"];
+  return (language == "jpn" || language == "chi") &&
+         std::any_of(genres.begin_array(), genres.end_array(),
+                     [](const CVariant& genre) { return ReadId(genre) == 16; });
+}
+
+void IdentifyUniqueAirDates(CVariant& season)
+{
+  if (!season.isMember("episodes"))
+    return;
+  auto& episodes = season["episodes"];
+  std::map<std::string, unsigned int> counts;
+  for (auto it = episodes.begin_array(); it != episodes.end_array(); ++it)
+    ++counts[(*it)["air_date"].asString()];
+  for (auto it = episodes.begin_array(); it != episodes.end_array(); ++it)
+  {
+    const auto date = (*it)["air_date"].asString();
+    (*it)["uniqueAirDate"] = counts.at(date) == 1 && ValidAirDate(date);
+  }
+}
+
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured)
 {
   configured = true;
@@ -1843,7 +1939,10 @@ bool CacheSeriesResponse(const std::string& root, int showId, int season, const 
 
 CVariant CachedSeries(int showId, int season)
 {
-  return ReadJson(SeriesCachePath(ROOT, showId, season));
+  auto result = ReadJson(SeriesCachePath(ROOT, showId, season));
+  if (season >= 0)
+    IdentifyUniqueAirDates(result);
+  return result;
 }
 
 CVariant QuerySeries(int showId, int season, const std::atomic_bool& cancelled, bool* refreshed)
@@ -1855,12 +1954,14 @@ CVariant QuerySeries(int showId, int season, const std::atomic_bool& cancelled, 
     const auto root = CSpecialProtocol::TranslatePath(ROOT);
     const auto suffix = season < 0 ? "" : "/season/" + std::to_string(season);
     bool configured;
-    const CVariant result = QueryCatalog(StringUtils::Format("/tv/{}{}", showId, suffix),
-                                         cancelled, configured);
+    auto result = QueryCatalog(StringUtils::Format("/tv/{}{}", showId, suffix),
+                               cancelled, configured);
     if (!cancelled && CacheSeriesResponse(root, showId, season, result))
     {
       if (refreshed)
         *refreshed = true;
+      if (season >= 0)
+        IdentifyUniqueAirDates(result);
       return result;
     }
   }
@@ -2079,9 +2180,18 @@ std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
   const auto& origin = episode ? series : details;
   if (origin["original_language"].isString())
     entry["originalLanguage"] = origin["original_language"];
-  if (episode)
-    entry["seriesId"] = "tmdb:" + std::to_string(seriesId);
   const auto& genres = origin["genres"];
+  if (episode)
+  {
+    entry["seriesId"] = "tmdb:" + std::to_string(seriesId);
+    if (details["uniqueAirDate"].asBoolean())
+      entry["airDate"] = date;
+    else
+      entry.erase("airDate");
+    entry["talkShow"] = series["type"].asString() == "Talk Show" ||
+                        std::any_of(genres.begin_array(), genres.end_array(),
+                                    [](const CVariant& genre) { return ReadId(genre["id"]) == 10767; });
+  }
   if (genres.isArray())
   {
     const bool animation = std::any_of(genres.begin_array(), genres.end_array(),
@@ -2431,7 +2541,7 @@ bool ConfigureTorBox(bool fromSettings)
     choices->Add(g_localizeStrings.Get(42035));
     if (linked)
       choices->Add(g_localizeStrings.Get(42036));
-    choices->SetSelected(selected);
+    choices->SetInitialFocus(selected);
     choices->Open();
     if (!choices->IsConfirmed() || profile != profiles->GetCurrentProfileId())
       return false;
@@ -2804,6 +2914,16 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
   const auto season = numbered ? std::to_string(std::stoi(number[1].str())) : "";
   const auto standalone = episode.empty() ? query : query + " " + episode;
   const auto seasonCode = query + " " + episode.substr(0, 3);
+  std::string dated;
+  std::string hosted;
+  if (wider && numbered && ValidAirDate(entry["airDate"].asString()))
+  {
+    auto date = entry["airDate"].asString();
+    StringUtils::Replace(date, '-', '.');
+    dated = query + " " + date;
+    if (const auto host = TalkShowHost(entry); !host.empty())
+      hosted = host + " " + date;
+  }
   const bool bitsearch = CEnvironment::getenv("APPLIANCE_BITSEARCH_EVALUATION") == "1";
   if (state.searchBuiltIn && ((fixture.empty() && !bitsearch) || publicFixture))
   {
@@ -2816,6 +2936,10 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
     };
     if (wider)
     {
+      if (!hosted.empty())
+        search("&t=tvsearch&q=" + CURL::Encode(hosted));
+      if (!dated.empty())
+        search("&t=tvsearch&q=" + CURL::Encode(dated));
       if (bySeries)
         search("&t=tvsearch&q=" + CURL::Encode(standalone));
       search("&t=tvsearch&q=" + CURL::Encode(seasonCode));
@@ -2851,7 +2975,13 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
         addReleases(reply["results"], "bitsearch");
     };
     if (wider)
+    {
+      if (!hosted.empty())
+        search(hosted);
+      if (!dated.empty())
+        search(dated);
       search(query + " Season " + season);
+    }
     else
     {
       search(standalone);
@@ -2865,9 +2995,12 @@ static std::vector<FileCandidate> DiscoverPass(const CVariant& entry,
   if (state.searchProwlarr && !prowlarr.empty() && (legacyFixture || !apiKey.empty()) && !cancelled)
   {
     auto optionalIssue = ProviderIssue::NoDiscovery;
+    const auto& fallback = !hosted.empty() ? hosted
+                           : !dated.empty() && entry["talkShow"].asBoolean() ? dated
+                                                                             : seasonCode;
     const auto releases = ProviderJson(prowlarr + "/api/v1/search?type=search&limit=" +
                                             std::to_string(RELEASE_LIMIT) + "&query=" +
-                                            CURL::Encode(wider ? seasonCode : query),
+                                            CURL::Encode(wider ? fallback : query),
                                         cancelled, apiKey.empty() ? "" : "X-Api-Key: " + apiKey,
                                         "prowlarr", ProviderIssue::SearchFailed, optionalIssue,
                                         wider ? 5000 : 15000);

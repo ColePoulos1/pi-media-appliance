@@ -51,7 +51,6 @@ private:
 
   int m_subtitleStream;
   bool m_subtitleVisible;
-  std::shared_ptr<CSettingInt> m_subtitleStreamSetting;
 
   std::vector<int> m_subtitleCapabilities;
   static std::string FormatFlags(StreamFlags flags);

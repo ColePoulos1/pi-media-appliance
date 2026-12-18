@@ -4,18 +4,18 @@
 	<depth>DepthDialog+</depth>
 	<controls>
 		<control type="group">
-			<height>400</height>
+			<height>410</height>
 			<centertop>50%</centertop>
 			<centerleft>50%</centerleft>
-			<width>915</width>
+			<width>1200</width>
 			<include content="DialogBackgroundCommons">
-				<param name="width" value="915" />
-				<param name="height" value="380" />
+				<param name="width" value="1200" />
+				<param name="height" value="410" />
 				<param name="header_label" value="" />
 				<param name="header_id" value="1" />
 			</include>
 			<control type="textbox" id="9">
-				<left>30</left>
+				<left>40</left>
 				<top>82</top>
 				<width>855</width>
 				<height>165</height>
@@ -23,15 +23,15 @@
 				<autoscroll time="3000" delay="4000" repeat="5000">true</autoscroll>
 			</control>
 			<control type="progress" id="20">
-				<left>30</left>
+				<left>40</left>
 				<top>262</top>
-				<width>855</width>
+				<width>1120</width>
 				<height>24</height>
 				<info>System.Progressbar</info>
 			</control>
 			<control type="image">
-				<left>925</left>
-				<top>82</top>
+				<left>928</left>
+				<top>58</top>
 				<width>232</width>
 				<height>232</height>
 				<texture>ApplianceTorBoxQR.png</texture>
@@ -41,7 +41,8 @@
 				<orientation>horizontal</orientation>
 				<left>0</left>
 				<top>290</top>
-				<width>915</width>
+				<height>100</height>
+				<width>1200</width>
 				<align>center</align>
 				<include content="DefaultDialogButton">
 					<param name="id" value="11" />
