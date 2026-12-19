@@ -112,8 +112,9 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
         require(kodi[:6] == b"\x7fELF\x02\x01" and int.from_bytes(kodi[18:20], "little") == 183
                 and b"/trending/all/day" in kodi, "Missing AArch64 appliance Kodi")
         addons = "usr/share/kodi/addons/"
-        require(b"ApplianceSection" in content(addons + "skin.estuary/xml/Home.xml"),
-                "Missing appliance Home")
+        home = content(addons + "skin.estuary/xml/Home.xml")
+        require(b"Window.Property(ApplianceSetupComplete)" in home and
+                b"Window.Property(ApplianceAtHome)" in home, "Missing appliance Home")
         textures = content(addons + "skin.estuary/media/Textures.xbt")
         require(b"appliancetorboxqr.png" in textures.lower() and
                 b"ApplianceTorBoxQR.png" in content(addons + "skin.estuary/xml/DialogConfirm.xml"),
