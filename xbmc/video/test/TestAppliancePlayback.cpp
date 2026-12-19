@@ -12,6 +12,7 @@
 #include "video/ApplianceTorrent.h"
 #include "video/ApplianceWatch.h"
 #include "video/VideoInfoTag.h"
+#include "windows/ApplianceSlideshow.h"
 
 #include <algorithm>
 #include <array>
@@ -19,6 +20,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <set>
 
 #include <gtest/gtest.h>
 
@@ -38,6 +40,40 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
   return {{Tier::Remote, std::string(40, hashDigit), "video.mkv"}, {}, {report}};
 }
 } // namespace
+
+TEST(TestAppliancePlayback, SlideshowRepeatsOneShufflePerSession)
+{
+  namespace fs = std::filesystem;
+  const fs::path root = CSpecialProtocol::TranslatePath("special://temp/slideshow-test/");
+  fs::remove_all(root);
+  Slideshow slides;
+  const Slideshow::Clock::time_point start{};
+  slides.Start(root, start);
+  EXPECT_TRUE(slides.Current().empty());
+  fs::create_directories(root / "folder.jpg");
+  for (const char* name : {"notes.txt", "._photo.jpg", "photo.JPG"})
+    std::ofstream(root / name) << "fixture";
+  slides.Start(root, start);
+  EXPECT_EQ(slides.Current(), (root / "photo.JPG").string());
+  EXPECT_FALSE(slides.Advance(start + 1h, false));
+
+  std::ofstream(root / "second.png") << "fixture";
+  std::ofstream(root / "third.webp") << "fixture";
+  slides.Start(root, start);
+  EXPECT_FALSE(slides.Advance(start + 59999ms, false));
+  std::vector<std::string> order;
+  for (int minute = 0; minute < 6; ++minute)
+  {
+    order.push_back(slides.Current());
+    EXPECT_TRUE(slides.Advance(start + (minute + 1) * 1min, false));
+  }
+  EXPECT_EQ(std::set<std::string>(order.begin(), order.begin() + 3).size(), 3u);
+  EXPECT_TRUE(std::equal(order.begin(), order.begin() + 3, order.begin() + 3));
+  for (int i = 0; i < 3; ++i)
+    EXPECT_TRUE(slides.Advance(start + 6min, true));
+  EXPECT_TRUE(slides.Current().empty());
+  fs::remove_all(root);
+}
 
 TEST(TestAppliancePlayback, WatchProgressUsesPlayCountAndResume)
 {

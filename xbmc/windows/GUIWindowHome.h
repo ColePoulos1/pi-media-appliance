@@ -72,6 +72,9 @@ private:
                       int season = -1);
   void CancelCatalog();
   void OpenApplianceSettings();
+  void OpenScreensaverSettings();
+  CFileItemPtr m_shareToggle;
+  std::chrono::steady_clock::time_point m_shareCheck{};
   bool OpenMediaFolders();
   bool MatchUnmatched(const std::string& folder, const std::string& path);
   bool BrowseUnmatched(const std::string& folder, const CVariant& unmatched);

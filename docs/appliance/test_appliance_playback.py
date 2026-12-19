@@ -9,6 +9,7 @@ import signal
 import socket
 import sqlite3
 import subprocess
+import struct
 import tempfile
 from collections import Counter
 from email import policy
@@ -1510,6 +1511,82 @@ def account_check(userdata, port, phase):
             provider.shutdown()
 
 
+def screensaver_check(userdata, port):
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        kodi = Kodi(connection)
+
+        def active():
+            key = "System.ScreenSaverActive"
+            return kodi.call("XBMC.GetInfoBooleans", booleans=[key])[key]
+
+        def setting(key):
+            return kodi.call("Settings.GetSettingValue", setting=key)["value"]
+
+        kodi.wait_until(lambda: kodi.focused(10))
+        kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.focused(11))
+        kodi.navigate("Right", lambda: kodi.focused(14))
+        kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.window() == 12000)
+        kodi.navigate("Down", lambda: kodi.label() == "Screensaver")
+        kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.label() == "Enable Slideshow Folder")
+        kodi.navigate("Down", lambda: kodi.label().startswith("On After"))
+        assert setting("screensaver.time") == 5
+        for value, label in [(15, "15 minutes"), (0, "Never"), (1, "1 minute"), (5, "5 minutes")]:
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() in ("1 minute", "5 minutes", "15 minutes", "Never"))
+            kodi.navigate("Down", lambda: kodi.label() == label)
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label().startswith("On After"))
+            assert setting("screensaver.time") == value
+        kodi.navigate("Down", lambda: kodi.label() == "Preview")
+        kodi.request("Input.Select")
+        kodi.wait_until(active)
+        sleep(1)
+        kodi.call("Input.Back")
+        kodi.wait_until(lambda: not active() and kodi.label() == "Preview")
+        kodi.request("Input.Back")
+        kodi.wait_until(lambda: kodi.label() == "Screensaver")
+        kodi.request("Input.Back")
+        kodi.wait_until(lambda: kodi.window() == 10000)
+        print("Screensaver settings and preview passed")
+
+        tracks = []
+        for title in ("First", "Second"):
+            # The null ALSA sink can consume an hour of audio in under two minutes.
+            # Sparse PCM keeps the fixture small and gives the idle timer time to fire.
+            path = userdata.parent / (title + ".wav")
+            size = 44100 * 4 * 3600
+            with path.open("wb") as output:
+                output.write(struct.pack("<4sI4s4sIHHIIHH4sI", b"RIFF", 36 + size, b"WAVE",
+                                         b"fmt ", 16, 1, 2, 44100, 44100 * 4, 4, 16, b"data", size))
+                output.truncate(44 + size)
+            tracks.append(str(path))
+        kodi.call("Playlist.Clear", playlistid=0)
+        for path in tracks:
+            kodi.call("Playlist.Add", playlistid=0, item={"file": path})
+        kodi.request("Player.Open", item={"playlistid": 0})
+        kodi.wait_for("Player.OnAVStart")
+        start = monotonic()
+        kodi.wait_until(lambda: kodi.window() == 12006)
+        kodi.wait_until(active, timeout=19)
+        elapsed = monotonic() - start
+        assert 13 < elapsed < 19, elapsed
+        kodi.call("Application.SetVolume", volume=48)
+        kodi.call("Input.ExecuteAction", action="volumeup")
+        assert active()
+        kodi.request("Input.ExecuteAction", action="skipnext")
+        kodi.wait_for("Player.OnAVStart")
+        sleep(1)
+        assert active()
+        assert kodi.call("Player.GetItem", playerid=0, properties=["file"])["item"]["file"] == tracks[1]
+        kodi.call("Input.Back")
+        kodi.wait_until(lambda: not active())
+        kodi.stop(0)
+        print(f"Audio screensaver activated in {elapsed:.1f}s and stayed on through volume and skip")
+
+
 def remote_settings_check(userdata, port, host, phase):
     web_port = 19125
     host = host or socket.gethostbyname(socket.gethostname())
@@ -2978,6 +3055,7 @@ if __name__ == "__main__":
     parser.add_argument("--account-phase", choices=["first", "online-restart", "local-restart"])
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--watch-status", action="store_true")
+    parser.add_argument("--screensaver", action="store_true")
     parser.add_argument("--smb-folder", action="store_true")
     parser.add_argument("--remote-settings", nargs="?", const="full", choices=["full", "first", "restart"],
                         help="Use first and restart across Kodi launches to verify persistence")
@@ -3004,6 +3082,8 @@ if __name__ == "__main__":
         catalog_check(userdata, args.port)
     elif args.watch_status:
         watch_status_check(userdata, args.port)
+    elif args.screensaver:
+        screensaver_check(userdata, args.port)
     elif args.smb_folder:
         smb_folder_check(userdata, args.port)
     elif args.remote_settings:

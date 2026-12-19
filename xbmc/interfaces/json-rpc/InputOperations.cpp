@@ -37,10 +37,9 @@ bool CInputOperations::handleScreenSaver()
 
 JSONRPC_STATUS CInputOperations::SendAction(int actionID, bool wakeScreensaver /* = true */, bool waitResult /* = false */)
 {
-  if (!wakeScreensaver || !handleScreenSaver())
+  const auto appPower = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
+  if (!wakeScreensaver || appPower->KeepAudioScreenSaver(actionID) || !handleScreenSaver())
   {
-    auto& components = CServiceBroker::GetAppComponents();
-    const auto appPower = components.GetComponent<CApplicationPowerHandling>();
     appPower->ResetSystemIdleTimer();
     CGUIComponent* gui = CServiceBroker::GetGUI();
     if (gui)

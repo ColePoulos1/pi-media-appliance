@@ -120,11 +120,12 @@ static int PlayerControl(const std::vector<std::string>& params)
 {
   auto& components = CServiceBroker::GetAppComponents();
   const auto appPower = components.GetComponent<CApplicationPowerHandling>();
-  appPower->ResetScreenSaver();
-  appPower->WakeUpScreenSaverAndDPMS();
-
   std::string paramlow(params[0]);
   StringUtils::ToLower(paramlow);
+  appPower->ResetScreenSaver();
+  if ((paramlow != "next" || !appPower->KeepAudioScreenSaver(ACTION_NEXT_ITEM)) &&
+      (paramlow != "previous" || !appPower->KeepAudioScreenSaver(ACTION_PREV_ITEM)))
+    appPower->WakeUpScreenSaverAndDPMS();
 
   const auto appPlayer = components.GetComponent<CApplicationPlayer>();
 

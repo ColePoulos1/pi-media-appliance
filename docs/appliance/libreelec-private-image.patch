@@ -73,34 +73,133 @@
 -    cp squashfs-tools/mksquashfs ${TOOLCHAIN}/bin
 +    cp squashfs-tools/mksquashfs squashfs-tools/unsquashfs ${TOOLCHAIN}/bin
  }
+diff --git a/packages/network/samba/config/slideshow.conf b/packages/network/samba/config/slideshow.conf
+new file mode 100644
+index 0000000..cba74c0
+--- /dev/null
++++ b/packages/network/samba/config/slideshow.conf
+@@ -0,0 +1,24 @@
++[global]
++  server role = standalone server
++  interfaces = lo eth* en* wlan* wl*
++  bind interfaces only = yes
++  smb ports = 445
++  server min protocol = SMB2
++  disable netbios = yes
++  multicast dns register = no
++  load printers = no
++  printing = bsd
++  printcap name = /dev/null
++  map to guest = Bad User
++  guest account = nobody
++  vfs objects = fruit streams_xattr
++
++[Slideshow]
++  path = /storage/Slideshow
++  guest ok = yes
++  guest only = yes
++  read only = no
++  follow symlinks = no
++  wide links = no
++  create mask = 0600
++  directory mask = 0700
 diff --git a/packages/network/samba/package.mk b/packages/network/samba/package.mk
+index 8460489..c8f12c5 100644
 --- a/packages/network/samba/package.mk
 +++ b/packages/network/samba/package.mk
-@@ -9,5 +9,5 @@ PKG_LICENSE="GPLv3+"
+@@ -8,7 +8,7 @@ PKG_SHA256="d8566a15d3dbfc0b777d1e8fbb2eee988a024ca9c786dcac65dd10347307400d"
+ PKG_LICENSE="GPLv3+"
  PKG_SITE="https://www.samba.org"
  PKG_URL="https://download.samba.org/pub/samba/stable/${PKG_NAME}-${PKG_VERSION}.tar.gz"
 -PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3 readline talloc wsdd2 zlib"
 +PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3 readline talloc zlib"
  PKG_NEED_UNPACK="$(get_pkg_directory heimdal) $(get_pkg_directory e2fsprogs)"
  PKG_LONGDESC="A free SMB / CIFS fileserver and client."
-@@ -170,8 +170,4 @@ post_makeinstall_target() {
+
+@@ -77,7 +77,7 @@ configure_package() {
+   PKG_SAMBA_TARGET="smbclient,client/smbclient,smbtree,nmblookup,testparm"
+
+   if [ "${SAMBA_SERVER}" = "yes" ]; then
+-    PKG_SAMBA_TARGET+=",nmbd,rpcd_classic,rpcd_epmapper,rpcd_winreg,samba-dcerpcd,smbpasswd,smbd/smbd,vfs_fruit,vfs_catia,vfs_streams_xattr"
++    PKG_SAMBA_TARGET+=",rpcd_classic,rpcd_epmapper,rpcd_winreg,samba-dcerpcd,smbpasswd,smbd/smbd,vfs_fruit,vfs_catia,vfs_streams_xattr"
+   fi
+ }
+
+@@ -147,7 +147,6 @@ perform_manual_install() {
+   if [ "${SAMBA_SERVER}" = "yes" ]; then
+     mkdir -p ${INSTALL}/usr/sbin
+       cp -L ${PKG_BUILD}/bin/smbd ${INSTALL}/usr/sbin
+-      cp -L ${PKG_BUILD}/bin/nmbd ${INSTALL}/usr/sbin
+
+     mkdir -p ${INSTALL}/usr/libexec/samba
+       cp -PR bin/default/source3/rpc_server/samba-dcerpcd ${INSTALL}/usr/libexec/samba
+@@ -169,40 +168,12 @@ post_makeinstall_target() {
+   rm -rf ${INSTALL}/usr/share/perl*
    rm -rf ${INSTALL}/usr/lib64
 
 -  mkdir -p ${INSTALL}/usr/lib/samba
 -    cp ${PKG_DIR}/scripts/samba-config ${INSTALL}/usr/lib/samba
 -    cp ${PKG_DIR}/scripts/samba-autoshare ${INSTALL}/usr/lib/samba
 -
-   if find_file_path config/smb.conf; then
-     mkdir -p ${INSTALL}/etc/samba
-@@ -200,6 +196,4 @@ post_makeinstall_target() {
+-  if find_file_path config/smb.conf; then
+-    mkdir -p ${INSTALL}/etc/samba
+-      cp ${FOUND_PATH} ${INSTALL}/etc/samba
+-    mkdir -p ${INSTALL}/usr/config
+-      cp ${INSTALL}/etc/samba/smb.conf ${INSTALL}/usr/config/samba.conf.sample
+-  fi
++  mkdir -p ${INSTALL}/etc/samba
++    cp ${PKG_DIR}/config/slideshow.conf ${INSTALL}/etc/samba/
 
- post_install() {
+   mkdir -p ${INSTALL}/usr/bin
+     cp -PR bin/default/source3/client/smbclient ${INSTALL}/usr/bin
+     cp -PR bin/default/source3/utils/smbtree ${INSTALL}/usr/bin
+     cp -PR bin/default/source3/utils/nmblookup ${INSTALL}/usr/bin
+     cp -PR bin/default/source3/utils/testparm ${INSTALL}/usr/bin
+-
+-  if [ "${SAMBA_SERVER}" = "yes" ]; then
+-    mkdir -p ${INSTALL}/usr/bin
+-      cp -PR bin/default/source3/utils/smbpasswd ${INSTALL}/usr/bin
+-
+-    mkdir -p ${INSTALL}/usr/lib/systemd/system
+-      cp ${PKG_DIR}/system.d.opt/* ${INSTALL}/usr/lib/systemd/system
+-
+-    mkdir -p ${INSTALL}/usr/share/services
+-      cp -P ${PKG_DIR}/default.d/*.conf ${INSTALL}/usr/share/services
+-  fi
+-}
+-
+-post_install() {
 -  enable_service samba-config.service
 -
-   if [ "${SAMBA_SERVER}" = "yes" ]; then
-     enable_service nmbd.service
+-  if [ "${SAMBA_SERVER}" = "yes" ]; then
+-    enable_service nmbd.service
+-    enable_service smbd.service
+-  fi
+ }
+diff --git a/packages/network/samba/system.d/appliance-slideshow.service b/packages/network/samba/system.d/appliance-slideshow.service
+new file mode 100644
+index 0000000..92939bc
+--- /dev/null
++++ b/packages/network/samba/system.d/appliance-slideshow.service
+@@ -0,0 +1,15 @@
++[Unit]
++Description=Temporary Slideshow guest share
++ConditionPathIsSymbolicLink=!/storage/Slideshow
++
++[Service]
++Type=forking
++RuntimeDirectory=appliance-slideshow
++RuntimeMaxSec=15min
++TimeoutStartSec=10s
++TimeoutStopSec=2s
++PIDFile=/run/samba/smbd.pid
++ExecStartPre=/bin/mkdir -p /run/samba /storage/Slideshow
++ExecStartPre=/bin/chown nobody:nogroup /storage/Slideshow
++ExecStartPre=/bin/chmod 0700 /storage/Slideshow
++ExecStart=/usr/sbin/smbd --configfile=/etc/samba/slideshow.conf
 diff --git a/packages/network/samba/system.d/samba-config.service b/packages/network/samba/system.d/samba-config.service
 deleted file mode 100644
+index fe02a96..0000000
 --- a/packages/network/samba/system.d/samba-config.service
 +++ /dev/null
 @@ -1,10 +0,0 @@
@@ -170,7 +269,7 @@ diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/optio
 +
 +  # The appliance plays files and streams through Kodi. Keep the SMB/NFS
 +  # clients, HTTP remote, Avahi, Bluetooth audio and CEC input.
-+    SAMBA_SERVER="no"
++    SAMBA_SERVER="yes"
 +    OPENVPN_SUPPORT="no"
 +    WIREGUARD_SUPPORT="no"
 +    ESPEAK_SUPPORT="no"
@@ -180,7 +279,7 @@ diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/optio
 +    KODI_DVDCSS_SUPPORT="no"
 +    KODI_UPNP_SUPPORT="no"
 +    KODI_AIRPLAY_SUPPORT="no"
-+    KODI_AIRTUNES_SUPPORT="no"
++    KODI_AIRTUNES_SUPPORT="yes"
 +    KODI_MYSQL_SUPPORT="none"
 
    # set the addon project
@@ -210,3 +309,15 @@ diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/pa
 -  xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "repository.libreelec.tv" ${ADDON_MANIFEST}
    if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
      xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "${DISTRO_PKG_SETTINGS_ID}" ${ADDON_MANIFEST}
+diff --git a/packages/network/libshairplay/patches/libshairplay-drain-timing.patch b/packages/network/libshairplay/patches/libshairplay-drain-timing.patch
+new file mode 100644
+index 0000000..7c505e9
+--- /dev/null
++++ b/packages/network/libshairplay/patches/libshairplay-drain-timing.patch
+@@ -0,0 +1,6 @@
++--- a/src/lib/raop_rtp.c
+++++ b/src/lib/raop_rtp.c
++@@ -443 +443,2 @@
++-			logger_log(raop_rtp->logger, LOGGER_INFO, "Would have timing packet in queue");
+++			/* Drain timing datagrams so a readable socket cannot starve audio. */
+++			recvfrom(raop_rtp->tsock, (char *)packet, sizeof(packet), 0, NULL, NULL);

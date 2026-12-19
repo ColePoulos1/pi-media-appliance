@@ -38,6 +38,28 @@
 #include "video/VideoLibraryQueue.h"
 #include "windowing/WinSystem.h"
 
+bool CApplicationPowerHandling::KeepAudioScreenSaver(int actionId) const
+{
+  if (!m_screensaverActive || m_dpmsIsActive)
+    return false;
+
+  switch (actionId)
+  {
+    case ACTION_NEXT_ITEM:
+    case ACTION_PREV_ITEM:
+    case ACTION_VOLUME_UP:
+    case ACTION_VOLUME_DOWN:
+    case ACTION_VOLUME_SET:
+    case ACTION_MUTE:
+    {
+      const auto player = CServiceBroker::GetAppComponents().GetComponent<CApplicationPlayer>();
+      return player && player->IsPlayingAudio();
+    }
+    default:
+      return false;
+  }
+}
+
 void CApplicationPowerHandling::ResetScreenSaver()
 {
   // reset our timers
@@ -294,13 +316,10 @@ void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
   if (appPlayer && appPlayer->IsPlayingVideo() && !appPlayer->IsPaused())
     haveIdleActivity = true;
 
-  // Are we playing audio and screensaver is disabled globally for audio?
-  else if (appPlayer && appPlayer->IsPlayingAudio() &&
-           CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
-               CSettings::SETTING_SCREENSAVER_DISABLEFORAUDIO))
-  {
+  const bool audioOnly = appPlayer && appPlayer->IsPlayingAudio() && !appPlayer->IsPaused();
+  if (audioOnly && CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
+                       CSettings::SETTING_SCREENSAVER_DISABLEFORAUDIO))
     haveIdleActivity = true;
-  }
 
   // Handle OS screen saver state
   if (haveIdleActivity && CServiceBroker::GetWinSystem()->GetOSScreenSaver())
@@ -351,12 +370,12 @@ void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
     ToggleDPMS(false);
     WakeUpScreenSaver();
   }
-  else if (maybeScreensaver &&
-           elapsed > CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
-                         CSettings::SETTING_SCREENSAVER_TIME) *
-                         60)
+  else if (maybeScreensaver)
   {
-    ActivateScreenSaver();
+    const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+    const int delay = audioOnly ? 15 : 60 * settings->GetInt(CSettings::SETTING_SCREENSAVER_TIME);
+    if (delay > 0 && elapsed >= delay)
+      ActivateScreenSaver();
   }
 }
 

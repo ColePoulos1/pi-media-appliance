@@ -39,6 +39,7 @@ public:
   bool IsInScreenSaver() const { return m_screensaverActive; }
   bool IsScreenSaverInhibited() const;
   void ResetScreenSaver();
+  bool KeepAudioScreenSaver(int actionId) const;
   void SetScreenSaverLockFailed() { m_iScreenSaveLock = -1; }
   void SetScreenSaverUnlocked() { m_iScreenSaveLock = 1; }
   void StopScreenSaverTimer();

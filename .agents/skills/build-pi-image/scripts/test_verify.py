@@ -11,7 +11,9 @@ from verify import check_packages, partitions, verify_image
 
 
 APPLIANCE_FILES = {
-    "usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
+    "usr/sbin/smbd", "etc/samba/slideshow.conf", "usr/lib/systemd/system/appliance-slideshow.service",
+    "usr/lib/vfs/fruit.so", "usr/lib/vfs/streams_xattr.so",
+    "usr/lib/libshairplay.so", "usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
     "usr/share/kodi/addons/metadata.local/addon.xml", "usr/share/kodi/addons/metadata.local/local.xml",
     "usr/lib/systemd/system/avahi-daemon.service", "usr/lib/systemd/system/connman.service",
     "usr/lib/systemd/system/iwd.service", "usr/lib/systemd/system/udevil-mount@.service",
@@ -22,7 +24,9 @@ class ImageVerification(unittest.TestCase):
     def test_package_selection(self):
         with self.assertRaisesRegex(ValueError, "libsmbclient"):
             check_packages(APPLIANCE_FILES - {"usr/lib/libsmbclient.so"}, False)
-        for path in ("usr/sbin/smbd", "usr/bin/gdb", "usr/share/kodi/addons/skin.estuary/xml/Settings.xml",
+        for path in ("usr/lib/systemd/system/smbd.service", "usr/sbin/nmbd",
+                     "usr/lib/systemd/system/multi-user.target.wants/appliance-slideshow.service",
+                     "usr/bin/gdb", "usr/share/kodi/addons/skin.estuary/xml/Settings.xml",
                      "usr/share/kodi/addons/webinterface.default/addon.xml"):
             with self.subTest(path=path), self.assertRaisesRegex(ValueError, "Unexpected"):
                 check_packages(APPLIANCE_FILES | {path}, False)

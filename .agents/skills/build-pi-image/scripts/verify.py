@@ -58,14 +58,18 @@ def partitions(mbr, length):
 def check_packages(paths, test_ssh):
     units = "usr/lib/systemd/system/"
     addons = "usr/share/kodi/addons/"
-    required = {"usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
+    required = {"usr/lib/libshairplay.so", "usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
                 addons + "metadata.local/addon.xml", addons + "metadata.local/local.xml",
                 units + "avahi-daemon.service", units + "connman.service", units + "iwd.service",
-                units + "udevil-mount@.service"}
-    excluded = {"usr/sbin/smbd", "usr/sbin/nmbd", "usr/sbin/wsdd2", "usr/sbin/openvpn",
+                units + "udevil-mount@.service", "usr/sbin/smbd", "etc/samba/slideshow.conf",
+                "usr/lib/vfs/fruit.so", "usr/lib/vfs/streams_xattr.so",
+                units + "appliance-slideshow.service"}
+    excluded = {units + "smbd.service", units + "nmbd.service",
+                units + "multi-user.target.wants/appliance-slideshow.service",
+                "usr/sbin/nmbd", "usr/sbin/wsdd2", "usr/sbin/openvpn",
                 "usr/bin/wg", "usr/bin/espeak-ng", "usr/bin/texturecache.py",
                 units + "samba-config.service", "usr/lib/samba/samba-autoshare",
-                "usr/lib/libbluray.so", "usr/lib/libshairplay.so", "usr/lib/libplist-2.0.so",
+                "usr/lib/libbluray.so", "usr/lib/libplist-2.0.so",
                 addons + "skin.estuary/xml/Settings.xml", addons + "skin.estuary/xml/SettingsCategory.xml"}
     excluded.update(addons + name + "/addon.xml" for name in (
         "peripheral.joystick", "repository.libreelec.tv", "repository.xbmc.org",

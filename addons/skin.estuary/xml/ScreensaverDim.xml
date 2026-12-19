@@ -10,5 +10,11 @@
 			<animation effect="fade" start="42" end="82" time="16000" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>
 			<include>ApplianceBackground</include>
 		</control>
+		<control type="image" id="2">
+			<width>1920</width>
+			<height>1080</height>
+			<aspectratio>scale</aspectratio>
+			<texture background="true"></texture>
+		</control>
 	</controls>
 </window>

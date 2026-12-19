@@ -285,7 +285,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
   {
     if (std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
       return StartZeroconf();
-#ifdef HAS_AIRPLAY
+#if defined(HAS_AIRPLAY) || defined(HAS_AIRTUNES)
     else
     {
       // cannot disable
@@ -881,9 +881,7 @@ bool CNetworkServices::IsAirTunesServerRunning()
 bool CNetworkServices::StopAirTunesServer(bool bWait)
 {
 #ifdef HAS_AIRTUNES
-  if (!IsAirTunesServerRunning())
-    return true;
-
+  // The second, waiting stop releases the server even after RAOP has stopped.
   CAirTunesServer::StopServer(bWait);
   return true;
 #endif // HAS_AIRTUNES

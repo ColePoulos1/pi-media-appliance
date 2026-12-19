@@ -375,7 +375,7 @@ void CSettingConditions::Initialize()
 #ifdef HAS_UPNP
   m_simpleConditions.emplace("has_upnp");
 #endif
-#ifdef HAS_AIRPLAY
+#if defined(HAS_AIRPLAY) || defined(HAS_AIRTUNES)
   m_simpleConditions.emplace("has_airplay");
 #endif
 #ifdef HAVE_X11

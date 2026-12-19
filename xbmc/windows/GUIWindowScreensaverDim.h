@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "ApplianceSlideshow.h"
 #include "guilib/GUIDialog.h"
 
 class CGUIWindowScreensaverDim : public CGUIDialog
@@ -23,6 +24,8 @@ protected:
   void UpdateVisibility() override;
 
 private:
+  void ShowSlide();
+  KODI::APPLIANCE::Slideshow m_slides;
   float m_dimLevel = 100.0f;
   float m_newDimLevel = 100.0f;
   bool m_visible = false;

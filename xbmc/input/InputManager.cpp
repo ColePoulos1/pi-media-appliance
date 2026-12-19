@@ -187,14 +187,16 @@ bool CInputManager::ProcessEventServer(int windowId, float frameTime)
     return false;
 
   // process any queued up actions
-  if (es->ExecuteNextAction())
+  unsigned int eventAction = ACTION_NONE;
+  if (es->ExecuteNextAction(eventAction))
   {
     // reset idle timers
     auto& components = CServiceBroker::GetAppComponents();
     const auto appPower = components.GetComponent<CApplicationPowerHandling>();
     appPower->ResetSystemIdleTimer();
     appPower->ResetScreenSaver();
-    appPower->WakeUpScreenSaverAndDPMS();
+    if (!appPower->KeepAudioScreenSaver(eventAction))
+      appPower->WakeUpScreenSaverAndDPMS();
   }
 
   // now handle any buttons or axis
@@ -235,7 +237,7 @@ bool CInputManager::ProcessEventServer(int windowId, float frameTime)
           appPower->ResetScreenSaver();
 
           // in case we wokeup the screensaver or screen - eat that action...
-          if (appPower->WakeUpScreenSaverAndDPMS())
+          if (!appPower->KeepAudioScreenSaver(actionID) && appPower->WakeUpScreenSaverAndDPMS())
             return true;
 
           m_Mouse.SetActive(false);
@@ -573,7 +575,8 @@ bool CInputManager::HandleKey(const CKey& key)
   appPower->ResetScreenSaver();
 
   // allow some keys to be processed while the screensaver is active
-  if (appPower->WakeUpScreenSaverAndDPMS(processKey) && !processKey)
+  if (!appPower->KeepAudioScreenSaver(action.GetID()) &&
+      appPower->WakeUpScreenSaverAndDPMS(processKey) && !processKey)
   {
     CLog::LogF(LOGDEBUG, "{} pressed, screen saver/dpms woken up",
                m_Keyboard.GetKeyName((int)key.GetButtonCode()));

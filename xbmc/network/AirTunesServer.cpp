@@ -226,8 +226,7 @@ bool CAirTunesServer::OnAction(const CAction &action)
 
 void CAirTunesServer::Process()
 {
-  m_bStop = false;
-  while(!m_bStop)
+  while (!m_bStop)
   {
     if (m_streamStarted)
       SetupRemoteControl();// check for remote controls
@@ -742,12 +741,13 @@ bool CAirTunesServer::Initialize(const std::string &password)
 
 void CAirTunesServer::Deinitialize()
 {
-  RegisterActionListener(false);
-
+  // The stream teardown callback also joins the action thread. Finish all
+  // receiver callbacks first so shutdown cannot join it concurrently.
   if (m_pRaop)
   {
     raop_stop(m_pRaop);
     raop_destroy(m_pRaop);
     m_pRaop = nullptr;
   }
+  RegisterActionListener(false);
 }

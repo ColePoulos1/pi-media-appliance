@@ -14,6 +14,7 @@
 #include "addons/addoninfo/AddonType.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPowerHandling.h"
+#include "guilib/GUIImage.h"
 #include "guilib/GUITexture.h"
 #include "utils/ColorUtils.h"
 #include "windowing/GraphicContext.h"
@@ -29,8 +30,24 @@ void CGUIWindowScreensaverDim::OnInitWindow()
   CGUIDialog::OnInitWindow();
   // Keep the ordinary dim mode transparent over the current window.
   const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
+  m_slides = {};
+  if (power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black")
+    m_slides.Start("/storage/Slideshow", std::chrono::steady_clock::now());
+  ShowSlide();
+}
+
+void CGUIWindowScreensaverDim::ShowSlide()
+{
+  const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
+  auto* image = dynamic_cast<CGUIImage*>(GetControl(2));
+  if (image)
+  {
+    image->SetVisible(!m_slides.Current().empty());
+    image->SetFileName(m_slides.Current(), false, false);
+  }
   if (auto* background = GetControl(1))
-    background->SetVisible(power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black");
+    background->SetVisible(power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black" &&
+                           (!image || m_slides.Current().empty()));
 }
 
 void CGUIWindowScreensaverDim::UpdateVisibility()
@@ -69,6 +86,13 @@ void CGUIWindowScreensaverDim::Process(unsigned int currentTime, CDirtyRegionLis
   if (m_newDimLevel != m_dimLevel && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
     m_dimLevel = m_newDimLevel;
   CGUIDialog::Process(currentTime, dirtyregions);
+  if (!m_slides.Current().empty() && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
+  {
+    // GUIImage clears its texture when the large image loader fails.
+    auto* image = dynamic_cast<CGUIImage*>(GetControl(2));
+    if (image && m_slides.Advance(std::chrono::steady_clock::now(), image->GetFileName().empty()))
+      ShowSlide();
+  }
   m_renderRegion.SetRect(0, 0, (float)CServiceBroker::GetWinSystem()->GetGfxContext().GetWidth(), (float)CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight());
 }
 

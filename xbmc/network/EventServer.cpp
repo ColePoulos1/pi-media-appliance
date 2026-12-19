@@ -283,7 +283,7 @@ void CEventServer::ProcessEvents()
   }
 }
 
-bool CEventServer::ExecuteNextAction()
+bool CEventServer::ExecuteNextAction(unsigned int& actionID)
 {
   std::unique_lock<CCriticalSection> lock(m_critSection);
 
@@ -304,7 +304,6 @@ bool CEventServer::ExecuteNextAction()
 
       case AT_BUTTON:
         {
-          unsigned int actionID;
           ACTION::CActionTranslator::TranslateString(actionEvent.actionName, actionID);
           CAction action(actionID, 1.0f, 0.0f, actionEvent.actionName);
           CGUIComponent* gui = CServiceBroker::GetGUI();

@@ -58,6 +58,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <filesystem>
 #include <optional>
 #include <utility>
 
@@ -155,6 +157,13 @@ bool HasNetworkSettings()
 void OpenNetworkSettings()
 {
   CBuiltins::GetInstance().Execute("RunScript(service.libreelec.settings,network)");
+}
+
+bool SlideshowShared()
+{
+  // systemd owns this directory for the lifetime of the service.
+  std::error_code error;
+  return std::filesystem::is_directory("/run/appliance-slideshow", error);
 }
 
 void ShowRemoteConnection(bool enable)
@@ -470,6 +479,12 @@ void CGUIWindowHome::OnFavoritesUpdated(const CFavouritesService::FavouritesUpda
 
 void CGUIWindowHome::FrameMove()
 {
+  if (m_shareToggle && std::chrono::steady_clock::now() >= m_shareCheck)
+  {
+    m_shareCheck = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    m_shareToggle->SetProperty("ApplianceToggle", SlideshowShared() ? "on" : "off");
+  }
+
   // Only a completed or failed online request arms the timer. Keep all
   // profile and provider I/O out of the per-frame path.
   if (!m_titleView && !m_catalogShow.isObject() && !m_shelfRequest &&
@@ -1384,6 +1399,93 @@ void CGUIWindowHome::OpenCatalogItem(const CFileItem& item, bool context)
   }
 }
 
+void CGUIWindowHome::OpenScreensaverSettings()
+{
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  constexpr std::array<int, 4> minutes{1, 5, 15, 0};
+  const auto label = [](int value) -> std::string {
+    if (value == 0)
+      return "Never";
+    return value == 1 ? "1 minute" : StringUtils::Format("{} minutes", value);
+  };
+  int selected = 0;
+  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+      WINDOW_DIALOG_SELECT);
+  while (!g_application.IsStopping())
+  {
+    dialog->Reset();
+    dialog->SetHeading(CVariant{"Screensaver"});
+    CFileItemList items;
+    m_shareToggle = std::make_shared<CFileItem>("Enable Slideshow Folder");
+    m_shareToggle->SetProperty("ApplianceToggle", SlideshowShared() ? "on" : "off");
+    items.Add(m_shareToggle);
+    const int delay = settings->GetInt(CSettings::SETTING_SCREENSAVER_TIME);
+    items.Add(std::make_shared<CFileItem>("On After    " + label(delay)));
+    items.Add(std::make_shared<CFileItem>("Preview"));
+    dialog->SetItems(items);
+    dialog->SetInitialFocus(selected);
+    dialog->Open();
+    const bool enabled = m_shareToggle->GetProperty("ApplianceToggle").asString() == "on";
+    m_shareToggle.reset();
+    if (!dialog->IsConfirmed())
+      return;
+    selected = dialog->GetSelectedItem();
+    if (selected == 1)
+    {
+      dialog->Reset();
+      dialog->SetHeading(CVariant{"On After"});
+      for (int value : minutes)
+      {
+        const int index = dialog->Add(label(value));
+        if (value == delay)
+          dialog->SetSelected(index);
+      }
+      dialog->Open();
+      if (dialog->IsConfirmed() &&
+          (!settings->SetInt(CSettings::SETTING_SCREENSAVER_TIME,
+                             minutes.at(dialog->GetSelectedItem())) || !settings->Save()))
+      {
+        settings->SetInt(CSettings::SETTING_SCREENSAVER_TIME, delay);
+        CGUIDialogOK::ShowAndGetInput(CVariant{"Screensaver"}, CVariant{42032});
+      }
+      continue;
+    }
+    if (selected == 2)
+    {
+      CBuiltins::GetInstance().Execute("ActivateScreensaver");
+      continue;
+    }
+
+    const auto* connection = CServiceBroker::GetNetwork().GetFirstConnectedInterface();
+    const auto address = connection ? connection->GetCurrentIPAddress() : std::string{};
+    if (!enabled && address.empty())
+    {
+      CGUIDialogOK::ShowAndGetInput(
+          CVariant{"Screensaver"}, CVariant{"Connect to the network before sharing photos."});
+      continue;
+    }
+
+    // Never interpolate network or user input into these commands.
+    if (std::system(enabled ? "/usr/bin/systemctl stop appliance-slideshow.service"
+                            : "/usr/bin/systemctl start appliance-slideshow.service") != 0 ||
+        SlideshowShared() == enabled)
+    {
+      CGUIDialogOK::ShowAndGetInput(CVariant{"Screensaver"},
+                                    CVariant{"Could not change Slideshow folder sharing."});
+      continue;
+    }
+    if (!enabled)
+      CGUIDialogOK::ShowAndGetInput(
+          CVariant{"Slideshow Folder"},
+          CVariant{StringUtils::Format(
+              "On the same network, open Files on your iPhone or iPad. Tap Browse → … → "
+              "Connect to Server. Enter smb://{} and connect as Guest. Copy JPEG or PNG files "
+              "into Slideshow. Anyone on the network can view, edit or delete them. Sharing "
+              "turns off in 15 minutes for security and efficiency. Photos stay on the Pi.",
+              address)});
+  }
+}
+
 void CGUIWindowHome::OpenApplianceSettings()
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
@@ -1397,6 +1499,7 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int folders = dialog->Add(g_localizeStrings.Get(42026));
     const int account = dialog->Add(g_localizeStrings.Get(42033));
     const int remote = dialog->Add(g_localizeStrings.Get(42073));
+    const int screensaver = dialog->Add("Screensaver");
     const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
     const int updates = KODI::APPLIANCE::UPDATE::Enabled() ? dialog->Add("System Updates") : -1;
     const int power = dialog->Add(g_localizeStrings.Get(33060));
@@ -1423,6 +1526,8 @@ void CGUIWindowHome::OpenApplianceSettings()
     }
     else if (selected == remote)
       OpenRemoteSettings();
+    else if (selected == screensaver)
+      OpenScreensaverSettings();
     else if (selected == network)
       OpenNetworkSettings();
     else if (selected == updates)

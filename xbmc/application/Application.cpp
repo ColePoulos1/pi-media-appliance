@@ -552,19 +552,10 @@ bool CApplication::CreateGUI()
     return false;
   }
 
-  // Set default screen saver mode
-  auto screensaverModeSetting = std::static_pointer_cast<CSettingString>(settings->GetSetting(CSettings::SETTING_SCREENSAVER_MODE));
-  // Can only set this after windowing has been initialized since it depends on it
-  if (CServiceBroker::GetWinSystem()->GetOSScreenSaver())
-  {
-    // If OS has a screen saver, use it by default
-    screensaverModeSetting->SetDefault("");
-  }
-  else
-  {
-    // If OS has no screen saver, use Kodi one by default
-    screensaverModeSetting->SetDefault("screensaver.xbmc.builtin.black");
-  }
+  // Use the same appliance saver for idle, audio playback and Preview on every display.
+  auto screensaverModeSetting = std::static_pointer_cast<CSettingString>(
+      settings->GetSetting(CSettings::SETTING_SCREENSAVER_MODE));
+  screensaverModeSetting->SetDefault("screensaver.xbmc.builtin.black");
 
   if (sav_res)
     CDisplaySettings::GetInstance().SetCurrentResolution(RES_DESKTOP, true);
@@ -3571,6 +3562,11 @@ bool CApplication::OnMessage(CGUIMessage& message)
       if (!token && (!m_itemCurrentFile->IsLiveTV() ||
                      (!appPlayer->IsPlayingVideo() && !appPlayer->IsPlayingAudio())))
         CGUIDialogBusy::WaitOnEvent(m_playerEvent);
+
+      auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
+      if (appPlayer->IsPlayingAudio() && windows.GetActiveWindowOrDialog() == WINDOW_HOME &&
+          !GetComponent<CApplicationPowerHandling>()->IsInScreenSaver())
+        windows.SwitchToFullScreen();
 
       return true;
     }

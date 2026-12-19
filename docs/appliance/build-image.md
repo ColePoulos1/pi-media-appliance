@@ -4,9 +4,9 @@ The repository skill builds a matched flash image and LibreELEC update from a co
 
 ## What ships on the Pi
 
-The Pi reads SMB and NFS shares and mounts local drives. It no longer exports drives over Samba. The build keeps CEC input, Bluetooth audio, Wi-Fi, Avahi discovery, the HTTP and TCP remote interfaces, and Python for LibreELEC network settings. Kodi uses local NFO metadata and the appliance catalog. Bundled add-ons ship through image updates.
+The Pi reads SMB and NFS shares and mounts local drives. It never automatically exports drives. The on-demand `appliance-slideshow.service` runs smbd for at most 15 minutes per activation with a dedicated configuration. Only `/storage/Slideshow` is shared. Use a trusted LAN because any guest can read, write and delete photos during that window. The build keeps CEC input, Bluetooth audio, Wi-Fi, Avahi discovery, the HTTP and TCP remote interfaces, and Python for LibreELEC network settings. Kodi uses local NFO metadata and the appliance catalog. Bundled add-ons ship through image updates.
 
-The recipe omits the stock web interface, add-on repositories, joystick add-on, DVB tuner firmware, VPN tools, speech synthesis and several Python add-on dependencies. It disables Kodi's optical drive, Blu-ray, UPnP, AirPlay, AirTunes and MySQL options. Only `--test-ssh` builds include GDB for crash backtraces. Verification checks the shared SYSTEM payload for required clients and unexpected packages in both build modes.
+The recipe omits the stock web interface, add-on repositories, joystick add-on, DVB tuner firmware, VPN tools, speech synthesis and several Python add-on dependencies. It disables Kodi's optical drive, Blu-ray, UPnP, AirPlay video and MySQL options. AirPlay audio uses AirTunes and libshairplay with Avahi discovery. The receiver drains timing datagrams so queued timing traffic cannot block the audio socket. The default receiver accepts audio without a password on the LAN. Only `--test-ssh` builds include GDB for crash backtraces. Verification checks the shared SYSTEM payload for required clients and unexpected packages in both build modes.
 
 ## Before starting
 
