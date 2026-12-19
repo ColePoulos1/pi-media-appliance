@@ -62,6 +62,11 @@ def exercise(addon):
     updates = next(item.value for item in defaults.body if isinstance(item, ast.Assign)
                    and getattr(item.targets[0], "id", None) == "updates")
     assert ast.literal_eval(updates)["ENABLED"] is False
+    system = ast.parse((lib / "modules/system.py").read_text())
+    assert not any(isinstance(node, ast.FunctionDef) and node.name in {"do_backup", "do_restore"}
+                   for node in ast.walk(system))
+    assert not any(isinstance(node, ast.Constant) and node.value in {"do_backup", "do_restore"}
+                   for node in ast.walk(system))
     # Even an older profile with notifications enabled cannot start the stock updater.
     module = SimpleNamespace(connman=Mock())
     importer = Mock(return_value=module)

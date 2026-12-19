@@ -145,6 +145,7 @@
 #include "utils/Variant.h"
 #include "utils/XTimeUtils.h"
 #include "utils/log.h"
+#include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
 #include "video/Bookmark.h"
 #include "video/PlayerController.h"
@@ -3833,6 +3834,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
     const auto player = GetComponent<CApplicationPlayer>();
     if (player->IsPlayingVideo() && (token || !m_appliancePlayback))
       ApplySubtitlePreference(*player);
+    BACKUP::RecordPlayback();
     AnnouncePlaybackAVStart();
     return true;
   }
@@ -4103,6 +4105,12 @@ void CApplication::ProcessSlow()
   // Check if we need to activate the screensaver / DPMS.
   const auto appPower = GetComponent<CApplicationPowerHandling>();
   appPower->CheckScreenSaverAndDPMS();
+
+  if (!IsStopping())
+  {
+    const auto player = GetComponent<CApplicationPlayer>();
+    KODI::APPLIANCE::BACKUP::Process(player->IsPlaying(), player->IsPausedPlayback());
+  }
 
   if (KODI::APPLIANCE::UPDATE::Enabled() && !IsStopping())
   {

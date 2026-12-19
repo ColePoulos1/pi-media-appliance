@@ -8,6 +8,7 @@
 
 #include "filesystem/SpecialProtocol.h"
 #include "utils/JSONVariantParser.h"
+#include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
 #include "video/ApplianceTorrent.h"
 #include "video/ApplianceWatch.h"
@@ -1003,4 +1004,19 @@ TEST(TestAppliancePlayback, CacheOffersRespectHealthFiltersAndExplicitSkips)
   ASSERT_TRUE(best);
   EXPECT_EQ(best->hash, unknown.hash);
   EXPECT_FALSE(ChooseCacheOffer({dead}, title, preferences, {}));
+}
+
+TEST(TestAppliancePlayback, AutomaticBackupWindow)
+{
+  constexpr int64_t now = 1800000000;
+  constexpr int64_t day = 24 * 60 * 60;
+  constexpr int scheduled = 2 * 60 + 30;
+  EXPECT_TRUE(BACKUP::Due(scheduled, now, now, false));
+  EXPECT_TRUE(BACKUP::Due(scheduled, now, now - day, false));
+  EXPECT_FALSE(BACKUP::Due(scheduled, now, now - day - 1, false));
+  EXPECT_FALSE(BACKUP::Due(scheduled, now, 0, false));
+  EXPECT_FALSE(BACKUP::Due(scheduled, now, now + 1, false));
+  EXPECT_FALSE(BACKUP::Due(scheduled, now, now - 1, true));
+  EXPECT_FALSE(BACKUP::Due(scheduled - 1, now, now, false));
+  EXPECT_FALSE(BACKUP::Due(scheduled + 1, now, now, false));
 }

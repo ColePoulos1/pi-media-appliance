@@ -72,6 +72,7 @@ private:
                       int season = -1);
   void CancelCatalog();
   void OpenApplianceSettings();
+  bool OpenBackupSettings();
   void OpenScreensaverSettings();
   CFileItemPtr m_shareToggle;
   std::chrono::steady_clock::time_point m_shareCheck{};

@@ -36,6 +36,7 @@
 #include "input/actions/ActionIDs.h"
 #include "interfaces/AnnouncementManager.h"
 #include "interfaces/builtins/Builtins.h"
+#include "messaging/ApplicationMessenger.h"
 #include "network/Network.h"
 #include "network/NetworkServices.h"
 #include "profiles/ProfileManager.h"
@@ -48,6 +49,7 @@
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
+#include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoScanner.h"
@@ -158,6 +160,70 @@ bool HasNetworkSettings()
 void OpenNetworkSettings()
 {
   CBuiltins::GetInstance().Execute("RunScript(service.libreelec.settings,network)");
+}
+
+std::optional<std::string> BrowseApplianceFolder()
+{
+  VECSOURCES drives;
+  CServiceBroker::GetMediaManager().GetRemovableDrives(drives);
+  std::string folder;
+  if (!CGUIDialogFileBrowser::ShowAndGetSource(folder, true, &drives) || folder.empty())
+    return std::nullopt;
+  const CURL source(folder);
+  if (source.IsProtocol("smb") && !source.GetUserName().empty())
+    CPasswordManager::GetInstance().SaveAuthenticatedURL(source);
+  return URIUtils::GetRealPath(CSpecialProtocol::TranslatePath(source.GetWithoutUserDetails()));
+}
+
+std::string BackupLabel(const std::string& file)
+{
+  // Storage lists only validated Coldi-YYYYMMDD_HHMMSS-… filenames, newest first.
+  return StringUtils::Format("{}-{}-{}  {}:{}:{} UTC", file.substr(6, 4), file.substr(10, 2),
+                             file.substr(12, 2), file.substr(15, 2), file.substr(17, 2),
+                             file.substr(19, 2));
+}
+
+bool ChooseBackupToRestore(CGUIDialogSelect& dialog)
+{
+  namespace backup = KODI::APPLIANCE::BACKUP;
+  const auto files = backup::ListBackups();
+  if (files.empty())
+  {
+    CGUIDialogOK::ShowAndGetInput(CVariant{"Restore"},
+                                  CVariant{"No backups found. Check the folder and connection."});
+    return false;
+  }
+
+  int selected = 0;
+  while (!g_application.IsStopping())
+  {
+    dialog.Reset();
+    dialog.SetHeading(CVariant{"Restore"});
+    for (const auto& file : files)
+      dialog.Add(BackupLabel(file));
+    dialog.SetInitialFocus(selected);
+    dialog.Open();
+    if (!dialog.IsConfirmed())
+      break;
+    selected = dialog.GetSelectedItem();
+    const auto& file = files.at(selected);
+    if (!CGUIDialogYesNo::ShowAndGetInput(
+            CVariant{"Restore and Restart"},
+            CVariant{StringUtils::Format(
+                "Restore the backup from {}? This erases your current settings, accounts, "
+                "watch history and Saved list. Only restore a backup you trust.",
+                BackupLabel(file))}))
+      continue;
+    if (backup::Restore(file))
+    {
+      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_RESTARTAPP);
+      return true;
+    }
+    CGUIDialogOK::ShowAndGetInput(CVariant{"Restore"},
+                                  CVariant{"Could not restore this backup. Check the folder "
+                                           "and available space or try another backup."});
+  }
+  return false;
 }
 
 bool SlideshowShared()
@@ -1493,6 +1559,73 @@ void CGUIWindowHome::OpenScreensaverSettings()
   }
 }
 
+bool CGUIWindowHome::OpenBackupSettings()
+{
+  namespace backup = KODI::APPLIANCE::BACKUP;
+  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+      WINDOW_DIALOG_SELECT);
+  int selected = 0;
+  while (IsActive() && !g_application.IsStopping())
+  {
+    const auto folder = backup::Folder();
+    dialog->Reset();
+    dialog->SetHeading(CVariant{"Backup"});
+    const int browse = dialog->Add(folder.empty() ? "Backup Folder" : "Backup Folder    " + folder);
+    const int save = dialog->Add("Backup");
+    const int restore = dialog->Add("Restore");
+    const int clear = folder.empty() ? -1 : dialog->Add("Remove Backup Folder");
+    dialog->SetInitialFocus(selected);
+    dialog->Open();
+    if (!dialog->IsConfirmed())
+      break;
+    selected = dialog->GetSelectedItem();
+    if (selected == browse)
+    {
+      const auto path = BrowseApplianceFolder();
+      if (!path || !CGUIDialogYesNo::ShowAndGetInput(
+                       CVariant{"Backup Folder"},
+                       CVariant{"Use this private folder? Unencrypted backups contain your TorBox "
+                                "key, passwords and watch history. Coldi keeps five backups and "
+                                "runs at 2:30 AM if you played media in the past 24 hours."}))
+        continue;
+      if (!backup::SetFolder(*path))
+        CGUIDialogOK::ShowAndGetInput(CVariant{"Backup Folder"},
+                                      CVariant{"Could not save this folder. Choose a private "
+                                               "local, SMB or NFS folder."});
+    }
+    else if (selected == clear)
+    {
+      if (CGUIDialogYesNo::ShowAndGetInput(
+              CVariant{"Remove Backup Folder"},
+              CVariant{"Stop automatic backups? Existing backups will stay in the folder."}))
+      {
+        if (backup::SetFolder({}))
+          selected = browse;
+        else
+          CGUIDialogOK::ShowAndGetInput(CVariant{"Backup Folder"}, CVariant{42032});
+      }
+    }
+    else if (folder.empty())
+    {
+      CGUIDialogOK::ShowAndGetInput(CVariant{"Backup"}, CVariant{"Choose a backup folder first."});
+      selected = browse;
+    }
+    else if (m_importing || CVideoLibraryQueue::GetInstance().IsScanningLibrary())
+      CGUIDialogOK::ShowAndGetInput(CVariant{"Backup"},
+                                    CVariant{"Wait for the media scan to finish and try again."});
+    else if (selected == save)
+    {
+      const auto message = backup::BackupNow()
+                               ? "Backup complete."
+                               : "Backup failed. Check folder access and available space.";
+      CGUIDialogOK::ShowAndGetInput(CVariant{"Backup"}, CVariant{message});
+    }
+    else if (selected == restore && ChooseBackupToRestore(*dialog))
+      return true;
+  }
+  return false;
+}
+
 void CGUIWindowHome::OpenApplianceSettings()
 {
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
@@ -1508,6 +1641,7 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int remote = dialog->Add(g_localizeStrings.Get(42073));
     const int screensaver = dialog->Add("Screensaver");
     const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
+    const int backup = dialog->Add("Backup");
     const int updates = KODI::APPLIANCE::UPDATE::Enabled() ? dialog->Add("System Updates") : -1;
     const int power = dialog->Add(g_localizeStrings.Get(33060));
     dialog->SetInitialFocus(selected);
@@ -1537,6 +1671,11 @@ void CGUIWindowHome::OpenApplianceSettings()
       OpenScreensaverSettings();
     else if (selected == network)
       OpenNetworkSettings();
+    else if (selected == backup)
+    {
+      if (OpenBackupSettings())
+        return;
+    }
     else if (selected == updates)
     {
       if (CGUIDialogYesNo::ShowAndGetInput(CVariant{"System Updates"},
@@ -1578,16 +1717,10 @@ bool CGUIWindowHome::OpenMediaFolders()
     index = dialog->GetSelectedItem();
     if (index == 0)
     {
-      VECSOURCES drives;
-      CServiceBroker::GetMediaManager().GetRemovableDrives(drives);
-      std::string folder;
-      if (!CGUIDialogFileBrowser::ShowAndGetSource(folder, true, &drives))
+      const auto folder = BrowseApplianceFolder();
+      if (!folder)
         continue;
-      const CURL source(folder);
-      if (source.IsProtocol("smb") && !source.GetUserName().empty())
-        CPasswordManager::GetInstance().SaveAuthenticatedURL(source);
-      ScanMediaFolder(URIUtils::GetRealPath(
-          CSpecialProtocol::TranslatePath(source.GetWithoutUserDetails())));
+      ScanMediaFolder(*folder);
       return true;
     }
 

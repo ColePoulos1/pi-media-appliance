@@ -1043,6 +1043,12 @@ def home_check(userdata, port, phase):
                 assert kodi.call("Settings.GetSettingValue", setting="appliance.alwayssubtitles")["value"]
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.label() == "Playback")
+                kodi.navigate("Down", lambda: kodi.label() == "Backup")
+                press()
+                kodi.wait_until(lambda: kodi.label() == "Backup Folder")
+                kodi.navigate("Down", lambda: kodi.label() == "Restore")
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.label() == "Backup")
                 kodi.navigate("Down", lambda: kodi.label() == "Power")
                 press(window=10111)
                 kodi.call("Input.Back")

@@ -8,6 +8,7 @@
 
 #include "AppliancePlayback.h"
 
+#include "ApplianceState.h"
 #include "ApplianceTorrent.h"
 
 #include "FileItem.h"
@@ -52,7 +53,6 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <filesystem>
 #include <future>
 #include <iterator>
 #include <map>
@@ -65,10 +65,6 @@
 #include <utility>
 
 #include <tinyxml2.h>
-
-#ifndef TARGET_WINDOWS
-#include <unistd.h>
-#endif
 
 namespace KODI::APPLIANCE
 {
@@ -110,45 +106,6 @@ std::string NormalizeLanguage(const std::string& value)
   return {};
 }
 
-bool WriteState(const std::string& path, const std::string& value, bool privateFile = false)
-{
-  XFILE::CDirectory::Create(URIUtils::GetDirectory(path));
-  const auto target = std::filesystem::u8path(CSpecialProtocol::TranslatePath(path));
-  std::string pending = path + ".tmp";
-#ifndef TARGET_WINDOWS
-  if (privateFile)
-  {
-    pending = CSpecialProtocol::TranslatePath(path) + ".XXXXXX";
-    const int descriptor = mkstemp(pending.data());
-    if (descriptor == -1)
-      return false;
-    close(descriptor);
-  }
-#else
-  (void)privateFile;
-#endif
-  XFILE::CFile file;
-  if (!file.OpenForWrite(pending, true))
-  {
-    if (privateFile)
-      XFILE::CFile::Delete(pending);
-    return false;
-  }
-  const bool written = file.Write(value.data(), value.size()) == static_cast<ssize_t>(value.size());
-  file.Flush();
-  file.Close();
-  std::error_code error;
-  if (written)
-    std::filesystem::rename(std::filesystem::u8path(CSpecialProtocol::TranslatePath(pending)),
-                            target, error);
-  if (!written || error)
-  {
-    XFILE::CFile::Delete(pending);
-    return false;
-  }
-  return true;
-}
-
 TrackEvidence VerifiedLanguages(const CVariant& values)
 {
   TrackEvidence tracks;
@@ -164,30 +121,6 @@ TrackEvidence VerifiedLanguages(const CVariant& values)
   }
   tracks.verified = true;
   return tracks;
-}
-
-std::string ReadState(const std::string& path)
-{
-  XFILE::CFile file;
-  if (!file.Open(path))
-    return {};
-
-  const int64_t length = file.GetLength();
-  if (length <= 0 || length > static_cast<int64_t>(MAX_RESPONSE))
-    return {};
-  std::string data(static_cast<size_t>(length), '\0');
-  if (file.Read(data.data(), data.size()) != static_cast<ssize_t>(data.size()))
-    return {};
-  return data;
-}
-
-CVariant ReadJson(const std::string& path)
-{
-  const std::string data = ReadState(path);
-  CVariant json;
-  if (data.empty() || !CJSONVariantParser::Parse(data, json))
-    return {};
-  return json;
 }
 
 bool IsHttp(const CURL& url)

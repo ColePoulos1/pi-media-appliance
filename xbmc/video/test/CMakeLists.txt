@@ -1,4 +1,5 @@
-set(SOURCES TestAppliancePlayback.cpp
+set(SOURCES TestApplianceBackupStorage.cpp
+            TestAppliancePlayback.cpp
             TestStacks.cpp
             TestVideoInfoScanner.cpp)
 

@@ -914,9 +914,248 @@ diff --git a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow
  </window>
 --- a/resources/lib/defaults.py
 +++ b/resources/lib/defaults.py
-@@ -88,4 +88,4 @@
+@@ -70,22 +70,9 @@
+     'UDEV_KEYBOARD_INFO': f'{CONFIG_CACHE}/xkb/layout',
+     'NOX_KEYBOARD_INFO': '/usr/lib/keymaps',
+-    'BACKUP_DIRS': [
+-        XBMC_USER_HOME,
+-        USER_CONFIG,
+-        CONFIG_CACHE,
+-        '/storage/.ssh',
+-        ],
+-    'BACKUP_FILTER' : [
+-        f'{XBMC_USER_HOME}/addons/packages',
+-        f'{XBMC_USER_HOME}/addons/temp',
+-        f'{XBMC_USER_HOME}/temp'
+-        ],
+-    'BACKUP_DESTINATION': '/storage/backup/',
+-    'RESTORE_DIR': '/storage/.restore/',
+     'JOURNALD_CONFIG_FILE': '/storage/.cache/journald.conf.d/00_settings.conf'
+     }
+
  updates = {
 -    'ENABLED': not os.path.exists('/dev/.update_disabled'),
 +    'ENABLED': False,
      'UPDATE_REQUEST_URL': 'https://update.libreelec.tv/updates.php',
      'UPDATE_DOWNLOAD_URL': 'http://%s.libreelec.tv/%s',
+--- a/resources/lib/modules/system.py
++++ b/resources/lib/modules/system.py
+@@ -7,6 +7,4 @@
+ import os
+ import re
+-import shutil
+-import tarfile
+ from xml.dom import minidom
+
+@@ -32,8 +30,4 @@
+     UDEV_KEYBOARD_INFO = None
+     NOX_KEYBOARD_INFO = None
+-    BACKUP_DIRS = None
+-    BACKUP_FILTER = None
+-    BACKUP_DESTINATION = None
+-    RESTORE_DIR = None
+     SET_CLOCK_CMD = None
+     JOURNALD_CONFIG_FILE = None
+@@ -50,8 +44,4 @@
+         self.keyboard_layouts = False
+         self.nox_keyboard_layouts = False
+-        self.backup_dlg = None
+-        self.backup_file = None
+-        self.total_backup_size = 0
+-        self.done_backup_size = 0
+         self.arrVariants = {}
+         self.struct = {
+@@ -147,26 +137,4 @@
+                 },
+
+-            'backup': {
+-                'order': 7,
+-                'name': 32371,
+-                'settings': {
+-                    'backup': {
+-                        'name': 32372,
+-                        'value': '0',
+-                        'action': 'do_backup',
+-                        'type': 'button',
+-                        'InfoText': 722,
+-                        'order': 1,
+-                        },
+-                    'restore': {
+-                        'name': 32373,
+-                        'value': '0',
+-                        'action': 'do_restore',
+-                        'type': 'button',
+-                        'InfoText': 723,
+-                        'order': 2,
+-                        },
+-                    },
+-                },
+             'reset': {
+                 'order': 8,
+@@ -491,112 +459,4 @@
+
+     @log.log_function()
+-    def do_backup(self, listItem=None):
+-        try:
+-            self.total_backup_size = 1
+-            self.done_backup_size = 1
+-            try:
+-                for directory in self.BACKUP_DIRS:
+-                    self.get_folder_size(directory)
+-                log.log(f'Uncompressed backup size: {total_backup_size}', log.DEBUG)
+-            except:
+-                pass
+-            bckDir = xbmcDialog.browse( 0,
+-                                        oe._(32371),
+-                                        'files',
+-                                        '',
+-                                        False,
+-                                        False,
+-                                        self.BACKUP_DESTINATION )
+-            log.log(f'Directory for backup: {bckDir}', log.INFO)
+-
+-            if bckDir and os.path.exists(bckDir):
+-                # free space check
+-                try:
+-                    folder_stat = os.statvfs(bckDir)
+-                    free_space = folder_stat.f_frsize * folder_stat.f_bavail
+-                    log.log(f'Available free space for backup: {free_space}', log.DEBUG)
+-                    if self.total_backup_size > free_space:
+-                        txt = oe.split_dialog_text(oe._(32379))
+-                        answer = xbmcDialog.ok('Backup', f'{txt[0]}\n{txt[1]}\n{txt[2]}')
+-                        return 0
+-                except:
+-                    log.log('Unable to determine free space available for backup.', log.DEBUG)
+-                    pass
+-                self.backup_dlg = xbmcgui.DialogProgress()
+-                self.backup_dlg.create('LibreELEC', oe._(32375))
+-                if not os.path.exists(self.BACKUP_DESTINATION):
+-                    os.makedirs(self.BACKUP_DESTINATION)
+-                self.backup_file = f'{oe.timestamp()}.tar'
+-                log.log(f'Backup file: {bckDir + self.backup_file}', log.INFO)
+-                tar = tarfile.open(bckDir + self.backup_file, 'w', format=tarfile.GNU_FORMAT)
+-                for directory in self.BACKUP_DIRS:
+-                    self.tar_add_folder(tar, directory)
+-                    if self.backup_dlg is None or self.backup_dlg.iscanceled():
+-                        break
+-                tar.close()
+-                if self.backup_dlg is None or self.backup_dlg.iscanceled():
+-                    try:
+-                        os.remove(self.BACKUP_DESTINATION + self.backup_file)
+-                    except:
+-                        pass
+-                else:
+-                    self.backup_dlg.update(100, oe._(32401))
+-                os.sync()
+-        finally:
+-            # possibly already closed by tar_add_folder if an error occurred
+-            try:
+-                self.backup_dlg.close()
+-            except:
+-                pass
+-            self.backup_dlg = None
+-
+-    @log.log_function()
+-    def do_restore(self, listItem=None):
+-            copy_success = 0
+-            restore_file_path = xbmcDialog.browse( 1,
+-                                                   oe._(32373),
+-                                                   'files',
+-                                                   '??????????????.tar',
+-                                                   False,
+-                                                   False,
+-                                                   self.BACKUP_DESTINATION )
+-            # Do nothing if the dialog is cancelled - path will be the backup destination
+-            if not os.path.isfile(restore_file_path):
+-                return
+-            log.log(f'Restore file: {restore_file_path}', log.INFO)
+-            restore_file_name = restore_file_path.split('/')[-1]
+-            if os.path.exists(self.RESTORE_DIR):
+-                shutil.rmtree(self.RESTORE_DIR)
+-            os.makedirs(self.RESTORE_DIR)
+-            folder_stat = os.statvfs(self.RESTORE_DIR)
+-            file_size = os.path.getsize(restore_file_path)
+-            free_space = folder_stat.f_frsize * folder_stat.f_bavail
+-            if free_space > file_size * 2:
+-                if os.path.exists(self.RESTORE_DIR + restore_file_name):
+-                    os.remove(self.RESTORE_DIR + restore_file_name)
+-                if oe.copy_file(restore_file_path, self.RESTORE_DIR + restore_file_name) != None:
+-                    copy_success = 1
+-                    log.log('Restore file successfully copied.', log.INFO)
+-                else:
+-                    log.log(f'Failed to copy restore file to: {self.RESTORE_DIR}', log.ERROR)
+-                    if os.path.exists(self.RESTORE_DIR):
+-                        shutil.rmtree(self.RESTORE_DIR)
+-            else:
+-                txt = oe.split_dialog_text(oe._(32379))
+-                answer = xbmcDialog.ok('Restore', f'{txt[0]}\n{txt[1]}\n{txt[2]}')
+-            if copy_success == 1:
+-                txt = oe.split_dialog_text(oe._(32380))
+-                answer = xbmcDialog.yesno('Restore', f'{txt[0]}\n{txt[1]}\n{txt[2]}')
+-                if answer == 1:
+-                    if oe.reboot_counter(10, oe._(32371)) == 1:
+-                        oe.winOeMain.close()
+-                        oe.xbmcm.waitForAbort(1)
+-                        os_tools.execute('/usr/bin/systemctl --no-block reboot')
+-                else:
+-                    log.log('User Abort!')
+-                    if os.path.exists(self.RESTORE_DIR):
+-                        shutil.rmtree(self.RESTORE_DIR)
+-
+-    @log.log_function()
+     def do_send_system_logs(self, listItem=None):
+         self.do_send_logs('/usr/bin/pastekodi')
+@@ -622,53 +482,4 @@
+             else:
+                 xbmcDialog.ok(oe._(32376), oe._(32419))
+-
+-    @log.log_function()
+-    def tar_add_folder(self, tar, folder):
+-        try:
+-            print_folder = log.asciify(folder)
+-            for item in os.listdir(folder):
+-                if item == self.backup_file:
+-                    continue
+-                if self.backup_dlg.iscanceled():
+-                    return
+-                itempath = os.path.join(folder, item)
+-                if itempath in self.BACKUP_FILTER:
+-                    continue
+-                elif os.path.islink(itempath):
+-                    tar.add(itempath)
+-                elif os.path.ismount(itempath):
+-                    tar.add(itempath, recursive=False)
+-                elif os.path.isdir(itempath):
+-                    if os.listdir(itempath) == []:
+-                        tar.add(itempath)
+-                    else:
+-                        self.tar_add_folder(tar, itempath)
+-                        if self.backup_dlg is None:
+-                            return
+-                else:
+-                    self.done_backup_size += os.path.getsize(itempath)
+-                    log.log(f'Adding to backup: {log.asciify(itempath)}', log.DEBUG)
+-                    tar.add(itempath)
+-                    if hasattr(self, 'backup_dlg'):
+-                        progress = round(1.0 * self.done_backup_size / self.total_backup_size * 100)
+-                        self.backup_dlg.update(int(progress), f'{print_folder}\n{log.asciify(item)}')
+-        except:
+-            self.backup_dlg.close()
+-            self.backup_dlg = None
+-            xbmcDialog.ok(oe._(32371), oe._(32402))
+-            raise
+-
+-    @log.log_function()
+-    def get_folder_size(self, folder):
+-        for item in os.listdir(folder):
+-            itempath = os.path.join(folder, item)
+-            if itempath in self.BACKUP_FILTER or os.path.islink(itempath):
+-                continue
+-            elif os.path.isfile(itempath):
+-                self.total_backup_size += os.path.getsize(itempath)
+-            elif os.path.ismount(itempath):
+-                continue
+-            elif os.path.isdir(itempath):
+-                self.get_folder_size(itempath)
+
+     @log.log_function()

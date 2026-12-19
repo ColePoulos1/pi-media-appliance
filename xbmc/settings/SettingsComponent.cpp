@@ -27,6 +27,7 @@
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/log.h"
+#include "video/ApplianceBackupStorage.h"
 #ifdef TARGET_WINDOWS
 #include "win32util.h"
 #endif
@@ -71,6 +72,12 @@ bool CSettingsComponent::Load()
 {
   if (m_state == State::INITED)
   {
+    // A staged restore must finish before any profile settings or databases are opened.
+    if (!KODI::APPLIANCE::BACKUP::ApplyPendingRestore())
+    {
+      CLog::Log(LOGFATAL, "Unable to recover the appliance profile");
+      return false;
+    }
     if (!m_profileManager->Load())
     {
       CLog::Log(LOGFATAL, "unable to load profile");

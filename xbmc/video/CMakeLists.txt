@@ -1,4 +1,7 @@
-set(SOURCES AppliancePlayback.cpp
+set(SOURCES ApplianceBackup.cpp
+            ApplianceBackupStorage.cpp
+            AppliancePlayback.cpp
+            ApplianceState.cpp
             ApplianceTorrent.cpp
             ApplianceWatch.cpp
             Bookmark.cpp
@@ -20,7 +23,10 @@ set(SOURCES AppliancePlayback.cpp
             VideoUtils.cpp
             ViewModeSettings.cpp)
 
-set(HEADERS AppliancePlayback.h
+set(HEADERS ApplianceBackup.h
+            ApplianceBackupStorage.h
+            AppliancePlayback.h
+            ApplianceState.h
             ApplianceTorrent.h
             ApplianceWatch.h
             Bookmark.h
