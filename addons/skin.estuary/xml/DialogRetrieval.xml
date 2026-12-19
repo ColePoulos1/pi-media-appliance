@@ -15,7 +15,7 @@
 			<control type="image">
 				<width>1020</width>
 				<height>480</height>
-				<texture border="35" colordiffuse="FF0D1B30">appliance/round.png</texture>
+				<texture border="35" colordiffuse="FF0C211E">appliance/round.png</texture>
 			</control>
 			<control type="label" id="1">
 				<left>48</left>

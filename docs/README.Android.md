@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # Android build guide
 This guide has been tested with Ubuntu 16.04 (Xenial) x86_64. It is meant to cross-compile Kodi for Android using **[Kodi's unified depends build system](../tools/depends/README.md)**. Please read it in full before you proceed to familiarize yourself with the build procedure.
 

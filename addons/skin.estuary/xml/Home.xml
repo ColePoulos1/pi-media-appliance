@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <window>
 	<defaultcontrol>11</defaultcontrol>
-	<backgroundcolor>FF0D0F13</backgroundcolor>
+	<backgroundcolor>FF0C191C</backgroundcolor>
 	<controls>
 		<include>ApplianceBackground</include>
 		<control type="group">
 			<left>98</left>
 			<top>18</top>
+			<control type="image" id="47">
+				<top>30</top>
+				<width>204</width>
+				<height>60</height>
+				<include>ColdiLogo</include>
+				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true) | String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
+			</control>
 			<control type="label" id="46">
 				<top>228</top>
 				<width>1724</width>
@@ -42,12 +49,13 @@
 			<control type="group">
 				<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
 				<control type="label" id="15">
+					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
 					<width>1330</width>
 					<height>120</height>
 					<aligny>center</aligny>
 					<font>font40_title</font>
 					<scroll>true</scroll>
-					<label>$VAR[ApplianceHeading]</label>
+					<label>$INFO[Window.Property(ApplianceSection)]</label>
 				</control>
 				<control type="button" id="44">
 					<left>1222</left>
@@ -263,7 +271,7 @@
 				<control type="image">
 					<width>1920</width>
 					<height>68</height>
-					<texture colordiffuse="FFF2F5FA">colors/white.png</texture>
+					<texture colordiffuse="FFF2FFFA">colors/white.png</texture>
 				</control>
 				<control type="label">
 					<left>98</left>
@@ -271,7 +279,7 @@
 					<height>68</height>
 					<aligny>center</aligny>
 					<font>font14</font>
-					<textcolor>FF0D1B30</textcolor>
+					<textcolor>FF0C211E</textcolor>
 					<label>$INFO[Window.Property(ApplianceImport)]</label>
 				</control>
 			</control>

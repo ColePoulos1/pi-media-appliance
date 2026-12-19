@@ -19,7 +19,7 @@
 					<height>435</height>
 					<label></label>
 					<texturefocus border="35" colordiffuse="FF324763">appliance/round.png</texturefocus>
-					<texturenofocus border="35" colordiffuse="F50D1B30">appliance/round.png</texturenofocus>
+					<texturenofocus border="35" colordiffuse="F50C211E">appliance/round.png</texturenofocus>
 					<onup>50</onup>
 					<ondown>9000</ondown>
 					<onclick>SetProperty(TextViewer_Header,$LOCALIZE[31141] $INFO[ListItem.AddonVersion],home)</onclick>

@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # Linux build guide
 This is the general Linux build guide. Please read it in full before you proceed to familiarize yourself with the build procedure.
 

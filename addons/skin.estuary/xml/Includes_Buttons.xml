@@ -5,9 +5,9 @@
 		<texturenofocus colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
 	</include>
 	<include name="OSDButton">
-		<textureradioonfocus colordiffuse="FF0D1B30">$PARAM[texture]</textureradioonfocus>
+		<textureradioonfocus colordiffuse="FF0C211E">$PARAM[texture]</textureradioonfocus>
 		<textureradioonnofocus>$PARAM[texture]</textureradioonnofocus>
-		<textureradioofffocus colordiffuse="FF0D1B30">$PARAM[texture]</textureradioofffocus>
+		<textureradioofffocus colordiffuse="FF0C211E">$PARAM[texture]</textureradioofffocus>
 		<textureradiooffnofocus>$PARAM[texture]</textureradiooffnofocus>
 		<textureradioondisabled colordiffuse="disabled">$PARAM[texture]</textureradioondisabled>
 		<textureradiooffdisabled colordiffuse="disabled">$PARAM[texture]</textureradiooffdisabled>
@@ -33,7 +33,7 @@
 				<textoffsetx>16</textoffsetx>
 				<aligny>center</aligny>
 				<font>font12</font>
-				<focusedcolor>FF0D1B30</focusedcolor>
+				<focusedcolor>FF0C211E</focusedcolor>
 				<texturefocus border="23">appliance/row.png</texturefocus>
 				<alttexturefocus border="23">appliance/row.png</alttexturefocus>
 				<texturenofocus />
@@ -73,7 +73,7 @@
 		<textcolor>grey</textcolor>
 	</include>
 	<include name="SettingsItemCommon">
-		<focusedcolor>FF0D1B30</focusedcolor>
+		<focusedcolor>FF0C211E</focusedcolor>
 		<texturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
 		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
 		<height>100</height>
@@ -144,7 +144,7 @@
 	</include>
 	<!-- The transparent rim keeps overlapping keyboard and dialog hit areas apart. -->
 	<include name="ApplianceDialogAction">
-		<focusedcolor>FF0D1B30</focusedcolor>
+		<focusedcolor>FF0C211E</focusedcolor>
 		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
 		<texturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
 	</include>
@@ -268,17 +268,17 @@
 		</definition>
 	</include>
 	<variable name="AppliancePlotText">
-		<value condition="Control.HasFocus(138) | Control.HasFocus(139)">FF0D1B30</value>
+		<value condition="Control.HasFocus(138) | Control.HasFocus(139)">FF0C211E</value>
 		<value>white</value>
 	</variable>
 	<include name="ApplianceInfoAction">
 		<definition>
-			<focusedcolor>FF0D1B30</focusedcolor>
+			<focusedcolor>FF0C211E</focusedcolor>
 			<texturefocus border="55">appliance/panel.png</texturefocus>
 			<texturenofocus border="55" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
-			<textureradioonfocus colordiffuse="FF0D1B30">$PARAM[icon_on]</textureradioonfocus>
+			<textureradioonfocus colordiffuse="FF0C211E">$PARAM[icon_on]</textureradioonfocus>
 			<textureradioonnofocus>$PARAM[icon_on]</textureradioonnofocus>
-			<textureradioofffocus colordiffuse="FF0D1B30">$PARAM[icon_off]</textureradioofffocus>
+			<textureradioofffocus colordiffuse="FF0C211E">$PARAM[icon_off]</textureradioofffocus>
 			<textureradiooffnofocus>$PARAM[icon_off]</textureradiooffnofocus>
 		</definition>
 	</include>
@@ -391,7 +391,7 @@
 		<focusedlayout height="70" width="600">
 			<include>ApplianceListFocus</include>
 			<control type="label">
-				<textcolor>FF0D1B30</textcolor>
+				<textcolor>FF0C211E</textcolor>
 				<left>0</left>
 				<textoffsetx>20</textoffsetx>
 				<top>0</top>

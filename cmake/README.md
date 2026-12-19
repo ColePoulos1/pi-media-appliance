@@ -1,5 +1,3 @@
-![Kodi Logo](../docs/resources/banner_slim.png)
-
 # Kodi's CMake Based Build System
 Welcome to Kodi's CMake Based Build System. CMake is a cross-platform tool for generating makefiles as well as project files used by IDEs. The current version of the build system is capable of building and packaging Kodi for the following platforms:
 

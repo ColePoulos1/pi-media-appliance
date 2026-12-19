@@ -301,7 +301,7 @@
 					</control>
 				</control>
 				<include content="ApplianceSelectionIndicator">
-					<param name="tint" value="FF0D1B30" />
+					<param name="tint" value="FF0C211E" />
 				</include>
 			</focusedlayout>
 		</definition>

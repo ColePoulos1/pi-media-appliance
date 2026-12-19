@@ -32,7 +32,7 @@
 				<top>0</top>
 				<width>450</width>
 				<height>780</height>
-				<texture border="23" colordiffuse="F20D1B30">appliance/row.png</texture>
+				<texture border="23" colordiffuse="F20C211E">appliance/row.png</texture>
 			</control>
 			<control type="grouplist" id="996">
 				<description>grouplist for context buttons</description>

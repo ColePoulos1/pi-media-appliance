@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # Fedora build guide
 This guide has been tested with Fedora 36 1.1 x86_64. Please read it in full before you proceed to familiarize yourself with the build procedure.
 

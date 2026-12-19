@@ -18,6 +18,7 @@
 #include "input/actions/ActionIDs.h"
 #include "messaging/ApplicationMessenger.h"
 #include "utils/StringUtils.h"
+#include "utils/SystemInfo.h"
 #include "utils/Variant.h"
 
 #include <cmath>
@@ -121,7 +122,7 @@ JSONRPC_STATUS CApplicationOperations::GetPropertyValue(const std::string &prope
       result = appVolume->IsMuted();
   }
   else if (property == "name")
-    result = CCompileInfo::GetAppName();
+    result = CSysInfo::GetAppName();
   else if (property == "version")
   {
     result = CVariant(CVariant::VariantTypeObject);

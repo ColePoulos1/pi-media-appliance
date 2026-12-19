@@ -1,6 +1,4 @@
 
-![Kodi Logo](resources/banner_slim.png)
-
 # Kodi's git-fu reference
 This guide is intended as a **simple, non-exhaustive, git reference source**. It will help you get acquainted with command-line `git`, even if you never imagined yourself touching the dreaded beast with a 3m pole (that's 10 feet for those across the pound).
 

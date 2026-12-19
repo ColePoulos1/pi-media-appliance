@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # HOW-TO: Kill a Global
 Guide originally published at **[PR13658](https://github.com/xbmc/xbmc/pull/13658)**. To better understand this document, you should read the original *Pull Request*.
 

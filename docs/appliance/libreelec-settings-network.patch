@@ -379,7 +379,7 @@ diff --git a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow
                  <width>440</width>
                  <height>792</height>
 -                <texture border="22">dialog-bg.png</texture>
-+                <texture border="35" colordiffuse="CA0D1B30">appliance/round.png</texture>
++                <texture border="35" colordiffuse="CA0C211E">appliance/round.png</texture>
              </control>
              <control type="list" id="1000">
 @@ -39,10 +55,10 @@
@@ -411,14 +411,14 @@ diff --git a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow
                          <aligny>center</aligny>
                          <font>font24_title</font>
 -                        <textcolor>white</textcolor>
-+                        <textcolor>FF0D1B30</textcolor>
++                        <textcolor>FF0C211E</textcolor>
                          <label>$INFO[ListItem.Label]</label>
                      </control>
 @@ -76,5 +93,5 @@
                  <width>1300</width>
                  <height>792</height>
 -                <texture border="22">dialog-bg.png</texture>
-+                <texture border="35" colordiffuse="CA0D1B30">appliance/round.png</texture>
++                <texture border="35" colordiffuse="CA0C211E">appliance/round.png</texture>
              </control>
              <control type="image">
 @@ -84,5 +101,5 @@

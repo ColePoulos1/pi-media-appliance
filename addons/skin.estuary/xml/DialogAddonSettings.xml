@@ -141,9 +141,9 @@
 				<onright>5</onright>
 				<onup>3</onup>
 				<ondown>3</ondown>
-				<textureradioonfocus colordiffuse="FF0D1B30">icons/settings.png</textureradioonfocus>
+				<textureradioonfocus colordiffuse="FF0C211E">icons/settings.png</textureradioonfocus>
 				<textureradioonnofocus>icons/settings.png</textureradioonnofocus>
-				<textureradioofffocus colordiffuse="FF0D1B30">icons/settings.png</textureradioofffocus>
+				<textureradioofffocus colordiffuse="FF0C211E">icons/settings.png</textureradioofffocus>
 				<textureradiooffnofocus>icons/settings.png</textureradiooffnofocus>
 			</control>
 			<control type="scrollbar" id="60">

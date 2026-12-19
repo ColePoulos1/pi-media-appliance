@@ -185,7 +185,7 @@
 							<visible>ListItem.property(sync)</visible>
 						</control>
 						<control type="textbox">
-							<textcolor>FF0D1B30</textcolor>
+							<textcolor>FF0C211E</textcolor>
 							<left>130</left>
 							<width>645</width>
 							<height>100</height>

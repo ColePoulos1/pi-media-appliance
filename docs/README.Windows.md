@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # Windows build guide
 This guide has been tested with Windows 10 Pro x64, version 21H2, build 19044.1415. Please read it in full before you proceed to familiarize yourself with the build procedure.
 

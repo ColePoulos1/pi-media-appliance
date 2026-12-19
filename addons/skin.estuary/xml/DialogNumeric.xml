@@ -167,9 +167,9 @@
 						<width>125</width>
 						<height>125</height>
 						<include>ApplianceDialogAction</include>
-						<textureradioonfocus colordiffuse="FF0D1B30">icons/keyboard/arrowleft.png</textureradioonfocus>
+						<textureradioonfocus colordiffuse="FF0C211E">icons/keyboard/arrowleft.png</textureradioonfocus>
 						<textureradioonnofocus colordiffuse="FFFFFFFF">icons/keyboard/arrowleft.png</textureradioonnofocus>
-						<textureradioofffocus colordiffuse="FF0D1B30">icons/keyboard/arrowleft.png</textureradioofffocus>
+						<textureradioofffocus colordiffuse="FF0C211E">icons/keyboard/arrowleft.png</textureradioofffocus>
 						<textureradiooffnofocus colordiffuse="FFFFFFFF">icons/keyboard/arrowleft.png</textureradiooffnofocus>
 						<radioposx>40</radioposx>
 						<radiowidth>36</radiowidth>
@@ -189,9 +189,9 @@
 						<width>125</width>
 						<height>125</height>
 						<include>ApplianceDialogAction</include>
-						<textureradioonfocus colordiffuse="FF0D1B30">icons/keyboard/arrowright.png</textureradioonfocus>
+						<textureradioonfocus colordiffuse="FF0C211E">icons/keyboard/arrowright.png</textureradioonfocus>
 						<textureradioonnofocus colordiffuse="FFFFFFFF">icons/keyboard/arrowright.png</textureradioonnofocus>
-						<textureradioofffocus colordiffuse="FF0D1B30">icons/keyboard/arrowright.png</textureradioofffocus>
+						<textureradioofffocus colordiffuse="FF0C211E">icons/keyboard/arrowright.png</textureradioofffocus>
 						<textureradiooffnofocus colordiffuse="FFFFFFFF">icons/keyboard/arrowright.png</textureradiooffnofocus>
 						<radioposx>45</radioposx>
 						<radiowidth>36</radiowidth>

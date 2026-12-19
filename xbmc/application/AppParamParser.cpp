@@ -25,7 +25,7 @@ namespace
 
 constexpr const char* versionText =
     R"""({0} Media Center {1}
-Copyright (C) {2} Team {0} - http://kodi.tv
+Copyright (C) {2} Team Kodi - http://kodi.tv
 )""";
 
 constexpr const char* helpText =
@@ -82,7 +82,7 @@ void CAppParamParser::DisplayVersion()
 
 void CAppParamParser::DisplayHelp()
 {
-  std::string lcAppName = CSysInfo::GetAppName();
+  std::string lcAppName = CCompileInfo::GetAppName();
   StringUtils::ToLower(lcAppName);
 
   std::cout << StringUtils::Format(helpText, lcAppName, CSysInfo::GetAppName());

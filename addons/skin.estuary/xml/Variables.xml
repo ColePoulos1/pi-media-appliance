@@ -231,7 +231,7 @@
 		<value>FF526079</value>
 	</variable>
 	<variable name="ApplianceResumeFill">
-		<value condition="Control.HasFocus(8)">FF0D1B30</value>
+		<value condition="Control.HasFocus(8)">FF0C211E</value>
 		<value>white</value>
 	</variable>
 	<variable name="VideoInfoPlayButtonLabelVar">
@@ -326,15 +326,15 @@
 		<value>$INFO[MusicPlayer.ChannelName]$INFO[Player.Title, - ]</value>
 	</variable>
 	<variable name="NetworkRowTint">
-		<value condition="Control.HasFocus(1100) | Control.HasFocus(1200) | Control.HasFocus(1300)">FF0D1B30</value>
+		<value condition="Control.HasFocus(1100) | Control.HasFocus(1200) | Control.HasFocus(1300)">FF0C211E</value>
 		<value>FFFFFFFF</value>
 	</variable>
 	<variable name="OSDPlayTint">
-		<value condition="Control.HasFocus(602)">FF0D1B30</value>
+		<value condition="Control.HasFocus(602)">FF0C211E</value>
 		<value>FFFFFFFF</value>
 	</variable>
 	<variable name="OSDRepeatTint">
-		<value condition="Control.HasFocus(704) | Control.HasFocus(70053)">FF0D1B30</value>
+		<value condition="Control.HasFocus(704) | Control.HasFocus(70053)">FF0C211E</value>
 		<value>FFFFFFFF</value>
 	</variable>
 	<variable name="PlayerControlsPlayImageVar">

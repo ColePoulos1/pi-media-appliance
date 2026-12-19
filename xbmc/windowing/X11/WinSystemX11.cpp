@@ -8,7 +8,6 @@
 
 #include "WinSystemX11.h"
 
-#include "CompileInfo.h"
 #include "OSScreenSaverX11.h"
 #include "ServiceBroker.h"
 #include "WinEventsX11.h"
@@ -22,6 +21,7 @@
 #include "settings/SettingsComponent.h"
 #include "settings/lib/Setting.h"
 #include "utils/StringUtils.h"
+#include "utils/SystemInfo.h"
 #include "utils/TimeUtils.h"
 #include "utils/log.h"
 #include "windowing/GraphicContext.h"
@@ -825,7 +825,7 @@ bool CWinSystemX11::SetWindow(int width, int height, bool fullscreen, const std:
       XClassHint *class_hints;
       XTextProperty windowName, iconName;
 
-      std::string titleString = CCompileInfo::GetAppName();
+      std::string titleString = CSysInfo::GetAppName();
       const std::string& classString = titleString;
       char *title = const_cast<char*>(titleString.c_str());
 

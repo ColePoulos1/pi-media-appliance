@@ -927,9 +927,11 @@ def home_check(userdata, port, phase):
                 actions = names("Input.Action")
                 assert "contextmenu" in actions and "rightclick" not in actions
                 assert kodi.focused(10)  # Local setup is available before the Home toolbar.
+                assert kodi.visible(47)
+                assert kodi.call("Application.GetProperties", properties=["name"])["name"] == "Coldi"
                 press(10, 10000)
                 kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
-                kodi.wait_until(lambda: kodi.label("Control.GetLabel(15)") == "Home")
+                kodi.wait_until(lambda: kodi.visible(47) and not kodi.visible(15))
                 assert not kodi.visible(126)
                 assert kodi.label("Container(12).NumItems") in ("", "0")
                 assert kodi.label("Container(13).NumItems") in ("", "0")
@@ -996,6 +998,7 @@ def home_check(userdata, port, phase):
                 kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "See More")
                 press(26)
                 kodi.wait_until(lambda: kodi.focused(20))
+                assert not kodi.visible(47)
                 assert kodi.label("Control.GetLabel(15)") == "Local Media"
                 assert kodi.label("Container(20).ListItem.Label") == title
                 assert kodi.visible(44)

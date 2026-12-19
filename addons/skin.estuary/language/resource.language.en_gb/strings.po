@@ -17,7 +17,7 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgctxt "Addon Summary"
-msgid "Estuary skin by phil65. (Kodi's default skin)"
+msgid "Estuary skin by phil65. (Coldi's default skin)"
 msgstr ""
 
 msgctxt "Addon Description"
@@ -25,7 +25,7 @@ msgid "Estuary is the default skin for Kodi 17.0 and above. It attempts to be ea
 msgstr ""
 
 msgctxt "Addon Disclaimer"
-msgid "Estuary is the default skin for Kodi, removing it may cause issues"
+msgid "Estuary is the default skin for Coldi, removing it may cause issues"
 msgstr ""
 
 #: /xml/Home.xml /xml/DialogSeekBar.xml
@@ -446,7 +446,7 @@ msgstr ""
 
 #: /xml/LoginScreen.xml
 msgctxt "#31098"
-msgid "Select your Kodi user profile[CR]to login and continue"
+msgid "Select your Coldi user profile[CR]to login and continue"
 msgstr ""
 
 #. viewtype name
@@ -548,7 +548,7 @@ msgstr ""
 
 #: /xml/Home.xml
 msgctxt "#31119"
-msgid "You do not have any add-ons installed yet. Visit our add-on browser to browse through our collection and improve your Kodi experience."
+msgid "You do not have any add-ons installed yet. Visit our add-on browser to browse through our collection and improve your Coldi experience."
 msgstr ""
 
 #: /xml/Home.xml

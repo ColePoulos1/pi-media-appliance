@@ -105,9 +105,9 @@
 					<visible>Player.ChapterCount | MusicPlayer.HasNext | PVR.IsTimeShift</visible>
 				</control>
 				<control type="radiobutton" id="608">
-					<textureradioonfocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/record-white.png</textureradioonfocus>
+					<textureradioonfocus colordiffuse="FF0C211E">osd/fullscreen/buttons/record-white.png</textureradioonfocus>
 					<textureradioonnofocus>osd/fullscreen/buttons/record-white.png</textureradioonnofocus>
-					<textureradioofffocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/record.png</textureradioofffocus>
+					<textureradioofffocus colordiffuse="FF0C211E">osd/fullscreen/buttons/record.png</textureradioofffocus>
 					<textureradiooffnofocus>osd/fullscreen/buttons/record.png</textureradiooffnofocus>
 					<include>ApplianceOSDButtonBackground</include>
 					<width>76</width>
@@ -195,9 +195,9 @@
 					</control>
 				</control>
 				<control type="radiobutton" id="70054">
-					<textureradioonfocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/random-on.png</textureradioonfocus>
+					<textureradioonfocus colordiffuse="FF0C211E">osd/fullscreen/buttons/random-on.png</textureradioonfocus>
 					<textureradioonnofocus>osd/fullscreen/buttons/random-on.png</textureradioonnofocus>
-					<textureradioofffocus colordiffuse="FF0D1B30">osd/fullscreen/buttons/random-off.png</textureradioofffocus>
+					<textureradioofffocus colordiffuse="FF0C211E">osd/fullscreen/buttons/random-off.png</textureradioofffocus>
 					<textureradiooffnofocus>osd/fullscreen/buttons/random-off.png</textureradiooffnofocus>
 					<textureradioondisabled colordiffuse="disabled">osd/fullscreen/buttons/random-on.png</textureradioondisabled>
 					<textureradiooffdisabled colordiffuse="disabled">osd/fullscreen/buttons/random-off.png</textureradiooffdisabled>

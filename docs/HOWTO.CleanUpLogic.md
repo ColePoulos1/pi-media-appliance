@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # HOW-TO: Clean Up Logic
 Guide originally published at **[PR13717](https://github.com/xbmc/xbmc/pull/13717)**. To better understand this document, you should read the original *Pull Request*.
 

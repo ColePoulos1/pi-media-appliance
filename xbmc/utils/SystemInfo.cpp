@@ -520,8 +520,8 @@ bool CSysInfo::Save(TiXmlNode *settings) const
 
 const std::string& CSysInfo::GetAppName(void)
 {
-  assert(CCompileInfo::GetAppName() != NULL);
-  static const std::string appName(CCompileInfo::GetAppName());
+  // Keep the compiled package name for LibreELEC paths and existing profiles.
+  static const std::string appName{"Coldi"};
 
   return appName;
 }
@@ -1327,7 +1327,7 @@ std::string CSysInfo::GetUserAgent()
 std::string CSysInfo::GetDeviceName()
 {
   std::string friendlyName = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_SERVICES_DEVICENAME);
-  if (StringUtils::EqualsNoCase(friendlyName, CCompileInfo::GetAppName()))
+  if (StringUtils::EqualsNoCase(friendlyName, GetAppName()))
   {
     std::string hostname("[unknown]");
     CServiceBroker::GetNetwork().GetHostName(hostname);

@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # openSUSE build guide
 This guide has been tested with openSUSE Tumbleweed x86_64. Please read it in full before you proceed to familiarize yourself with the build procedure.
 

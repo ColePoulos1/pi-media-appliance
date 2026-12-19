@@ -1,7 +1,5 @@
 # Code Guidelines
 
-![Kodi Logo](https://github.com/xbmc/xbmc/raw/master/docs/resources/banner_slim.png)
-
 ## Table of Contents
 * [1. Motivation](#1-motivation)
 * [2. Language standard](#2-language-standard)

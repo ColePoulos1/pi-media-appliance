@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<include name="ColdiLogo">
+		<aspectratio>keep</aspectratio>
+		<texture>special://xbmc/media/vendor_logo.png</texture>
+	</include>
 	<include name="ApplianceBackground">
 		<control type="image">
 			<include>FullScreenDimensions</include>
@@ -7,19 +11,19 @@
 		</control>
 	</include>
 	<include name="ApplianceButton">
-		<focusedcolor>FF0D1B30</focusedcolor>
+		<focusedcolor>FF0C211E</focusedcolor>
 		<texturefocus border="35">appliance/round.png</texturefocus>
 		<texturenofocus border="35" colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
 	</include>
 	<include name="ApplianceDialogSurface">
-		<texture border="35" colordiffuse="F50D1B30">appliance/round.png</texture>
+		<texture border="35" colordiffuse="F50C211E">appliance/round.png</texture>
 	</include>
 	<include name="ApplianceFocusedLabel">
-		<textcolor>FF0D1B30</textcolor>
-		<selectedcolor>FF0D1B30</selectedcolor>
+		<textcolor>FF0C211E</textcolor>
+		<selectedcolor>FF0C211E</selectedcolor>
 	</include>
 	<include name="ApplianceRowButton">
-		<focusedcolor>FF0D1B30</focusedcolor>
+		<focusedcolor>FF0C211E</focusedcolor>
 		<texturefocus border="23">appliance/row.png</texturefocus>
 		<texturenofocus border="23" colordiffuse="20FFFFFF">appliance/row.png</texturenofocus>
 	</include>
@@ -75,9 +79,9 @@
 	</include>
 	<include name="ApplianceActionIcon">
 		<definition>
-			<textureradioonfocus colordiffuse="FF0D1B30">$PARAM[icon]</textureradioonfocus>
+			<textureradioonfocus colordiffuse="FF0C211E">$PARAM[icon]</textureradioonfocus>
 			<textureradioonnofocus>$PARAM[icon]</textureradioonnofocus>
-			<textureradioofffocus colordiffuse="FF0D1B30">$PARAM[icon]</textureradioofffocus>
+			<textureradioofffocus colordiffuse="FF0C211E">$PARAM[icon]</textureradioofffocus>
 			<textureradiooffnofocus>$PARAM[icon]</textureradiooffnofocus>
 			<selected>false</selected>
 		</definition>
@@ -102,12 +106,8 @@
 			</control>
 		</definition>
 	</include>
-	<variable name="ApplianceHeading">
-		<value condition="String.IsEqual(Window.Property(ApplianceAtHome),true)">$LOCALIZE[10000]</value>
-		<value>$INFO[Window.Property(ApplianceSection)]</value>
-	</variable>
 	<variable name="ApplianceSearchTint">
-		<value condition="Control.HasFocus(11)">FF0D1B30</value>
+		<value condition="Control.HasFocus(11)">FF0C211E</value>
 		<value>white</value>
 	</variable>
 	<variable name="ApplianceCardArt">
@@ -133,7 +133,7 @@
 				<centertop>$PARAM[cy]</centertop>
 				<width>$PARAM[size]</width>
 				<height>$PARAM[size]</height>
-				<texture colordiffuse="FF9FAEC4">$VAR[ApplianceMediaIcon]</texture>
+				<texture colordiffuse="FF9FC4B7">$VAR[ApplianceMediaIcon]</texture>
 				<visible>$PARAM[visible]</visible>
 			</control>
 		</definition>
@@ -240,14 +240,14 @@
 			<include content="ApplianceMore">
 				<param name="visible" value="$PARAM[focused]" />
 				<param name="background" value="white" />
-				<param name="foreground" value="FF0D1B30" />
+				<param name="foreground" value="FF0C211E" />
 			</include>
 			<include>ApplianceWatchBadges</include>
 			<control type="progress">
 				<top>336</top>
 				<width>224</width>
 				<height>6</height>
-				<texturebg colordiffuse="FF384961">colors/white.png</texturebg>
+				<texturebg colordiffuse="FF32534A">colors/white.png</texturebg>
 				<midtexture>colors/white.png</midtexture>
 				<info>ListItem.PercentPlayed</info>
 				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
@@ -263,7 +263,7 @@
 				<width>224</width>
 				<height>44</height>
 				<font>font25_narrow</font>
-				<textcolor>FFD8E2F1</textcolor>
+				<textcolor>FFD8F1E8</textcolor>
 				<scroll>false</scroll>
 				<visible>![$PARAM[focused]] + !String.IsEqual(ListItem.Property(appliance.more),true)</visible>
 				<align>center</align>

@@ -1,5 +1,3 @@
-![Kodi Logo](resources/banner_slim.png)
-
 # Contributing to Kodi Home Theater
 Looking to **contribute code** to Kodi Home Theater? Great! You landed on the right place and we appreciate you for taking the time. Can't code for your life? No shame in that. There's a lot more to the Kodi project than just code. Check out **[other ways](../README.md#how-to-contribute)** to contribute.
 

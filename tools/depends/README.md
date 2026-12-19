@@ -1,5 +1,3 @@
-![Kodi Logo](../../docs/resources/banner_slim.png)
-
 # Kodi's Unified Depends Build System
 This builds native tools and library dependencies for platforms that do not provide them. It is used on our continuous integration system, **[jenkins](http://jenkins.kodi.tv/)**. A nice side effect is that it allows us to use the same tools and library versions across all platforms.
 

@@ -135,7 +135,7 @@
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 					<control type="textbox">
-						<textcolor>FF0D1B30</textcolor>
+						<textcolor>FF0C211E</textcolor>
 						<left>135</left>
 						<top>50</top>
 						<right>20</right>
