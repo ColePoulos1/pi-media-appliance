@@ -11,6 +11,7 @@ The `appliance` branch is in Pi 5 field testing. The owner has exercised multipl
 | Watch state | [ApplianceWatch.cpp](../../xbmc/video/ApplianceWatch.cpp) aggregates Kodi title bookmarks and play counts, validates catalog inventories and applies explicit watch actions. Home builds show-level Continue Watching and Watched cards. Estuary displays their aggregate watch state. |
 | Library and providers | [AppliancePlayback.cpp](../../xbmc/video/AppliancePlayback.cpp) indexes folders, queries the catalog and ranks and resolves files. [ApplianceTorrent.cpp](../../xbmc/video/ApplianceTorrent.cpp) handles torrent metadata. Keep `special://profile/appliance/` private. Its `library/` anchors identify titles, `index/` maps copies, and `providers.json` can contain credentials. |
 | Player | [CApplication::PlayFile](../../xbmc/application/Application.cpp) routes ordinary items to Kodi and appliance titles through local-first selection. [Player callbacks](../../xbmc/application/ApplicationPlayerCallback.cpp) can report both error and stopped for one failure. Check the source token and termination cause before retrying. Save the title bookmark before replacing a source. |
+| Backup | [Backup scheduling](../../xbmc/video/ApplianceBackup.cpp) runs from the application loop. [Backup storage](../../xbmc/video/ApplianceBackupStorage.cpp) snapshots live SQLite databases and stages restore for SettingsComponent before profile load. |
 | Pi integration | The [image build](build-image.md) applies the [recipe](libreelec-private-image.patch) and [network overlay](libreelec-settings-network.patch). Keep LibreELEC’s Pi board packages. |
 
 For on-demand GitHub releases, enrollment, delivery counts and recovery, see [Distributing Pi updates](updates.md). The native client runs from the application processing loop on provisioned devices. It leaves ordinary Kodi installs alone.
@@ -31,7 +32,7 @@ cmake -S . -B "$build" -G Ninja -DCORE_PLATFORM_NAME=x11 -DAPP_RENDER_SYSTEM=gl 
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' \
   -DENABLE_LTO=OFF -DENABLE_INTERNAL_FFMPEG=OFF -DENABLE_TESTING=ON
 cmake --build "$build" --target kodi-test kodi-x11 -j5
-(cd "$build" && ./kodi-test --gtest_filter='TestAppliancePlayback.*:TestFile.Read')
+(cd "$build" && ./kodi-test --gtest_filter='TestAppliancePlayback.*:TestApplianceBackupStorage.*:TestFile.Read')
 ```
 
 When the list of installed add-ons or skin files changes, start with an empty build directory. Incremental builds can leave obsolete resources in place. To check an incremental build with the default Ubuntu install prefix, run `stage=$(mktemp -d)`, `DESTDIR="$stage" cmake --install "$build" --component kodi` and `cp "$build"/system/*.so "$stage/usr/local/share/kodi/system/"`. In the commands below set both `KODI_HOME` and `KODI_BIN_HOME` to `"$stage/usr/local/share/kodi"` and keep launching the executable from `"$build"`.
@@ -83,6 +84,7 @@ For other scenarios replace `--home-phase first` with one of these options. Matc
 | `--library-phase`, `--language-phase`, `--recovery-phase` | Run each with `first` then `restart`. For language isolation use `second-profile` in a separate Kodi profile named `Language fixture second profile`. |
 | `--account-phase` | Run `first`, `online-restart`, then `local-restart`. |
 | `--remote-settings --remote-host "$lan_ipv4"` | Use a non-loopback address on an isolated network. The fixture enables password-free HTTP on port 19125. |
+| `--video-queue` | Fresh profile. Verify JSON-RPC playlist advance from an ordinary video to an appliance movie, fullscreen, paused Back, remote Stop and OSD Stop. |
 | `--screensaver` | Fresh disposable profile. Tests On After, Preview, Back, full-screen music, the audio idle delay, volume and next track using two sparse WAV files. |
 | `--smb-folder` | Install `smbd`. Before launch set `mediasources.xml` to `<mediasources><network><location id="0">smb://127.0.0.1:1445/appliance/</location></network></mediasources>`. |
 | `--public-discovery`, `--cached-discovery`, `--prowlarr-playback` | Run separately for The RarBg, BitSearch and optional Prowlarr. The first two also exercise combined discovery and simulated uncached requests. |
@@ -93,6 +95,13 @@ For packaging changes, test the unpacked, patched settings add-on and the synthe
 python3 -B docs/appliance/test_network_overlay.py "$patched_settings"
 python3 -B .agents/skills/build-pi-image/scripts/test_verify.py
 ```
+
+## Backup and recovery
+
+- Settings → Backup → Backup Folder uses the Media Folders picker. Use a dedicated, private, writable directory per appliance. Archives are **unencrypted** and contain account keys, share passwords, history and private paths. Only restore trusted files. The filename checksum detects corruption and does not authenticate the author.
+- Manual and overnight backups share the five-file limit. The scheduler checks local time at 02:30 while Kodi is running and uses elapsed seconds for the 24-hour window. There is no catch-up after a missed night. Removing the folder disables automatic backups and keeps existing files.
+- For a replacement card, finish local-only setup, connect to the network if necessary, choose the existing folder and use Restore. Select the desired UTC timestamp and confirm the restart. Kodi replaces the appliance's master-profile settings, Saved, source credentials, title data and video databases. It leaves media, slideshow photos, OS networking, add-ons and device enrollment alone. Make sure there is room on the card to stage both the archive and extracted data.
+- On a disposable Pi profile, verify six manual backups retain five, an unavailable share preserves prior backups, and a corrupted file is rejected. Change the TorBox account, remove a folder, play and save different movies, then restore and check credentials, Saved, watched status, resume and folder playback after restart. Repeat with a local-only profile. Check a played and idle night across 02:30, including active playback and a sleeping NAS.
 
 ## Browsing and local sorting
 
@@ -122,6 +131,9 @@ Use a spare card and the [private build instructions](build-image.md). Record th
 7. **Audio.** Confirm the Pi appears as an audio destination on iOS without enabling the remote. Check artwork, volume, track changes, disconnect, reconnection and HDMI sound. Verify 15 seconds of idle audio overrides On After, CEC volume and skip leave the saver visible and Back wakes the display. Check Preview with Never and crop portrait and panoramic photos.
 
 ## Recorded evidence
+
+- **19 December 2026, remote queue and Backup.** At `505576914e5b5b4a5e0d2b17ec4cc684ab357b2c` including queue change `42021ff`, all ten changed C++ translation units passed `g++ -fsyntax-only` with the existing desktop flags from `/build/compile_commands.json`. The new video sources used the AppliancePlayback command and the new storage test used the TestAppliancePlayback command. Estuary XML parsing, OSD queue visibility assertions, archive path samples, `python3 -B docs/appliance/test_appliance_playback.py --help` and `git diff --check` passed. Applied `patch -p1 --fuzz=0 -d "$patched_settings" < docs/appliance/libreelec-settings-network.patch` to a clean local settings source export. `python3 -B docs/appliance/test_network_overlay.py "$patched_settings"` passed including removal of stock backup handlers.
+- **Pending verification.** No build or release in this change. Run the focused C++ filter above, `--video-queue`, Home first/restart and the [backup and recovery checks](#backup-and-recovery). Verify fullscreen advance with Official Kodi Remote on the Pi, then confirm correct restore and overnight retention on writable local, SMB and NFS destinations. No live playback, restore or hardware result is claimed.
 
 - **19 December 2026, browsing, imports and audio.** At `b92fc3dad648a8589c4be247f0bf6870fbe0c04e`, Ubuntu 24.04 X11 passed `ninja -C /build -j4 kodi-test kodi-x11` and all 34 enabled tests in the desktop filter above. The staged 1280×720 Xvfb driver passed Home first/restart on 19974, `--watch-status` on 19975, `--catalog` on 19976, baseline on 19977 and language and recovery first/restart on 19978 and 19979. The catalog fixture indexed 250 matched movies and two episodes, retained one ambiguous file, displayed a file counter and retried HTTP 429 and 503 with backoff. An early Home run selected an unmatched file while Kodi was still indexing NFOs. Waiting for the library announcement restored focus. Inspected synthetic three-row, season, episode, keyboard, account and network screens. A second watch run on 19980 confirmed both badges together in Saved. The language fixture replaced local and remote files with confirmed foreign audio and recovered a subtitled fallback after a failed alternative. Unknown or incorrect language tags remain a limitation.
 - **Packaging and field checks.** Applied the settings patch with `patch --fuzz=0 -p1` to the pinned add-on. `python3 -B docs/appliance/test_network_overlay.py "$patched_tree"` verified that the module loader skips both forms of the stock updater. All four synthetic verifier tests above passed. Read-only checks on the previous Pi 5 LibreELEC 12.2.1 revision `b49a0546e1bf63fdaf50de4497fc3df330d0db79` did not establish the cause of the reported import stall. No new Pi image was built or installed. Next verify a large SMB import on hardware, badge visibility immediately after saving, TV overscan, absence of stock update notices and time to switch sources with live playback.
