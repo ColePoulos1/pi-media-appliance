@@ -392,8 +392,10 @@ std::optional<WatchScope> GetWatchScope(const CFileItem& item)
   return {};
 }
 
-WatchProgress GetGroupWatchProgress(WatchScope scope)
+WatchProgress GetGroupWatchProgress(WatchScope scope, bool* downloaded)
 {
+  if (downloaded)
+    *downloaded = false;
   CVideoDatabase database;
   CFileItemList items;
   if (scope.showId <= 0 || !database.Open() || !GetGroupEpisodes(database, scope, items))
@@ -401,8 +403,11 @@ WatchProgress GetGroupWatchProgress(WatchScope scope)
   EpisodeProgress episodes;
   for (const auto& item : items)
   {
-    if (GetTitle(*item).episode.empty())
+    const auto title = GetTitle(*item);
+    if (title.episode.empty())
       continue;
+    if (downloaded && !*downloaded)
+      *downloaded = HasDownloadedCopy(title);
     const auto* tag = item->GetVideoInfoTag();
     episodes[tag->m_iSeason].try_emplace(tag->m_iEpisode, GetWatchProgress(*tag));
   }

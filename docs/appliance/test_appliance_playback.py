@@ -104,6 +104,8 @@ class Provider(BaseHTTPRequestHandler):
                 self.server.mode == "alternate" or
                 (self.server.mode == "refresh" and self.server.calls["resolve"] == 1))
             source = "expired.mkv" if expires else "playing.mkv"
+            if self.server.mode == "language" and route[0] != 20:
+                source = "foreign.mkv"
             if self.server.mode == "break" and route[0] != 20:
                 source = "breaking.mp4"
             if self.server.mode == "next-file" and route[0] != 20:
@@ -117,9 +119,9 @@ class Provider(BaseHTTPRequestHandler):
         elif url.path == "/expired.mkv":
             self.server.calls["expired"] += 1
             self.reply(403, b"expired", "text/plain")
-        elif url.path in ("/playing.mkv", "/breaking.mp4"):
+        elif url.path in ("/playing.mkv", "/breaking.mp4", "/foreign.mkv"):
             self.server.calls["playing"] += 1
-            body = self.server.media
+            body = self.server.foreign if url.path == "/foreign.mkv" else self.server.media
             byte_range = self.headers.get("Range", "")
             start, end = 0, len(body) - 1
             headers = [("Accept-Ranges", "bytes")]
@@ -318,12 +320,15 @@ def language_check(userdata, port, phase):
     film = library / "movie-tmdb-900000024.mkv"
     chinese = library / "movie-tmdb-900000025.mkv"
     second = library / "movie-tmdb-900000026.mkv"
+    retry = library / "episode-tmdb-900000027.s01e02.mkv"
+    fallback = library / "movie-tmdb-900000028.mkv"
+    remote = library / "episode-tmdb-900000029.s01e02.mkv"
     dual = root / "fixtures" / "dual.mkv"
     foreign = dual.with_name("foreign.mkv")
     unknown = dual.with_name("unknown.mkv")
     if phase != "restart":
         library.mkdir(parents=True)
-        for path in (episode, anime, film, chinese, second):
+        for path in (episode, anime, film, chinese, second, retry, fallback, remote):
             path.touch()
         make_language_media(dual.parent)
         mandarin = dual.with_name("mandarin.mkv")
@@ -342,6 +347,12 @@ def language_check(userdata, port, phase):
             "movie:tmdb:900000025": dict(series, anime=True, originalLanguage="zh",
                                          local=[str(mandarin)]),
             "movie:tmdb:900000026": dict(series, anime=True),
+            "episode:tmdb:900000027": dict(series, episode="s01e02",
+                                           local=[str(foreign), str(dual)]),
+            "movie:tmdb:900000028": dict(series, local=[str(foreign),
+                                                       str(dual.with_name("missing.mkv"))]),
+            "episode:tmdb:900000029": {"title": "Return", "episode": "s01e02",
+                                       "query": "Pilot Show", "runtimeSeconds": 40},
         })
         # Legacy per-series choices must be ignored after an upgrade.
         (root / "language").mkdir()
@@ -382,6 +393,13 @@ def language_check(userdata, port, phase):
         kodi.tracks(player, "eng", 240)
         kodi.wait_until(lambda: not visible(player))
         kodi.stop(player)
+        player = kodi.play(retry)
+        kodi.tracks(player, "eng", 240)
+        kodi.wait_until(lambda: not visible(player))
+        kodi.stop(player)
+        player = kodi.play(fallback)
+        kodi.tracks(player, "jpn", 240, "eng")
+        kodi.stop(player)
         player = kodi.play(film)
         kodi.tracks(player, "jpn", 240, "eng")
         kodi.stop(player)
@@ -398,6 +416,29 @@ def language_check(userdata, port, phase):
         kodi.tracks(player, "jpn", 240, "eng")
         kodi.stop(player)
         print("English default, anime original audio, foreign-only fallback and unknown audio passed")
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Provider) as provider:
+            provider.calls = Counter()
+            provider.resolved_routes = []
+            provider.mode = "language"
+            provider.media = dual.read_bytes()
+            provider.foreign = foreign.read_bytes()
+            provider.discovery_started = Event()
+            provider.discovery_replied = Event()
+            provider.release_discovery = Event()
+            provider.release_discovery.set()
+            with (root / "providers.json").open("x", encoding="utf-8") as config:
+                json.dump({"fixture": f"http://127.0.0.1:{provider.server_port}"}, config)
+            Thread(target=provider.serve_forever, daemon=True).start()
+            try:
+                player = kodi.play(remote, timeout=25)
+                kodi.tracks(player, "eng", 240)
+                kodi.stop(player)
+                assert provider.resolved_routes == [(11, 4), (20, 4)], provider.resolved_routes
+                print("Skipped foreign remote audio and all alternate routes to the same file")
+            finally:
+                provider.shutdown()
+                (root / "providers.json").unlink()
 
         assert kodi.call("Settings.SetSettingValue", setting="appliance.alwayssubtitles", value=True)
         player = kodi.play(dual)
@@ -1738,6 +1779,8 @@ def catalog_check(userdata, port):
     local_show = dict(show, id=900000052, name="Local Show", poster_path="/series.jpg")
     local_episodes = [dict(row, id=900000053 + i) for i, row in enumerate(episodes)]
     lookups = Counter()
+    movie_attempts = []
+    bulk_ids = range(900010000, 900010249)
 
     class CatalogProvider(Provider):
         def do_GET(self):
@@ -1770,9 +1813,18 @@ def catalog_check(userdata, port):
                     cards.clear()
                     self.server.empty_requested.set()
                 response = {"page": page, "total_pages": 2 if feed == 40 else 1, "results": cards}
+            elif url.path.startswith("/3/movie/90001"):
+                identifier = int(url.path.rsplit("/", 1)[1])
+                assert identifier in bulk_ids
+                response = {"id": identifier, "title": f"Bulk Movie {identifier}"}
             elif url.path == "/3/search/movie":
                 if params["query"] == ["local movie"]:
                     assert params["primary_release_year"] == ["2026"], params
+                    movie_attempts.append(monotonic())
+                    if len(movie_attempts) == 1:
+                        return self.reply(429, b"{}", "application/json", [("Retry-After", "2")])
+                    if len(movie_attempts) == 2:
+                        return self.reply(503, b"{}", "application/json")
                     response = {"results": [local_movie, dict(local_movie, id=1, release_date="2000-01-01")]}
                 else:
                     assert params["query"] == ["ambiguous"], params
@@ -1866,6 +1918,8 @@ def catalog_check(userdata, port):
                     see_more(24)
                     kodi.wait_until(lambda: kodi.focused(20))
                     assert kodi.label("Container(20).NumItems") == "20"
+                    # A 20-title catalog spans three visible rows in the compact grid.
+                    assert kodi.label("Container(20).NumPages") == "1"
                     kodi.call("Input.Back")
                     kodi.wait_until(lambda: kodi.focused(24))
             assert not kodi.visible(126)
@@ -1946,6 +2000,7 @@ def catalog_check(userdata, port):
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Season 1")
             assert kodi.label("Control.GetLabel(15)") == "Catalog Show"
+            assert kodi.label("Window.Property(ApplianceBrowsingShow)") == "true"
             assert kodi.visible(22) and kodi.visible(42)
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(21))
@@ -2031,6 +2086,9 @@ def catalog_check(userdata, port):
             season.mkdir(parents=True)
             film = folder / "Local.Movie.2026.1080p.mkv"
             ambiguous = folder / "Ambiguous.mkv"
+            # 250 matched movies, an ambiguous title and two episodes.
+            for identifier in bulk_ids:
+                (folder / f"Bulk Movie {{tmdb-{identifier}}}.mkv").touch()
             for path in (film, ambiguous, season / "S01E01.mkv", season / "Local.Show.1x02 - Return [Bluray-720p][OPUS 2.0][AV1]-Group.mkv"):
                 path.touch()
             folders = root / "folders.json"
@@ -2049,12 +2107,16 @@ def catalog_check(userdata, port):
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label() == "Rescan Folder")
             select(10000)
+            kodi.wait_until(lambda: " / 253" in kodi.label("Window.Property(ApplianceImport)"))
+            kodi.wait_until(lambda: str(ambiguous) in folders.read_text(), timeout=60)
             kodi.wait_until(lambda: len(records("Episodes")) == 4)
-            kodi.wait_until(lambda: str(ambiguous) in folders.read_text())
+            assert len(movie_attempts) == 3, movie_attempts
+            assert all(b - a >= 1.9 for a, b in zip(movie_attempts, movie_attempts[1:])), movie_attempts
             unmatched = json.loads(folders.read_text())[str(folder) + "/"]["unmatched"]
             assert list(unmatched) == [str(ambiguous)] and isinstance(unmatched[str(ambiguous)], str)
             assert lookups == {"show": 1, "season": 1}, lookups
             movies = kodi.call("VideoLibrary.GetMovies", properties=["uniqueid", "art"])["movies"]
+            assert {str(i) for i in bulk_ids} <= {item["uniqueid"]["tmdb"] for item in movies}
             imported, = [item for item in movies if item["uniqueid"]["tmdb"] == "900000051"]
             assert imported["label"] == "Local Movie" and "fixture.jpg" in imported["art"]["poster"]
             for row in local_episodes:
@@ -2188,14 +2250,18 @@ def watch_status_check(userdata, port):
             update("Movie", movie["id"], 20, 11)
             back(lambda: card(20) == "Season 1")
             assert card(20, "PercentPlayed") == "33"  # (0.25 + 0.75) / 3
+            assert card(20, "Property(ApplianceDownloaded)") == "true"
             back(lambda: kodi.focused(25))
             assert card(25, "PercentPlayed") == "20"  # The unindexed season still counts.
+            assert card(25, "Property(ApplianceDownloaded)") == "true"
             focus(13, "Up")
             kodi.wait_until(lambda: card(13) == series["name"])
             assert card(13, "PercentPlayed") == "20"
+            assert card(13, "Property(ApplianceDownloaded)") == "true"
             assert kodi.label("Container(13).NumItems") == "3"  # Two cards and See more.
             kodi.navigate("Right", lambda: card(13) == movie["title"])
             assert card(13, "PercentPlayed") == "50"
+            assert card(13, "Property(ApplianceDownloaded)") == "true"
             kodi.navigate("Left", lambda: card(13) == series["name"])
             select(12003)
             kodi.wait_until(lambda: kodi.visible(5018))
@@ -2263,6 +2329,8 @@ def watch_status_check(userdata, port):
             assert all(ep["playcount"] == 1 for ep in records("Episodes").values())
             kodi.wait_until(lambda: card(13) == movie["title"])
             focus(12, "Up")
+            assert card(12) == movie["title"]
+            assert card(12, "Property(ApplianceDownloaded)") == "true"
             kodi.navigate("Right", lambda: card(12) == series["name"])
             assert card(12, "Property(ApplianceWatched)") == "true"
             assert card(12, "Property(ApplianceDownloaded)") == "true"
@@ -2272,6 +2340,10 @@ def watch_status_check(userdata, port):
             assert kodi.label("Container(27).NumItems") == "2"  # One show and See more.
             select()
             kodi.wait_until(lambda: kodi.focused(20) and card(20) == "Season 1")
+            assert card(20, "Property(ApplianceDownloaded)") == "true"
+            kodi.navigate("Right", lambda: card(20) == "Season 2")
+            assert card(20, "Property(ApplianceDownloaded)") == "false"
+            kodi.navigate("Left", lambda: card(20) == "Season 1")
             # A newly announced season makes the show incomplete without
             # marking any new episodes or discarding previous history.
             series["seasons"].append({"id": 900000106, "name": "Season 3", "season_number": 3,
@@ -2377,6 +2449,7 @@ def watch_status_check(userdata, port):
             kodi.request("Input.SendText", text="Watch Fixture Show", done=True)
             kodi.wait_until(lambda: kodi.focused(20) and card(20) == series["name"])
             assert kodi.label("Container(20).NumItems") == "1"
+            assert card(20, "Property(ApplianceDownloaded)") == "true"
             print("Watch status: progress, EOF, bulk actions, new seasons, specials and title-only rows")
         finally:
             provider.shutdown()

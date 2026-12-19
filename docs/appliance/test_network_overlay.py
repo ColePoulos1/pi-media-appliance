@@ -62,6 +62,15 @@ def exercise(addon):
     updates = next(item.value for item in defaults.body if isinstance(item, ast.Assign)
                    and getattr(item.targets[0], "id", None) == "updates")
     assert ast.literal_eval(updates)["ENABLED"] is False
+    # Even an older profile with notifications enabled cannot start the stock updater.
+    module = SimpleNamespace(connman=Mock())
+    importer = Mock(return_value=module)
+    env = dict(os=SimpleNamespace(listdir=lambda _: ["updates.py", "updates.pyc", "connman.pyc"]),
+               __cwd__="fixture", __oe__=Mock(), dictModules={}, defaults=SimpleNamespace(),
+               __import__=importer, log=Mock())
+    load(lib / "oe.py", "load_modules", env)()
+    importer.assert_called_once_with("connman")
+    assert set(env["dictModules"]) == {"connman"}
     check_connections_menu(lib)
     check_timeout(lib)
 

@@ -426,6 +426,24 @@ TEST(TestAppliancePlayback, RanksEnglishAudioThenFullSubtitlesWithoutExcludingFa
   EXPECT_EQ(ranked[2].file.identity.torrentHash, foreign.identity.torrentHash);
 }
 
+TEST(TestAppliancePlayback, VerifiedForeignOnlyAudioRanksBelowUnverifiedCopies)
+{
+  const TitleContext episode{"episode:tmdb:900000002", 2700s};
+  auto foreign = Remote(episode, 'a', {SizeKind::Exact, 1800000000});
+  foreign.evidence.front().audio = {{"jpn"}, true};
+  foreign.evidence.front().subtitles = {{"eng"}, true};
+  auto hint = foreign;
+  hint.evidence.front().audio = {{"eng"}, false};
+  const auto unknown = Remote(episode, 'b', {});
+  for (auto files : {std::vector{foreign, hint, unknown}, std::vector{hint, foreign, unknown}})
+  {
+    const auto ranked = RankFiles(files, episode, {}, {});
+    ASSERT_EQ(ranked.size(), 2u);
+    EXPECT_EQ(ranked[0].file.identity.torrentHash, unknown.identity.torrentHash);
+    EXPECT_EQ(ranked[1].file.identity.torrentHash, foreign.identity.torrentHash);
+  }
+}
+
 TEST(TestAppliancePlayback, ScoresEpisodeMemberBytesAndAppliesRemoteCaps)
 {
   TitleContext episode{"episode:tmdb:900000002", 2700s};
@@ -906,7 +924,12 @@ TEST(TestAppliancePlayback, FolderRescanReconcilesReplacedAndDeletedCopies)
   };
 
   replace(123);
-  ASSERT_TRUE(ImportMediaFolder(folder, root));
+  std::vector<std::pair<int, int>> updates;
+  ASSERT_TRUE(ImportMediaFolder(folder, root, [&](int current, int total)
+                                { updates.emplace_back(current, total); }));
+  ASSERT_EQ(updates.size(), 2u);
+  EXPECT_EQ(updates.front(), std::make_pair(1, 0));
+  EXPECT_EQ(updates.back(), std::make_pair(1, 1));
   EXPECT_EQ(copies(123), 1u);
   replace(456);
   ASSERT_TRUE(ImportMediaFolder(folder, root));

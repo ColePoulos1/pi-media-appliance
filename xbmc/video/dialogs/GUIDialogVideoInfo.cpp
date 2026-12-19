@@ -581,18 +581,15 @@ void CGUIDialogVideoInfo::Update()
   const bool resumable = m_movieItem->GetVideoInfoTag()->GetResumePoint().IsPartWay();
   const auto scope = KODI::APPLIANCE::GetWatchScope(*m_movieItem);
   const bool leaf = scope && scope->showId == 0;
+  bool downloaded = false;
   const auto progress = !scope || leaf
                             ? KODI::APPLIANCE::GetWatchProgress(*m_movieItem->GetVideoInfoTag())
-                            : KODI::APPLIANCE::GetGroupWatchProgress(*scope);
+                            : KODI::APPLIANCE::GetGroupWatchProgress(*scope, &downloaded);
   if (scope)
   {
     KODI::APPLIANCE::SetWatchProperties(*m_movieItem, progress);
     if (!leaf)
-    {
-      const auto downloaded = KODI::APPLIANCE::DownloadedSeasons(scope->showId);
-      m_movieItem->SetProperty("ApplianceDownloaded", scope->season < 0 ? !downloaded.empty()
-                                                                        : downloaded.count(scope->season) != 0);
-    }
+      m_movieItem->SetProperty("ApplianceDownloaded", downloaded);
   }
   m_movieItem->SetProperty("ApplianceResume", resumable && leaf);
   SetProperty("ApplianceCanReset", scope && (!leaf || progress.watched || resumable));

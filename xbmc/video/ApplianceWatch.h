@@ -56,6 +56,6 @@ struct WatchScope
 
 // A scope for an appliance library item or an unmatched file shown by the appliance.
 std::optional<WatchScope> GetWatchScope(const CFileItem& item);
-WatchProgress GetGroupWatchProgress(WatchScope scope);
+WatchProgress GetGroupWatchProgress(WatchScope scope, bool* downloaded = nullptr);
 bool ChangeWatched(const CFileItem& item, WatchScope scope, bool watched);
 } // namespace KODI::APPLIANCE

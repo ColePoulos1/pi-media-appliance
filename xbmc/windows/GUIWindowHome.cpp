@@ -127,6 +127,7 @@ CFileItemPtr MoreCard(const std::string& path)
 
 constexpr int FAVORITES_CHANGED = GUI_MSG_USER + 3;
 constexpr int IMPORT_FINISHED = GUI_MSG_USER + 1;
+constexpr int IMPORT_PROGRESS = GUI_MSG_USER + 55;
 constexpr int CATALOG_FINISHED = GUI_MSG_USER + 2;
 constexpr char LOCAL_ONLY[] = "appliance.localonly";
 constexpr char NETWORK_ADDON[] = "service.libreelec.settings";
@@ -559,6 +560,19 @@ void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileI
     auto path = card->GetPath();
     if (card->m_bIsFolder)
       URIUtils::RemoveSlashAtEnd(path);
+    // Apply the same episode inventory to Saved, activity, search and catalog cards.
+    const auto type = card->GetProperty("ApplianceCatalogType").asString();
+    if (type == "tv" || type == "season")
+    {
+      const auto scope = KODI::APPLIANCE::GetWatchScope(*card);
+      if (scope && scope->showId > 0)
+      {
+        const auto it = m_downloadedSeasons.find(scope->showId);
+        const bool downloaded = it != m_downloadedSeasons.end() &&
+                                (scope->season < 0 || it->second.count(scope->season) != 0);
+        card->SetProperty("ApplianceDownloaded", downloaded);
+      }
+    }
     if (const auto progress = m_catalogProgress.find(path); progress != m_catalogProgress.end())
       KODI::APPLIANCE::SetWatchProperties(*card, progress->second);
     else if (!card->HasProperty("ApplianceProgress") && !card->HasProperty("appliance.more"))
@@ -585,6 +599,7 @@ void CGUIWindowHome::ShowTitles()
   const bool browsing = m_catalogShow.isObject();
   const bool home = m_titleView == 0 && !browsing;
   SetProperty("ApplianceAtHome", home);
+  SetProperty("ApplianceBrowsingShow", browsing);
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
   SetProperty("ApplianceBrowseWatch", browsing && !unmatchedShow);
   SetProperty("ApplianceBrowseRefresh", browsing && !m_catalogSeason.isObject() &&
@@ -610,6 +625,7 @@ void CGUIWindowHome::ShowTitles()
   using namespace KODI::APPLIANCE;
   CFileItemList favorites, watching, watched, local, grid;
   m_libraryTitles.clear();
+  m_downloadedSeasons.clear();
   std::map<int, CFileItemPtr> seriesCards;
   struct Series
   {
@@ -673,21 +689,29 @@ void CGUIWindowHome::ShowTitles()
           // Episodes only contribute to the parent show outside its own browser.
           if (const auto card = seriesCard(*item))
           {
-            auto& group = series[SeriesFavoriteId(card->GetPath())];
+            const int id = SeriesFavoriteId(card->GetPath());
+            auto& group = series[id];
             group.card = card;
             group.started |= progress.watched || inProgress;
             group.progress[tag->m_iSeason].try_emplace(tag->m_iEpisode, progress);
             if (showWatching && inProgress)
               group.episodeKeys.emplace(std::make_pair(tag->m_iSeason, tag->m_iEpisode), title.key);
             std::string added;
-            if (needLocal && (!group.localCard || byAdded || byWatched) &&
-                HasDownloadedCopy(title, byAdded ? &added : nullptr))
+            // A series may be outside the Local Media preview or have anchors
+            // in a different directory. Use Kodi's actual episode membership.
+            const bool needCard = needLocal && (!group.localCard || byAdded || byWatched);
+            const auto known = m_downloadedSeasons.find(id);
+            if (!needCard && known != m_downloadedSeasons.end() && known->second.count(tag->m_iSeason))
+              continue;
+            if (HasDownloadedCopy(title, byAdded ? &added : nullptr))
             {
+              m_downloadedSeasons[id].insert(tag->m_iSeason);
+              if (!needCard)
+                continue;
               if (!group.localCard)
               {
                 group.localCard = std::make_shared<CFileItem>(*card);
                 group.localCard->SetProperty("ApplianceCatalogType", "tv");
-                group.localCard->SetProperty("ApplianceDownloaded", true);
                 group.localCard->SetProperty("ApplianceLocalShow", true);
                 local.Add(group.localCard);
               }
@@ -736,7 +760,6 @@ void CGUIWindowHome::ShowTitles()
     {
       auto card = std::make_shared<CFileItem>(*group.card);
       card->SetProperty("ApplianceCatalogType", "tv");
-      card->SetProperty("ApplianceDownloaded", !DownloadedSeasons(id).empty());
       searchKeys.insert("tv:tmdb:" + std::to_string(id));
       grid.Add(card);
     }
@@ -755,8 +778,6 @@ void CGUIWindowHome::ShowTitles()
     // the most recent unfinished episode or season when OK is pressed.
     auto card = std::make_shared<CFileItem>(*group.card);
     card->SetProperty("ApplianceCatalogType", "tv");
-    if (group.localCard)
-      card->SetProperty("ApplianceDownloaded", true);
     if (summary.card == SeriesProgress::Card::Episode)
       card->SetProperty("ApplianceContinueEpisode",
                         group.episodeKeys.at({summary.season, summary.episode}));
@@ -864,13 +885,8 @@ void CGUIWindowHome::ShowTitles()
     {
       if (home && cards.Size() == SHELF_PREVIEW_SIZE)
         break;
-      if (!card->HasProperty("ApplianceDownloaded"))
-      {
-        if (const int id = SeriesFavoriteId(card->GetPath()); id > 0)
-          card->SetProperty("ApplianceDownloaded", !DownloadedSeasons(id).empty());
-        else
-          decorateMovie(*card, HasDownloadedCopy(GetTitle(*card)));
-      }
+      if (!card->HasProperty("ApplianceDownloaded") && SeriesFavoriteId(card->GetPath()) <= 0)
+        decorateMovie(*card, HasDownloadedCopy(GetTitle(*card)));
       cards.Add(card);
     }
   };
@@ -924,7 +940,6 @@ void CGUIWindowHome::ShowTitles()
       {
         show = std::make_shared<CFileItem>(*card);
         show->SetProperty("ApplianceCatalogType", "tv");
-        show->SetProperty("ApplianceDownloaded", !DownloadedSeasons(id).empty());
         if (!episodeKey.empty())
           show->SetProperty("ApplianceContinueEpisode", episodeKey);
         favorites.Add(show);
@@ -971,8 +986,6 @@ void CGUIWindowHome::ShowTitles()
                           poster.empty() ? database.GetArtForItem(showId, MediaTypeTvShow, "poster")
                                          : poster);
       }
-      if (downloaded)
-        card->SetProperty("ApplianceDownloaded", true);
       if (!episodes)
         continue;
       copy->SetLabel(StringUtils::Format("S{:02}E{:02}  {}", tag->m_iSeason, tag->m_iEpisode,
@@ -1111,8 +1124,6 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     if (episodePoster.empty())
       episodePoster = KODI::APPLIANCE::CatalogImage(m_catalogShow["poster_path"]);
   }
-  const auto downloadedSeasons = browsing && !episodes
-      ? KODI::APPLIANCE::DownloadedSeasons(m_catalogShow["id"].asInteger()) : std::set<int>{};
   for (unsigned int i = 0; rows.isArray() && i < rows.size(); ++i)
   {
     const auto& row = rows[i];
@@ -1147,11 +1158,7 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     }
     item->SetProperty("ApplianceCatalogType", type);
     item->SetProperty("ApplianceCatalogRow", row);
-    if (type == "tv")
-      item->SetProperty("ApplianceDownloaded", !KODI::APPLIANCE::DownloadedSeasons(id).empty());
-    else if (type == "season")
-      item->SetProperty("ApplianceDownloaded", downloadedSeasons.count(row["season_number"].asInteger()) != 0);
-    else
+    if (type == "movie" || episodes)
     {
       const auto marker = episodes ? StringUtils::Format("s{:02}e{:02}", row["season_number"].asInteger(),
                                                           row["episode_number"].asInteger()) : "";
@@ -1765,7 +1772,18 @@ void CGUIWindowHome::StartImport(std::vector<std::string> folders,
         }
         for (const auto& folder : folders)
         {
-          if (auto paths = ImportMediaFolder(folder, root))
+          auto nextUpdate = std::chrono::steady_clock::time_point{};
+          const auto progress = [&](int current, int total)
+          {
+            const auto now = std::chrono::steady_clock::now();
+            if (current != 1 && current != total && now < nextUpdate)
+              return;
+            nextUpdate = now + std::chrono::milliseconds(100);
+            CGUIMessage update(IMPORT_PROGRESS, 0, 0, profile, total);
+            update.SetStringParam(std::to_string(current));
+            CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(update, WINDOW_HOME);
+          };
+          if (auto paths = ImportMediaFolder(folder, root, progress))
             result->paths.insert(paths->begin(), paths->end());
           else
             result->failed = true;
@@ -1929,6 +1947,20 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       RefreshData(0, KODI::APPLIANCE::GetTitle(*item).key);
     return true;
   }
+  case IMPORT_PROGRESS:
+  {
+    if (!m_importing || message.GetParam1() !=
+                            CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId())
+      return true;
+
+    const auto& label = g_localizeStrings.Get(42030);
+    const int total = message.GetParam2();
+    SetProperty("ApplianceImport",
+                total ? StringUtils::Format("{}  {} / {}", label, message.GetStringParam(), total)
+                      : StringUtils::Format("{}  {} {}", label, g_localizeStrings.Get(20334),
+                                            message.GetStringParam()));
+    return true;
+  }
   case IMPORT_FINISHED:
   {
     m_importing = false;
@@ -1952,6 +1984,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           result->failed ? CGUIDialogKaiToast::Warning : CGUIDialogKaiToast::Info,
           g_localizeStrings.Get(42184), g_localizeStrings.Get(result->failed ? 42189 : 42188));
     }
+    // A queued NFO scan will announce the library change. Binding unmatched
+    // files first would move selection away from the first indexed title.
     if (result->refresh || result->paths.empty())
       ShowTitles();
     if (m_catalogShow.isMember("unmatched") && m_titles.IsEmpty())
@@ -2114,6 +2148,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         m_feeds.clear();
         m_catalogProgress.clear();
         m_libraryTitles.clear();
+        m_downloadedSeasons.clear();
         m_shelves.clear();
         m_trendingError = 0;
         SetProperty("ApplianceQuery", std::string{});
@@ -2128,7 +2163,10 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         SetProperty("ApplianceEmpty", std::string{});
         SetProperty("ApplianceImport", std::string{});
       }
-      else if (IsActive() && KODI::APPLIANCE::IsSetupComplete())
+      // A large import announces hundreds of individual library writes. Rebind
+      // once on completion so the GUI can keep processing input and progress.
+      else if (!(m_importing && message.GetSenderId() == GetID()) && IsActive() &&
+               KODI::APPLIANCE::IsSetupComplete())
         ShowTitles();
     }
     break;

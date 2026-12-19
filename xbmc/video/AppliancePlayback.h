@@ -13,6 +13,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -235,9 +236,11 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
 Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
 bool HasDownloadedCopy(const Title& title, std::string* latestAdded = nullptr);
-std::set<int> DownloadedSeasons(int64_t showId);
+//! A zero total reports the directory being enumerated before the file count is known.
+using ScanProgress = std::function<void(int current, int total)>;
 std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,
-                                                     const std::string& root);
+                                                      const std::string& root,
+                                                      const ScanProgress& progress = {});
 CVariant MediaFolders();
 bool RemoveMediaFolder(const std::string& folder);
 bool MatchMediaFile(const std::string& folder, const std::string& path, const Title& title);
@@ -247,6 +250,7 @@ DeviceCapabilities GetPlaybackDevice();
 std::string PreferredAudio(const CVariant& entry, bool preferSub);
 int AudioPriority(const std::string& language, const std::string& preferred);
 bool EnableSubtitles(const std::string& audio, bool always);
+std::optional<int> AudioFallbackScore(CApplicationPlayer& player, const std::string& preferred);
 void ApplySubtitlePreference(CApplicationPlayer& player);
 TitleContext GetTitleContext(const Title& title, const CFileItem& item, const CVariant& entry);
 CVariant LoadProviders();

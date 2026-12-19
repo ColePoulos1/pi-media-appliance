@@ -6,7 +6,7 @@ When the viewer presses **Play** on a movie or episode, the player chooses a sui
 
 | Priority | Candidate source | Required behavior |
 | --- | --- | --- |
-| 1 | Downloaded media in a configured directory or library, including a mounted share | Try every eligible, distinct downloaded copy before remote candidates. A matching and playable downloaded file wins even when a remote release scores higher or is marked as a preferred provider. Start it without waiting for remote search or resolution. |
+| 1 | Downloaded media in a configured directory or library, including a mounted share | Try every eligible, distinct downloaded copy before remote candidates. A matching and playable downloaded file wins even when a remote release scores higher or is marked as a preferred provider. A confirmed audio mismatch can trigger a search for a preferred track as described below. Start it without waiting for remote search or resolution. |
 | 2 | Remote sources from configured integrations | Combine results from The RarBg, BitSearch and optional Prowlarr. Use TorBox to check availability and resolve a confirmed file to a playable URL. A remote cloud copy still belongs in this tier. |
 
 **Local-first is an ordering rule, independent of the ranker's weights.** Match the exact movie or episode. A missing, unreadable, corrupt, incompatible, or explicitly skipped local file leaves the next eligible local copy at the head of the queue. If the local tier is exhausted, continue with remote sources. Device exclusions still apply to local files. Track preferences guide ranking without excluding a playable fallback. Streaming size and internet bandwidth limits are for remote playback. When several local files qualify, use the viewer's format and track preferences to order them.
@@ -43,6 +43,7 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 ## Language and subtitle preferences
 
 - Prefer English audio and English subtitles for movies and episodes. Do not prompt for a language or use old per-title answers. Prefer verified track matches and keep playable fallbacks when preferred tracks are missing.
+- Before accepting an automatic source, check the actual selected audio. If it has a confirmed language other than the preferred one, try the next distinct file, local copies first. Keep a playable fallback, favoring full English subtitles. Reserve one opening and ten seconds of the existing retry budget for that fallback. Do not treat untagged audio as a mismatch, save a bookmark for a rejected preview, or override an explicit manual file choice.
 - Identified anime, including films, defaults to **Prefer Dub** for English audio. **Prefer Sub** favors original Japanese or Chinese audio with English subtitles.
 - **Always Enable Subtitles** in Settings starts off. When off, enable subtitles automatically only when the selected audio stream has a confirmed non-English language. Neither an unknown language nor the catalog's original language is sufficient. Prefer full English dialogue over forced-only subtitles.
 - The OSD subtitle switch changes only the current play. Reapply the main preference on the next play.

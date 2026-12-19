@@ -204,6 +204,7 @@ struct HttpReply
   size_t limit{MAX_RESPONSE};
   bool overflow{false};
   bool timedOut{false};
+  curl_off_t retryAfter{0};
 };
 
 HttpReply Request(const std::string& url,
@@ -271,6 +272,10 @@ HttpReply Request(const std::string& url,
   if (result == CURLE_OK && !cancelled)
   {
     g_curlInterface.easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &response.status);
+#if LIBCURL_VERSION_NUM >= 0x074200
+    if (response.status == 429 || response.status >= 500)
+      g_curlInterface.easy_getinfo(curl.get(), CURLINFO_RETRY_AFTER, &response.retryAfter);
+#endif
     if (response.status >= 300 && response.status < 400)
     {
       char* location = nullptr;
@@ -716,6 +721,7 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
   bool supportedHdr = false;
   FileSize size;
   int audio = 0;
+  bool verifiedAudio = false;
   int subtitles = 0;
   OrderedFile result;
 
@@ -737,7 +743,15 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
         std::tie(report.size.kind, report.size.bytes) > std::tie(size.kind, size.bytes))
       size = report.size;
 
-    audio = std::max(audio, TrackScore(report.audio, preferences.preferredAudio));
+    if (report.audio.verified && !verifiedAudio)
+    {
+      // A complete track list supersedes hints. Try unverified files before a known miss.
+      verifiedAudio = true;
+      audio = -1;
+    }
+    if (report.audio.verified == verifiedAudio &&
+        report.audio.languages.count(preferences.preferredAudio))
+      audio = TrackScore(report.audio, preferences.preferredAudio);
     subtitles = std::max(subtitles, TrackScore(report.subtitles, "eng"));
     resolution = std::max(resolution, report.resolution);
     if (!report.codec.empty())
@@ -1166,6 +1180,43 @@ bool CacheSeriesResponse(const std::string& root,
                          int season,
                          const CVariant& response);
 
+HttpReply CatalogRequest(const std::string& route,
+                         const std::atomic_bool& cancelled,
+                         bool& configured)
+{
+  const auto fetch = [&](const std::string& url, const std::string& header = {})
+  { return Request(url, cancelled, header, {}, nullptr, 5000, MAX_RESPONSE); };
+  configured = true;
+  const std::string fixture = LoadProviders()["catalogFixture"].asString();
+  const CURL url(fixture);
+  if (url.IsProtocol("http") && url.GetHostName() == "127.0.0.1")
+    return fetch(fixture + "/3" + route);
+
+  std::string credential = ReadState("special://xbmc/system/appliance-tmdb-token");
+  StringUtils::Trim(credential);
+  if (credential.empty())
+    credential = CEnvironment::getenv("TMDB_API_KEY");
+  if (credential.empty())
+  {
+    configured = false;
+    return {};
+  }
+  const std::string endpoint = "https://api.themoviedb.org/3" + route;
+  if (credential.size() == 32 &&
+      credential.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos)
+    return fetch(endpoint + (route.find('?') == std::string::npos ? "?" : "&") +
+                 "api_key=" + credential);
+  return fetch(endpoint, "Authorization: Bearer " + credential);
+}
+
+CVariant CatalogJson(const HttpReply& reply)
+{
+  CVariant json;
+  if (reply.status != 200 || !CJSONVariantParser::Parse(reply.body, json))
+    return {};
+  return json;
+}
+
 // A scan can encounter hundreds of episodes of the same show. Reuse search
 // and season responses within this scan, and stop querying an offline catalog.
 class FolderCatalog
@@ -1274,15 +1325,38 @@ private:
     if (m_cache.size() >= 16)
       m_cache.clear();
     const auto root = CSpecialProtocol::TranslatePath(ROOT);
-    bool configured;
+    // Only the background scan waits. Never sleep with the index locked or
+    // hold up an interactive search. Stop online work after a sustained outage,
+    // but keep indexing local NFOs and retain unmatched files for a rescan.
     auto& response = m_cache[route];
-    response = QueryCatalog(route, std::atomic_bool{false}, configured);
+    for (int attempt = 0; attempt < 3; ++attempt)
+    {
+      bool configured;
+      const auto reply = CatalogRequest(route, std::atomic_bool{false}, configured);
+      if (!configured || reply.status == 401 || reply.status == 403)
+      {
+        m_enabled = false;
+        break;
+      }
+      if (reply.status != 0 && reply.status != 408 && reply.status != 429 && reply.status < 500)
+      {
+        m_failures = 0;
+        response = CatalogJson(reply);
+        break;
+      }
+      if (reply.retryAfter > 10 || attempt == 2)
+      {
+        if (reply.retryAfter > 10 || reply.status == 429 || ++m_failures >= 2)
+          m_enabled = false;
+        break;
+      }
+      std::this_thread::sleep_for(
+          std::chrono::seconds(std::max<curl_off_t>(1 << attempt, reply.retryAfter)));
+    }
     if (showId > 0)
       CacheSeriesResponse(root, showId, season, response);
     if (season >= 0)
       IdentifyUniqueAirDates(response);
-    if (!configured || (!response.isObject() && ++m_failures >= 2))
-      m_enabled = false;
     return response;
   }
 
@@ -1419,29 +1493,6 @@ bool HasDownloadedCopy(const Title& title, std::string* latestAdded)
   return found;
 }
 
-std::set<int> DownloadedSeasons(int64_t showId)
-{
-  const std::string directory =
-      std::string(ROOT) + "library/shows/tv-tmdb-" + std::to_string(showId) + "/";
-  std::set<int> seasons;
-  CFileItemList anchors;
-  if (XFILE::CDirectory::Exists(directory) &&
-      XFILE::CDirectory::GetDirectory(directory, anchors, ".mkv", XFILE::DIR_FLAG_NO_FILE_DIRS))
-  {
-    for (const auto& anchor : anchors)
-    {
-      const auto title = GetTitle(*anchor);
-      if (!title.episode.empty())
-      {
-        const auto season = StringUtils::ToUint32(title.episode.substr(1, 2));
-        if (!seasons.count(season) && HasDownloadedCopy(title))
-          seasons.insert(season);
-      }
-    }
-  }
-  return seasons;
-}
-
 CVariant MediaFolders()
 {
   return ReadJson(std::string(ROOT) + "folders.json");
@@ -1481,7 +1532,8 @@ bool MatchMediaFile(const std::string& folder, const std::string& path, const Ti
 }
 
 std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,
-                                                     const std::string& root)
+                                                      const std::string& root,
+                                                      const ScanProgress& progress)
 {
   const std::string library = root + "library/";
   const CURL source(folder);
@@ -1497,6 +1549,9 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
   g_directoryCache.ClearSubPaths(cachePath);
   constexpr int flags = XFILE::DIR_FLAG_NO_FILE_DIRS;
   CFileItemList first;
+  int directories = 1;
+  if (progress)
+    progress(directories, 0);
   if (!XFILE::CDirectory::GetDirectory(folder, first, LOCAL_VIDEO_EXTENSIONS, flags))
     return {};
   CFileItemList files;
@@ -1524,6 +1579,8 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
       continue;
     }
     CFileItemList children;
+    if (progress)
+      progress(++directories, 0);
     if (XFILE::CDirectory::GetDirectory(directory, children, LOCAL_VIDEO_EXTENSIONS, flags))
     {
       for (const auto& child : children)
@@ -1556,8 +1613,11 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
   FolderCatalog catalog;
   std::map<std::string, std::string> scanned;
   std::set<std::string> scanPaths;
+  int current = 0;
   for (const auto& file : files)
   {
+    if (progress)
+      progress(++current, files.Size());
     const std::string path = URIUtils::GetRealPath(CURL(file->GetPath()).GetWithoutUserDetails());
     if (file->m_bIsFolder || !IsLocalVideo(path, CURL(path)) ||
         !GetTitle(*file, library).key.empty())
@@ -1566,7 +1626,10 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
     auto& matchedKey = scanned[path];
     std::optional<LocalEpisode> episode;
     const auto manual = std::as_const(sourceRecord)["manual"][path].asString();
+    // Reading a sidecar can block on a sleeping NAS. Keep title actions responsive.
+    lock.unlock();
     std::string nfo = ReadState(URIUtils::ReplaceExtension(path, ".nfo"));
+    lock.lock();
     if (nfo.empty() && manual.empty())
     {
       // A previously indexed copy is still usable when a rescan is offline.
@@ -1627,7 +1690,9 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
            URIUtils::PathHasParent(dir, folder) || URIUtils::PathEquals(dir, folder, true);
            dir = URIUtils::GetParentPath(dir))
       {
+        lock.unlock();
         showNfo = ReadState(dir + "tvshow.nfo");
+        lock.lock();
         if (LoadNfo(showNfo, show, "tvshow") || URIUtils::PathEquals(dir, folder, true))
           break;
       }
@@ -1800,6 +1865,29 @@ bool EnableSubtitles(const std::string& audio, bool always)
   return always || (!language.empty() && language != "eng");
 }
 
+std::optional<int> AudioFallbackScore(CApplicationPlayer& player, const std::string& preferred)
+{
+  AudioStreamInfo audio;
+  player.GetAudioStreamInfo(CURRENT_STREAM, audio);
+  // Untagged audio may already be English. Avoid discarding usable files on a guess.
+  if (!audio.valid || NormalizeLanguage(audio.language).empty())
+    return std::nullopt;
+  const int priority = AudioPriority(audio.language, preferred);
+  if (priority == 3)
+    return std::nullopt;
+
+  // Among non-matches favour full English dialogue, then the anime language order.
+  for (int i = 0, count = player.GetSubtitleCount(); i < count; ++i)
+  {
+    SubtitleStreamInfo info;
+    player.GetSubtitleStreamInfo(i, info);
+    if (info.valid && !(info.flags & (FLAG_FORCED | FLAG_COMMENT | FLAG_LYRICS | FLAG_KARAOKE)) &&
+        NormalizeLanguage(info.language) == "eng")
+      return priority + 4;
+  }
+  return priority;
+}
+
 void ApplySubtitlePreference(CApplicationPlayer& player)
 {
   // Only the opened audio stream can confirm the language. Neither catalog metadata
@@ -1890,28 +1978,7 @@ void IdentifyUniqueAirDates(CVariant& season)
 
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured)
 {
-  configured = true;
-  const std::string fixture = LoadProviders()["catalogFixture"].asString();
-  const CURL url(fixture);
-  if (url.IsProtocol("http") && url.GetHostName() == "127.0.0.1")
-    return GetJson(fixture + "/3" + route, cancelled);
-
-  std::string credential = ReadState("special://xbmc/system/appliance-tmdb-token");
-  StringUtils::Trim(credential);
-  if (credential.empty())
-    credential = CEnvironment::getenv("TMDB_API_KEY");
-  if (credential.empty())
-  {
-    configured = false;
-    return {};
-  }
-  const std::string endpoint = "https://api.themoviedb.org/3" + route;
-  if (credential.size() == 32 &&
-      credential.find_first_not_of("0123456789abcdefABCDEF") == std::string::npos)
-    return GetJson(endpoint + (route.find('?') == std::string::npos ? "?" : "&") +
-                       "api_key=" + credential,
-                   cancelled);
-  return GetJson(endpoint, cancelled, "Authorization: Bearer " + credential);
+  return CatalogJson(CatalogRequest(route, cancelled, configured));
 }
 
 namespace

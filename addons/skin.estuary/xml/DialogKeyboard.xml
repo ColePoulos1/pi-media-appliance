@@ -490,8 +490,8 @@
 						<textureradioonnofocus colordiffuse="FFFFFFFF">icons/keyboard/spacebar.png</textureradioonnofocus>
 						<textureradioofffocus colordiffuse="FF0C211E">icons/keyboard/spacebar.png</textureradioofffocus>
 						<textureradiooffnofocus colordiffuse="FFFFFFFF">icons/keyboard/spacebar.png</textureradiooffnofocus>
-						<radioposx>34</radioposx>
-						<radiowidth>328</radiowidth>
+						<radioposx>75</radioposx>
+						<radiowidth>240</radiowidth>
 						<radioheight>36</radioheight>
 					</control>
 					<control type="radiobutton" id="305">

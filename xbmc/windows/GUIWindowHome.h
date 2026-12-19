@@ -88,6 +88,7 @@ private:
   std::map<int, CVariant> m_feeds;
   std::map<std::string, KODI::APPLIANCE::WatchProgress> m_catalogProgress;
   std::map<std::string, CFileItemPtr> m_libraryTitles;
+  std::map<int, std::set<int>> m_downloadedSeasons;
   size_t m_nextShelf{0};
   bool m_feedFailed{false};
   std::chrono::steady_clock::time_point m_feedExpiry{};

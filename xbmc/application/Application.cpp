@@ -2427,6 +2427,57 @@ struct CApplication::AppliancePlayback
   std::shared_ptr<KODI::APPLIANCE::RetrievalProgress> progress;
   KODI::APPLIANCE::PlaybackClock::time_point started;
 
+  // Keep the ranked candidate, never a resolved URL. Reserve one opening and ten
+  // seconds of the existing retry budget to return to it if every alternative fails.
+  std::optional<KODI::APPLIANCE::RankedFile> audioFallback;
+  int fallbackScore{-1};
+  bool acceptAudio{false};
+  static constexpr auto FALLBACK_RESERVE = 10s;
+
+  KODI::APPLIANCE::PlaybackClock::time_point SearchDeadline() const
+  {
+    return audioFallback ? budget.deadline - FALLBACK_RESERVE : budget.deadline;
+  }
+
+  bool CanSearch(KODI::APPLIANCE::PlaybackClock::time_point now) const
+  {
+    return budget.CanTry(now) &&
+           (!audioFallback || (budget.attempts + 1 < KODI::APPLIANCE::MAX_SOURCE_ATTEMPTS &&
+                               now < SearchDeadline()));
+  }
+
+  bool DeferAudioMismatch(CApplicationPlayer& player)
+  {
+    using namespace KODI::APPLIANCE;
+    if (acceptAudio)
+      return false;
+    const auto score = AudioFallbackScore(player, preferences.preferredAudio);
+    if (!score)
+      return false;
+
+    const auto now = PlaybackClock::now();
+    const bool isLocal = opening.tier == Tier::Local;
+    const bool canDiscover = !discovered && !entry["query"].asString().empty();
+    const bool more = nextLocal < local.size() ||
+                      (!IsLocalOnly() &&
+                       (canDiscover || nextRemote + (isLocal ? 0 : 1) < remote.size()));
+    // Stay on this file if there is no room for another probe and we have no
+    // better fallback. Otherwise return to the earlier copy with full subtitles.
+    if ((!more || budget.attempts + 2 > MAX_SOURCE_ATTEMPTS ||
+         now + FALLBACK_RESERVE >= budget.deadline) && *score >= fallbackScore)
+      return false;
+
+    if (*score > fallbackScore)
+    {
+      audioFallback = isLocal ? local[nextLocal - 1] : remote[nextRemote];
+      fallbackScore = *score;
+    }
+    if (!isLocal)
+      SkipRemoteFile();
+    budget.Start(now);
+    return true;
+  }
+
   void BeginPhase(int phase)
   {
     using namespace KODI::APPLIANCE;
@@ -2467,6 +2518,9 @@ struct CApplication::AppliancePlayback
 
   void ResetQueue()
   {
+    audioFallback.reset();
+    fallbackScore = -1;
+    acceptAudio = false;
     local = Rank(localFiles);
     remote = Rank(remoteFiles);
     nextLocal = nextRemote = nextRoute = routeResolutions = 0;
@@ -2573,7 +2627,7 @@ void CApplication::TryApplianceSource()
 
   attempt->avStarted = false;
   while (attempt->nextLocal < attempt->local.size() &&
-         attempt->budget.CanTry(PlaybackClock::now()))
+         attempt->CanSearch(PlaybackClock::now()))
   {
     const auto& file = attempt->local[attempt->nextLocal++].file;
     attempt->opening = file.identity;
@@ -2587,7 +2641,7 @@ void CApplication::TryApplianceSource()
   }
 
   const auto now = PlaybackClock::now();
-  if (!attempt->budget.CanTry(now) || IsLocalOnly())
+  if (!attempt->CanSearch(now) || IsLocalOnly())
   {
     ShowApplianceExhaustion();
     return;
@@ -2599,7 +2653,7 @@ void CApplication::TryApplianceSource()
   {
     ++attempt->budget.attempts;
     attempt->lookup = lookup;
-    attempt->lookupUntil = std::min(attempt->budget.deadline, now + RETRY_TIME);
+    attempt->lookupUntil = std::min(attempt->SearchDeadline(), now + RETRY_TIME);
     attempt->BeginPhase(42200);
     CServiceBroker::GetJobManager()->Submit(
         [entry = attempt->entry, key = attempt->context.key, lookup, token,
@@ -2640,7 +2694,7 @@ void CApplication::TryApplianceSource()
     ++attempt->budget.attempts;
     attempt->opening = file.identity;
     attempt->lookup = lookup;
-    attempt->lookupUntil = std::min(attempt->budget.deadline, now + RETRY_TIME);
+    attempt->lookupUntil = std::min(attempt->SearchDeadline(), now + RETRY_TIME);
     attempt->BeginPhase(42204);
     CServiceBroker::GetJobManager()->Submit(
         [providers = attempt->providers, entry = attempt->entry, identity = file.identity, lookup,
@@ -2666,7 +2720,7 @@ bool CApplication::OpenApplianceSource(const std::string& path)
 {
   using namespace KODI::APPLIANCE;
   m_appliancePlayback->openingUntil =
-      std::min(m_appliancePlayback->budget.deadline, PlaybackClock::now() + RETRY_TIME);
+      std::min(m_appliancePlayback->SearchDeadline(), PlaybackClock::now() + RETRY_TIME);
   m_appliancePlayback->BeginPhase(42206);
   CFileItem item{m_appliancePlayback->title};
   if (m_appliancePlayback->resumeOffset)
@@ -2733,6 +2787,21 @@ void CApplication::ShowApplianceExhaustion()
   {
     *attempt->lookup = true;
     attempt->lookup.reset();
+  }
+  if (attempt->audioFallback && attempt->budget.CanTry(PlaybackClock::now()) &&
+      (attempt->audioFallback->file.identity.tier == Tier::Local || !IsLocalOnly()))
+  {
+    auto fallback = std::move(*attempt->audioFallback);
+    attempt->audioFallback.reset();
+    attempt->acceptAudio = true;
+    attempt->discovered = true;
+    attempt->local.clear();
+    attempt->remote.clear();
+    attempt->nextLocal = attempt->nextRemote = attempt->nextRoute = attempt->routeResolutions = 0;
+    auto& queue = fallback.file.identity.tier == Tier::Local ? attempt->local : attempt->remote;
+    queue.push_back(std::move(fallback));
+    TryApplianceSource();
+    return;
   }
   auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
   if (attempt->recovering)
@@ -2849,6 +2918,7 @@ void CApplication::ShowApplianceExhaustion()
   }
   else
   {
+    attempt->acceptAudio = true; // Respect an explicit file choice.
     const auto [tier, index] = choices.at(selected - firstFile);
     if (tier == Tier::Local)
       std::rotate(attempt->local.begin(), attempt->local.begin() + index,
@@ -2898,6 +2968,9 @@ void CApplication::AcceptApplianceSource()
   CloseRetrieval();
   const auto attempt = m_appliancePlayback;
   attempt->progress.reset();
+  attempt->audioFallback.reset();
+  attempt->fallbackScore = -1;
+  attempt->acceptAudio = false;
   attempt->avStarted = true;
   attempt->recovering = false;
   attempt->openingUntil.reset();
@@ -2947,7 +3020,8 @@ void CApplication::CheckApplianceTimeouts()
   {
     attempt->providerIssue = attempt->caching ? ProviderIssue::CacheWaiting : ProviderIssue::TimedOut;
     attempt->caching = false;
-    attempt->budget.Start(attempt->lookupUntil - RETRY_TIME);
+    if (!attempt->audioFallback)
+      attempt->budget.Start(attempt->lookupUntil - RETRY_TIME);
     ShowApplianceExhaustion();
     return;
   }
@@ -3740,6 +3814,15 @@ bool CApplication::OnMessage(CGUIMessage& message)
       if (attempt->openingUntil && PlaybackClock::now() >= *attempt->openingUntil)
       {
         FailApplianceSource(true);
+        return true;
+      }
+      if (attempt->DeferAudioMismatch(*GetComponent<CApplicationPlayer>()))
+      {
+        CloseApplianceSource();
+        m_playerEvent.Set();
+        ResetCurrentItem();
+        PlaybackCleanup();
+        TryApplianceSource();
         return true;
       }
       AcceptApplianceSource();

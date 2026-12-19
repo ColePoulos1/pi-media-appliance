@@ -115,7 +115,7 @@
 					</control>
 					<control type="grouplist" id="23">
 						<width>1750</width>
-						<height>904</height>
+						<height>900</height>
 						<orientation>vertical</orientation>
 						<scrolltime tween="cubic" easing="out">220</scrolltime>
 						<onup>11</onup>
@@ -250,6 +250,9 @@
 						<onup>11</onup>
 						<onleft>noop</onleft>
 						<onright>noop</onright>
+						<include content="ApplianceShowLayouts">
+							<param name="id" value="20" />
+						</include>
 						<include content="ApplianceCardLayouts">
 							<param name="id" value="20" />
 						</include>

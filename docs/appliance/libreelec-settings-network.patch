@@ -291,6 +291,16 @@ index c196217..c18f757 100644
          winOeMain.doModal()
          for strModule in dictModules:
              dictModules[strModule].exit()
+@@ -663,6 +664,9 @@ def load_modules():
+     for file_name in sorted(os.listdir(f'{__cwd__}/resources/lib/modules')):
+         if not file_name.startswith('__') and (file_name.endswith('.py') or file_name.endswith('.pyc')):
+             (name, ext) = file_name.split('.')
++            # Coldi handles system updates. Never register the stock notification thread.
++            if name == 'updates':
++                continue
+             dict_names[name] = None
+     for module_name in dict_names:
+         try:
 diff --git a/resources/lib/oeWindows.py b/resources/lib/oeWindows.py
 index 7ec357c..1fee315 100644
 --- a/resources/lib/oeWindows.py

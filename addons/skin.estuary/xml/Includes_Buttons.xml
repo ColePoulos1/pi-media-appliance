@@ -74,13 +74,13 @@
 	</include>
 	<include name="SettingsItemCommon">
 		<focusedcolor>FF0C211E</focusedcolor>
-		<texturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</texturenofocus>
-		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
+		<texturenofocus border="49" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
+		<texturefocus border="49">appliance/panel.png</texturefocus>
 		<height>100</height>
 		<aligny>center</aligny>
 		<textoffsetx>40</textoffsetx>
-		<alttexturefocus border="59">buttons/roundbutton-fo.png</alttexturefocus>
-		<alttexturenofocus border="59" colordiffuse="20FFFFFF">buttons/roundbutton-fo.png</alttexturenofocus>
+		<alttexturefocus border="49">appliance/panel.png</alttexturefocus>
+		<alttexturenofocus border="49" colordiffuse="20FFFFFF">appliance/panel.png</alttexturenofocus>
 	</include>
 	<include name="SettingsLabelCommon">
 		<height>50</height>
@@ -99,15 +99,16 @@
 		<param name="enable">true</param>
 		<definition>
 			<control type="button" id="$PARAM[id]">
-				<width>$PARAM[width]</width>
+				<width min="166" max="300">$PARAM[width]</width>
 				<height>$PARAM[height]</height>
 				<label>$PARAM[label]</label>
 				<font>$PARAM[font]</font>
-				<textoffsetx>20</textoffsetx>
+				<textoffsetx>44</textoffsetx>
 				<onclick>$PARAM[onclick]</onclick>
 				<wrapmultiline>$PARAM[wrapmultiline]</wrapmultiline>
 				<align>center</align>
-				<include>ApplianceDialogAction</include>
+				<aligny>center</aligny>
+				<include>ApplianceDialogButtonBackground</include>
 				<visible>$PARAM[visible]</visible>
 				<enable>$PARAM[enable]</enable>
 			</control>
@@ -128,21 +129,27 @@
 				<height>$PARAM[height]</height>
 				<label>$PARAM[label]</label>
 				<font>$PARAM[font]</font>
-				<textoffsetx>20</textoffsetx>
+				<textoffsetx>44</textoffsetx>
 				<onclick>noop</onclick>
 				<wrapmultiline>$PARAM[wrapmultiline]</wrapmultiline>
 				<align>center</align>
 				<aligny>center</aligny>
-				<include>ApplianceDialogAction</include>
-				<alttexturefocus border="59">buttons/roundbutton-fo.png</alttexturefocus>
-				<alttexturenofocus border="59" colordiffuse="50FFFFFF">buttons/roundbutton-fo.png</alttexturenofocus>
+				<include>ApplianceDialogButtonBackground</include>
+				<alttexturefocus border="49">appliance/panel.png</alttexturefocus>
+				<alttexturenofocus border="49" colordiffuse="50FFFFFF">appliance/panel.png</alttexturenofocus>
 				<usealttexture>$PARAM[usealttexture]</usealttexture>
 				<visible>$PARAM[visible]</visible>
 				<enable>$PARAM[enable]</enable>
 			</control>
 		</definition>
 	</include>
-	<!-- The transparent rim keeps overlapping keyboard and dialog hit areas apart. -->
+	<!-- Kodi expands textures to at least the sum of their borders. Keep the
+	     vertical pair within 100px so the background stays centered on the label. -->
+	<include name="ApplianceDialogButtonBackground">
+		<focusedcolor>FF0C211E</focusedcolor>
+		<texturefocus border="49">appliance/panel.png</texturefocus>
+		<texturenofocus border="49" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
+	</include>
 	<include name="ApplianceDialogAction">
 		<focusedcolor>FF0C211E</focusedcolor>
 		<texturefocus border="59">buttons/roundbutton-fo.png</texturefocus>
@@ -168,10 +175,9 @@
 	<include name="KeyboardButton">
 		<width>120</width>
 		<height>120</height>
-		<textoffsety>27</textoffsety>
 		<include>ApplianceDialogAction</include>
 		<align>center</align>
-		<aligny>top</aligny>
+		<aligny>center</aligny>
 		<font>font45</font>
 	</include>
 	<include name="PlaylistWindowButton">
