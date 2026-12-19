@@ -1431,16 +1431,9 @@ bool CApplication::OnAction(const CAction &action)
     CGUIControlProfiler::Instance().Start();
     return true;
   }
+  // The remote manages the video queue through JSON-RPC.
   if (action.GetID() == ACTION_SHOW_PLAYLIST)
-  {
-    const PLAYLIST::Id playlistId = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
-    if (playlistId == PLAYLIST::TYPE_VIDEO &&
-        CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() != WINDOW_VIDEO_PLAYLIST)
-    {
-      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_VIDEO_PLAYLIST);
-    }
     return true;
-  }
   return false;
 }
 
@@ -3222,11 +3215,10 @@ bool CApplication::PlayFileInternal(CFileItem item, const std::string& player, b
   }
   else if (item.IsVideo() && playlistId == PLAYLIST::TYPE_VIDEO &&
            CServiceBroker::GetPlaylistPlayer().GetPlaylist(playlistId).size() > 1)
-  { // playing from a playlist by the looks
-    // don't switch to fullscreen if we are not playing the first item...
-    options.fullscreen = !CServiceBroker::GetPlaylistPlayer().HasPlayedFirstFile() &&
-        CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_fullScreenOnMovieStart &&
-        !CMediaSettings::GetInstance().DoesMediaStartWindowed();
+  {
+    // The previous video may have left fullscreen while the next title resolved.
+    // Every queued video needs its own fullscreen request when streams are ready.
+    options.fullscreen = true;
   }
   else if (stackHelper->IsPlayingRegularStack())
   {
@@ -3374,6 +3366,17 @@ void CApplication::StopPlaying(bool explicitStop)
   using namespace KODI::APPLIANCE;
   const auto attempt = m_appliancePlayback;
   const auto appPlayer = GetComponent<CApplicationPlayer>();
+  // Stop, the OSD and leaving fullscreen all come through here. A stopped
+  // callback alone can also mean a failed source or a player replacement.
+  auto& playlists = CServiceBroker::GetPlaylistPlayer();
+  if (explicitStop && (attempt || appPlayer->IsPlayingVideo() ||
+                       playlists.GetCurrentPlaylist() == PLAYLIST::TYPE_VIDEO) &&
+      playlists.GetPlaylist(PLAYLIST::TYPE_VIDEO).size() > 0)
+  {
+    m_nextPlaylistItem = -1;
+    playlists.ClearPlaylist(PLAYLIST::TYPE_VIDEO);
+  }
+
   std::optional<PlaybackHistory::Stop> stop;
   if (explicitStop && attempt && attempt->avStarted && appPlayer->IsPlaying())
     stop = PlaybackHistory::Stop{PlaybackClock::now(), attempt->opening, appPlayer->GetTime()};

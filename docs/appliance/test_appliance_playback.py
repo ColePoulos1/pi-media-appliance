@@ -453,6 +453,56 @@ def language_check(userdata, port, phase):
         print("Per-play subtitle toggle left the global setting and next play unchanged")
 
 
+def video_queue_check(userdata, port):
+    root = userdata / "appliance"
+    library = root / "library"
+    library.mkdir(parents=True)
+    make_language_media(root / "fixtures")
+    first = root / "fixtures" / "dual.mkv"
+    second = library / "movie-tmdb-900000031.mkv"
+    second.touch()
+    local = first.with_name("copy.mkv")
+    shutil.copyfile(first, local)
+    write_json(root / "index.json", {"movie:tmdb:900000031": {
+        "title": "Queued Movie", "runtimeSeconds": 40, "local": [str(local)]}})
+
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        kodi = Kodi(connection)
+
+        def size():
+            return kodi.call("Playlist.GetProperties", playlistid=1, properties=["size"])["size"]
+
+        for exit_action in ("back", "stop", "osd"):
+            for path in (first, second):
+                kodi.call("Playlist.Add", playlistid=1, item={"file": str(path)})
+            assert size() == 2
+            kodi.request("Player.Open", item={"playlistid": 1, "position": 0})
+            assert kodi.start() == 1
+            kodi.wait_until(lambda: kodi.window() == 12005)
+            if exit_action == "back":
+                kodi.seek(1, 37)
+                assert kodi.wait_for("Player.OnStop")["end"] is True
+                assert kodi.start() == 1
+                kodi.wait_until(lambda: kodi.window() == 12005)
+                assert kodi.call("Player.GetProperties", playerid=1, properties=["position"])["position"] == 1
+                assert size() == 2
+                kodi.call("Player.PlayPause", playerid=1, play=False)
+                kodi.request("Input.Back")
+            elif exit_action == "stop":
+                kodi.request("Player.Stop", playerid=1)
+            else:
+                kodi.call("Input.Up")
+                kodi.wait_until(lambda: kodi.window() == 12901 and kodi.focused(602))
+                assert not any(kodi.visible(control) for control in (600, 607, 70042))
+                kodi.call("Input.Right")
+                kodi.wait_until(lambda: kodi.focused(603))
+                kodi.request("Input.Select")
+            assert kodi.wait_for("Player.OnStop")["end"] is False
+            kodi.wait_until(lambda: not kodi.call("Player.GetActivePlayers") and size() == 0)
+            kodi.wait_until(lambda: kodi.window() == 10000)
+        print("Remote video queue advanced fullscreen and cleared on paused Back, remote and OSD Stop.")
+
+
 def recovery_check(userdata, port, phase):
     root = userdata / "appliance"
     library = root / "library"
@@ -3125,6 +3175,7 @@ if __name__ == "__main__":
     parser.add_argument("userdata", type=Path, help="userdata folder of an isolated Kodi profile")
     parser.add_argument("--port", type=int, default=19090)
     parser.add_argument("--language-phase", choices=["first", "restart", "second-profile"])
+    parser.add_argument("--video-queue", action="store_true")
     parser.add_argument("--recovery-phase", choices=["first", "restart"])
     parser.add_argument("--library-phase", choices=["first", "restart"])
     parser.add_argument("--home-phase", choices=["first", "restart"])
@@ -3146,6 +3197,8 @@ if __name__ == "__main__":
     userdata = args.userdata.resolve(strict=True)
     if args.language_phase:
         language_check(userdata, args.port, args.language_phase)
+    elif args.video_queue:
+        video_queue_check(userdata, args.port)
     elif args.recovery_phase:
         recovery_check(userdata, args.port, args.recovery_phase)
     elif args.library_phase:
