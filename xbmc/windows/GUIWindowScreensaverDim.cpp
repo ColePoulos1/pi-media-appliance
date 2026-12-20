@@ -16,6 +16,8 @@
 #include "application/ApplicationPowerHandling.h"
 #include "guilib/GUIImage.h"
 #include "guilib/GUITexture.h"
+#include "settings/Settings.h"
+#include "settings/SettingsComponent.h"
 #include "utils/ColorUtils.h"
 #include "windowing/GraphicContext.h"
 
@@ -32,7 +34,12 @@ void CGUIWindowScreensaverDim::OnInitWindow()
   const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
   m_slides = {};
   if (power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black")
-    m_slides.Start("/storage/Slideshow", std::chrono::steady_clock::now());
+  {
+    const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+    const int minutes = settings->GetInt(KODI::APPLIANCE::Slideshow::DURATION_SETTING);
+    m_slides.Start("/storage/Slideshow", std::chrono::steady_clock::now(),
+                   std::chrono::minutes(minutes > 0 ? minutes : 5));
+  }
   ShowSlide();
 }
 
@@ -45,9 +52,17 @@ void CGUIWindowScreensaverDim::ShowSlide()
     image->SetVisible(!m_slides.Current().empty());
     image->SetFileName(m_slides.Current(), false, false);
   }
+  const bool gradient = power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black" &&
+                        (!image || m_slides.Current().empty());
   if (auto* background = GetControl(1))
-    background->SetVisible(power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black" &&
-                           (!image || m_slides.Current().empty()));
+    background->SetVisible(gradient);
+  m_logo.reset();
+  if (auto* logo = GetControl(3))
+  {
+    logo->SetVisible(gradient);
+    if (gradient)
+      m_logo.emplace(std::chrono::steady_clock::now());
+  }
 }
 
 void CGUIWindowScreensaverDim::UpdateVisibility()
@@ -85,6 +100,12 @@ void CGUIWindowScreensaverDim::Process(unsigned int currentTime, CDirtyRegionLis
 {
   if (m_newDimLevel != m_dimLevel && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
     m_dimLevel = m_newDimLevel;
+  if (auto* logo = GetControl(3); logo && m_logo && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
+  {
+    const float opacity = m_logo->Opacity(std::chrono::steady_clock::now());
+    logo->SetPosition(m_logo->Left(logo->GetWidth()), m_logo->Top());
+    logo->SetColorDiffuse(UTILS::COLOR::ChangeOpacity(0xA6FFFFFF, opacity));
+  }
   CGUIDialog::Process(currentTime, dirtyregions);
   if (!m_slides.Current().empty() && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
   {

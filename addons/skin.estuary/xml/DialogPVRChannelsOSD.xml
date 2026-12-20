@@ -33,7 +33,7 @@
 				<control type="scrollbar" id="60">
 					<left>970</left>
 					<top>list_top_offset</top>
-					<width>12</width>
+					<width>6</width>
 					<bottom>list_bottom</bottom>
 					<onleft>11</onleft>
 					<onright>NextChannelGroup</onright>

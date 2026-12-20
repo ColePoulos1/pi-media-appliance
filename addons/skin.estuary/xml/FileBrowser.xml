@@ -16,54 +16,50 @@
 				<param name="header_label" value="" />
 				<param name="header_id" value="411" />
 			</include>
-			<control type="grouplist" id="9000">
-				<left>990</left>
-				<top>85</top>
-				<width>400</width>
-				<height>400</height>
-				<itemgap>dialogbuttons_itemgap</itemgap>
-				<orientation>vertical</orientation>
+			<control type="image">
+				<left>20</left>
+				<top>86</top>
+				<width>842</width>
+				<height>76</height>
+				<texture border="35" colordiffuse="20000000">appliance/round.png</texture>
+			</control>
+			<control type="label" id="412">
+				<left>50</left>
+				<top>86</top>
+				<width>782</width>
+				<height>76</height>
+				<haspath>true</haspath>
+				<aligny>center</aligny>
+			</control>
+			<control type="button" id="413">
+				<left>878</left>
+				<top>86</top>
+				<width>396</width>
+				<height>76</height>
+				<include>ApplianceButton</include>
+				<font>font25_title</font>
+				<align>center</align>
+				<textoffsetx>24</textoffsetx>
+				<label>$LOCALIZE[186]</label>
 				<onleft>450</onleft>
 				<onright>450</onright>
-				<onup>9000</onup>
-				<ondown>9000</ondown>
-				<include content="DefaultDialogButton">
-					<param name="id" value="413" />
-					<param name="label" value="$LOCALIZE[186]" />
-				</include>
-				<include content="DefaultDialogButton">
-					<param name="id" value="415" />
-					<param name="label" value="$LOCALIZE[119]" />
-					<param name="visible" value="Control.IsEnabled(415)" />
-				</include>
-				<include content="DefaultDialogButton">
-					<param name="id" value="416" />
-					<param name="label" value="$LOCALIZE[749]" />
-					<param name="visible" value="Control.IsEnabled(416)" />
-				</include>
-			</control>
-			<control type="image">
-				<left>1010</left>
-				<top>420</top>
-				<width>260</width>
-				<height>380</height>
-				<aspectratio aligny="bottom">keep</aspectratio>
-				<bordertexture colordiffuse="border_alpha">colors/black.png</bordertexture>
-				<bordersize>4</bordersize>
-				<texture border="4" background="true">$INFO[ListItem.Icon]</texture>
+				<onup>450</onup>
+				<ondown>450</ondown>
 			</control>
 			<control type="panel" id="450">
 				<left>20</left>
-				<top>100</top>
-				<width>940</width>
-				<height>700</height>
-				<onleft>9000</onleft>
-				<onright>60</onright>
+				<top>178</top>
+				<width>1230</width>
+				<height>560</height>
+				<onleft>413</onleft>
+				<onright>413</onright>
+				<onup condition="Control.IsEnabled(413)">413</onup>
 				<onup>450</onup>
+				<ondown condition="Control.IsEnabled(415) | Control.IsEnabled(416)">9000</ondown>
 				<ondown>450</ondown>
 				<pagecontrol>60</pagecontrol>
 				<scrolltime>200</scrolltime>
-				<itemlayout height="70" width="940">
+				<itemlayout height="70" width="1230">
 					<include>ApplianceListRow</include>
 					<control type="image">
 						<left>10</left>
@@ -82,7 +78,7 @@
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 				</itemlayout>
-				<focusedlayout height="70" width="940">
+				<focusedlayout height="70" width="1230">
 					<include>ApplianceListFocus</include>
 					<control type="image">
 						<left>10</left>
@@ -105,16 +101,18 @@
 			</control>
 			<control type="panel" id="451">
 				<left>20</left>
-				<top>100</top>
-				<width>940</width>
-				<height>700</height>
-				<onleft>9000</onleft>
-				<onright>60</onright>
+				<top>178</top>
+				<width>1230</width>
+				<height>560</height>
+				<onleft>413</onleft>
+				<onright>413</onright>
+				<onup condition="Control.IsEnabled(413)">413</onup>
 				<onup>451</onup>
+				<ondown condition="Control.IsEnabled(415) | Control.IsEnabled(416)">9000</ondown>
 				<ondown>451</ondown>
 				<pagecontrol>60</pagecontrol>
 				<scrolltime>200</scrolltime>
-				<itemlayout height="70" width="940">
+				<itemlayout height="70" width="1230">
 					<include>ApplianceListRow</include>
 					<control type="image">
 						<left>10</left>
@@ -133,7 +131,7 @@
 						<label>$INFO[ListItem.Label]</label>
 					</control>
 				</itemlayout>
-				<focusedlayout height="70" width="940">
+				<focusedlayout height="70" width="1230">
 					<include>ApplianceListFocus</include>
 					<control type="image">
 						<left>10</left>
@@ -155,43 +153,42 @@
 				</focusedlayout>
 			</control>
 			<control type="scrollbar" id="60">
-				<left>965</left>
-				<top>100</top>
-				<width>12</width>
-				<height>698</height>
-				<onleft>450</onleft>
-				<onright>9000</onright>
-				<orientation>vertical</orientation>
+				<left>1266</left>
+				<top>178</top>
+				<width>6</width>
+				<height>560</height>
 			</control>
-			<control type="label" id="412">
-				<description>Path label</description>
-				<left>25</left>
-				<bottom>10</bottom>
-				<width>595</width>
-				<height>30</height>
-				<haspath>true</haspath>
-				<font>font12</font>
-				<aligny>bottom</aligny>
-				<textcolor>grey</textcolor>
+			<control type="grouplist" id="9000">
+				<left>24</left>
+				<top>750</top>
+				<width>680</width>
+				<height>80</height>
+				<itemgap>dialogbuttons_itemgap</itemgap>
+				<orientation>horizontal</orientation>
+				<onup>450</onup>
+				<ondown>450</ondown>
+				<include content="DefaultDialogButton">
+					<param name="id" value="415" />
+					<param name="label" value="$LOCALIZE[119]" />
+					<param name="visible" value="Control.IsEnabled(415)" />
+				</include>
+				<include content="DefaultDialogButton">
+					<param name="id" value="416" />
+					<param name="label" value="$LOCALIZE[749]" />
+					<param name="visible" value="Control.IsEnabled(416)" />
+				</include>
 			</control>
 			<control type="label">
-				<left>0</left>
-				<bottom>10</bottom>
-				<width>1270</width>
-				<height>30</height>
+				<right>30</right>
+				<top>750</top>
+				<width>560</width>
+				<height>80</height>
 				<align>right</align>
-				<aligny>bottom</aligny>
+				<aligny>center</aligny>
 				<textcolor>grey</textcolor>
 				<font>font12</font>
 				<label>$VAR[FileBrowserSelectLabel]</label>
 			</control>
 		</control>
-		<include content="UpDownArrows">
-			<param name="container_id" value="450" />
-			<param name="posx" value="830" />
-			<param name="up_posy" value="50" />
-			<param name="down_posy" value="980" />
-			<param name="visible" value="!System.HasActiveModalDialog" />
-		</include>
 	</controls>
 </window>

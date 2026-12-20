@@ -52,6 +52,8 @@ private:
   void ShowHomeFeed();
   void RestoreBrowseFocus();
   void ShowTitles();
+  void DecorateCards(const CFileItemList& cards);
+  void PrefetchGrid(bool retry);
   void BindShelf(int control, const CFileItemList& cards);
   void BindCatalogShelf(int control);
   void AddCatalogCards(const CVariant& rows, CFileItemList& cards, std::set<std::string>& keys,
@@ -77,11 +79,13 @@ private:
   CFileItemPtr m_shareToggle;
   std::chrono::steady_clock::time_point m_shareCheck{};
   bool OpenMediaFolders();
-  bool MatchUnmatched(const std::string& folder, const std::string& path);
+  bool MatchFile(const std::string& folder,
+                 const std::string& path,
+                 const CFileItem* previous = nullptr);
   bool BrowseUnmatched(const std::string& folder, const CVariant& unmatched);
   void ScanMediaFolder(std::string folder);
-  void RefreshData(int showId, const std::string& movieKey = {});
-  void StartImport(std::vector<std::string> folders, bool refresh, int showId,
+  void RefreshData(int showId, const CFileItem* item = nullptr);
+  void StartImport(const std::string& folder, int showId,
                    const std::string& movieKey);
 
   CFileItemList m_titles;
@@ -93,7 +97,10 @@ private:
   size_t m_nextShelf{0};
   bool m_feedFailed{false};
   std::chrono::steady_clock::time_point m_feedExpiry{};
+  CVariant m_pendingShelf;
   CVariant m_catalogGrid;
+  std::set<std::string> m_gridKeys;
+  int m_emptyPages{0};
   CVariant m_catalogShow;
   CVariant m_catalogSeason;
   std::shared_ptr<std::atomic_bool> m_catalogRequest;

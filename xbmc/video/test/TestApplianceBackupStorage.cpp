@@ -6,7 +6,12 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "URL.h"
+#include "filesystem/Directory.h"
+#include "filesystem/File.h"
+#include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
+#include "utils/Variant.h"
 #include "utils/Digest.h"
 #include "video/ApplianceBackupStorage.h"
 
@@ -62,11 +67,57 @@ protected:
 
   void TearDown() override
   {
+    XFILE::READ_ONLY_MEDIA::SetFolders(profile.u8string(), CVariant{});
     connection.reset();
     CSpecialProtocol::SetMasterProfilePath(original);
     fs::remove_all(root);
   }
 };
+
+TEST_F(TestApplianceBackupStorage, MediaFoldersBlockMutationsAndBackupOverlap)
+{
+  using namespace XFILE;
+  const auto media = fs::path(folder) / "movie.mkv";
+  const auto target = (root / "elsewhere.mkv").u8string();
+  std::ofstream(media) << "unchanged";
+  std::ofstream(target) << "other";
+  CVariant folders;
+  folders[folder] = true;
+  folders["smb://nas/Movies/"] = true;
+  folders["nfs://nas/export/Shows/"] = true;
+  READ_ONLY_MEDIA::SetFolders(profile.u8string(), folders);
+
+  CFile file;
+  EXPECT_TRUE(file.Open(media.u8string()));
+  file.Close();
+  EXPECT_FALSE(file.OpenForWrite(media.u8string(), true));
+  EXPECT_FALSE(CFile::Copy(target, media.u8string()));
+  EXPECT_FALSE(CFile::Delete(media.u8string()));
+  EXPECT_FALSE(CFile::Rename(media.u8string(), target));
+  EXPECT_FALSE(CFile::Rename(target, media.u8string()));
+  EXPECT_FALSE(CDirectory::Create(folder + "/subdir"));
+  EXPECT_FALSE(CDirectory::RemoveRecursive(root.u8string()));
+  EXPECT_FALSE(ValidFolder(folder));
+  EXPECT_FALSE(Create(folder));
+  EXPECT_FALSE(ValidFolder(folder + "/nested/"));
+  EXPECT_TRUE(ValidFolder(folder + "-other"));
+  EXPECT_EQ("unchanged", Read(media));
+  EXPECT_EQ("other", Read(target));
+#ifndef TARGET_WINDOWS
+  fs::create_symlink(target, fs::path(folder) / "link-out");
+  EXPECT_FALSE(CFile::Delete(folder + "/link-out"));
+  fs::create_directory_symlink(folder, root / "link");
+  EXPECT_FALSE(file.OpenForWrite((root / "link/new").u8string(), true));
+#endif
+  EXPECT_FALSE(ValidFolder("smb://NAS/MOVIES/Backups/"));
+  EXPECT_TRUE(READ_ONLY_MEDIA::Protected(CURL("smb://viewer@NAS:445/movies/clip.mkv")));
+  EXPECT_TRUE(READ_ONLY_MEDIA::Protected(CURL("smb://nas/other/%2e%2e/Movies/new")));
+  EXPECT_TRUE(READ_ONLY_MEDIA::Protected(CURL("nfs://NAS/export/Shows/clip.mkv")));
+  EXPECT_FALSE(READ_ONLY_MEDIA::Protected(CURL("nfs://nas/export/shows/clip.mkv")));
+  EXPECT_TRUE(ValidFolder("smb://nas/Movies-old/"));
+  READ_ONLY_MEDIA::SetFolders(profile.u8string(), CVariant{});
+  EXPECT_TRUE(ValidFolder(folder));
+}
 
 TEST_F(TestApplianceBackupStorage, RestoresCommittedWALAndReplacesOnlyManagedDataOnRestart)
 {

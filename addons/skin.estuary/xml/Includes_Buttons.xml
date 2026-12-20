@@ -91,7 +91,7 @@
 	</include>
 	<include name="DefaultDialogButton">
 		<param name="width">300</param>
-		<param name="height">100</param>
+		<param name="height">80</param>
 		<param name="wrapmultiline">false</param>
 		<param name="font">font25_title</param>
 		<param name="onclick"></param>
@@ -99,7 +99,7 @@
 		<param name="enable">true</param>
 		<definition>
 			<control type="button" id="$PARAM[id]">
-				<width min="166" max="300">$PARAM[width]</width>
+				<width min="216" max="300">$PARAM[width]</width>
 				<height>$PARAM[height]</height>
 				<label>$PARAM[label]</label>
 				<font>$PARAM[font]</font>
@@ -116,7 +116,7 @@
 	</include>
 	<include name="DialogToggleButton">
 		<param name="width">300</param>
-		<param name="height">100</param>
+		<param name="height">80</param>
 		<param name="wrapmultiline">false</param>
 		<param name="font">font25_title</param>
 		<param name="onclick"></param>
@@ -135,20 +135,19 @@
 				<align>center</align>
 				<aligny>center</aligny>
 				<include>ApplianceDialogButtonBackground</include>
-				<alttexturefocus border="49">appliance/panel.png</alttexturefocus>
-				<alttexturenofocus border="49" colordiffuse="50FFFFFF">appliance/panel.png</alttexturenofocus>
+				<alttexturefocus border="35">appliance/round.png</alttexturefocus>
+				<alttexturenofocus border="35" colordiffuse="50FFFFFF">appliance/round.png</alttexturenofocus>
 				<usealttexture>$PARAM[usealttexture]</usealttexture>
 				<visible>$PARAM[visible]</visible>
 				<enable>$PARAM[enable]</enable>
 			</control>
 		</definition>
 	</include>
-	<!-- Kodi expands textures to at least the sum of their borders. Keep the
-	     vertical pair within 100px so the background stays centered on the label. -->
+	<!-- Keep the corner slices inside even the shorter dialog actions. -->
 	<include name="ApplianceDialogButtonBackground">
 		<focusedcolor>FF0C211E</focusedcolor>
-		<texturefocus border="49">appliance/panel.png</texturefocus>
-		<texturenofocus border="49" colordiffuse="20FFFFFF">appliance/panel.png</texturenofocus>
+		<texturefocus border="35">appliance/round.png</texturefocus>
+		<texturenofocus border="35" colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
 	</include>
 	<include name="ApplianceDialogAction">
 		<focusedcolor>FF0C211E</focusedcolor>

@@ -13,6 +13,7 @@
 #include "XBDateTime.h"
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
+#include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/Digest.h"
 #include "utils/JSONVariantParser.h"
@@ -319,7 +320,8 @@ bool Enumerate(const std::string& folder, std::vector<std::string>& names)
 bool ValidFolder(const std::string& folder)
 {
   const CURL url(folder);
-  if (folder.empty() || !url.GetUserName().empty() || !url.GetPassWord().empty() ||
+  if (folder.empty() || XFILE::READ_ONLY_MEDIA::Protected(URIUtils::SubstitutePath(url), true) ||
+      !url.GetUserName().empty() || !url.GetPassWord().empty() ||
       !url.GetDomain().empty() || !url.GetOptions().empty() || !url.GetProtocolOptions().empty())
     return false;
   if (url.IsProtocol("smb") || url.IsProtocol("nfs"))

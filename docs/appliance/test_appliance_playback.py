@@ -887,6 +887,9 @@ def home_check(userdata, port, phase):
             '900000004</uniqueid></movie>', encoding="utf-8")
         shutil.copyfile(media, duplicate)
         shutil.copyfile(media, unmatched)
+        # Ten titles overflow the nine slots on Home, making Sort available.
+        for number in range(7):
+            (folder / f"Z Extra {number}.mkv").touch()
         series = folder / "Fixture Show"
         series.mkdir()
         (series / "tvshow.nfo").write_text(
@@ -956,6 +959,7 @@ def home_check(userdata, port, phase):
             kodi.navigate("Down", lambda: kodi.label() == folder.name)
             press()
             kodi.wait_until(lambda: str(folder) in kodi.label("Control.GetLabel(412)"))
+            assert kodi.label("Control.GetLabel(413)") == "Designate Media Folder"
             kodi.call("Input.Left")
             press(413)
             kodi.wait_for("VideoLibrary.OnScanFinished", 20)
@@ -1090,7 +1094,7 @@ def home_check(userdata, port, phase):
                           lastplayed="2026-01-01 12:00:00")
                 kodi.wait_until(lambda: kodi.visible(126))
                 kodi.navigate("Down", lambda: kodi.focused(26))
-                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "4")
+                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "9")
                 assert kodi.label("Container(26).ListItem.Label") == title
                 kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "See More")
                 press(26)
@@ -1111,7 +1115,7 @@ def home_check(userdata, port, phase):
                 press(window=10000)
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(20))
-                assert kodi.label("Container(20).NumItems") == "3"
+                assert kodi.label("Container(20).NumItems") == "10"
                 assert kodi.label("Container(20).ListItem.Label") == "Fixture Show"
                 kodi.call("VideoLibrary.SetEpisodeDetails", episodeid=recent, lastplayed="",
                           playcount=0)
@@ -1148,18 +1152,30 @@ def home_check(userdata, port, phase):
                 assert kodi.label("Container(20).ListItem.Property(ApplianceDownloaded)") == "true"
                 press(20, 12003)
                 assert kodi.visible(14) and not kodi.visible(15)
-                # Refresh also works offline. Move a local copy between scans
-                # and check that the old path disappears without losing the title.
+                # Offline refresh can reassign an indexed file to a library title.
+                # Cancelling it must leave every copy unchanged.
+                before = row.read_bytes()
+                kodi.navigate("Right", lambda: kodi.focused(19))
+                press(19, 12000)
+                kodi.wait_until(lambda: kodi.label().startswith("Match Title"))
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.window() == 10000)
+                assert row.read_bytes() == before
+                kodi.wait_until(result_focused)
                 replacement = folder / "Replacement (2026) {tmdb-900000004}.mkv"
                 duplicate.rename(replacement)
-                kodi.navigate("Right", lambda: kodi.focused(19))
-                press(19, 10000)
+                media_folders()
+                kodi.navigate("Down", lambda: folder.name in kodi.label())
+                press()
+                kodi.wait_until(lambda: kodi.label() == "Rescan Folder")
+                press(window=10000)
                 kodi.wait_until(lambda: str(replacement) in row.read_text() and
                                 str(duplicate) not in row.read_text())
-                kodi.wait_until(lambda: kodi.focused(20) and
-                                not kodi.label("Window.Property(ApplianceImport)"))
+                kodi.wait_until(lambda: not kodi.label("Window.Property(ApplianceImport)"))
                 assert movies()[0]["movieid"] == movie["movieid"]
                 replacement.rename(duplicate)
+                kodi.navigate("Left", lambda: kodi.focused(11))
+                kodi.navigate("Down", result_focused)
                 press(20, 12003)
                 press(8)
                 player = kodi.start()
@@ -1406,6 +1422,33 @@ def smb_folder_check(userdata, port):
             select(10000)
             folders()
             select(10126)
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(413)") == "Designate Media Folder")
+            kodi.call("Input.Right")
+            kodi.wait_until(lambda: kodi.focused(450))
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label() == "Add Folder")
+            assert not (userdata / "appliance/folders.json").exists()
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label() == "Media Folders")
+            kodi.navigate("Down", lambda: kodi.label() == "Backup")
+            select()
+            kodi.wait_until(lambda: kodi.label() == "Backup Folder")
+            select(10126)
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(413)") == "Designate Backup Folder")
+            kodi.navigate("Down", lambda: kodi.label() == source)
+            select()
+            kodi.wait_until(lambda: source in kodi.label("Control.GetLabel(412)"))
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label() == source)
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label() == "Backup Folder")
+            assert not (userdata / "appliance/backup.json").exists()
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.label() == "Backup")
+            kodi.navigate("Up", lambda: kodi.label() == "Media Folders")
+            select()
+            kodi.wait_until(lambda: kodi.label() == "Add Folder")
+            select(10126)
             kodi.navigate("Down", lambda: kodi.label() == source)
             select()
             kodi.wait_until(lambda: source in kodi.label("Control.GetLabel(412)"))
@@ -1413,7 +1456,7 @@ def smb_folder_check(userdata, port):
             kodi.wait_until(lambda: kodi.focused(413))
             select()
             # No metadata, history or catalog lookup is needed to browse or play a file.
-            kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "3")
+            kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "2")
             kodi.navigate("Down", lambda: kodi.focused(26))
             kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "Unmatched")
             select()
@@ -1631,15 +1674,36 @@ def screensaver_check(userdata, port):
         kodi.navigate("Down", lambda: kodi.label() == "Screensaver")
         kodi.request("Input.Select")
         kodi.wait_until(lambda: kodi.label() == "Enable Slideshow Folder")
-        kodi.navigate("Down", lambda: kodi.label().startswith("On After"))
+        kodi.navigate("Down", lambda: kodi.label() == "On After")
         assert setting("screensaver.time") == 5
+        assert kodi.label("ListItem.Property(ApplianceValue)") == "5 minutes"
         for value, label in [(15, "15 minutes"), (0, "Never"), (1, "1 minute"), (5, "5 minutes")]:
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label() in ("1 minute", "5 minutes", "15 minutes", "Never"))
             kodi.navigate("Down", lambda: kodi.label() == label)
             kodi.request("Input.Select")
-            kodi.wait_until(lambda: kodi.label().startswith("On After"))
+            kodi.wait_until(lambda: kodi.label() == "On After")
             assert setting("screensaver.time") == value
+            assert kodi.label("ListItem.Property(ApplianceValue)") == label
+        kodi.navigate("Down", lambda: kodi.label() == "Slide Duration")
+        assert setting("appliance.slideduration") == 5
+        assert kodi.label("ListItem.Property(ApplianceValue)") == "5 minutes"
+        for value, label in [(15, "15 minutes"), (60, "1 hour"), (720, "12 hours"),
+                             (1, "1 minute"), (5, "5 minutes")]:
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() != "Slide Duration")
+            kodi.navigate("Down", lambda: kodi.label() == label)
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() == "Slide Duration")
+            assert setting("appliance.slideduration") == value
+            assert setting("screensaver.time") == 5
+            assert kodi.label("ListItem.Property(ApplianceValue)") == label
+        kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.label() == "5 minutes")
+        kodi.navigate("Down", lambda: kodi.label() == "15 minutes")
+        kodi.request("Input.Back")
+        kodi.wait_until(lambda: kodi.label() == "Slide Duration")
+        assert setting("appliance.slideduration") == 5
         kodi.navigate("Down", lambda: kodi.label() == "Preview")
         kodi.request("Input.Select")
         kodi.wait_until(active)
@@ -1832,9 +1896,13 @@ def catalog_check(userdata, port):
                 for i, name in enumerate(("Arrival", "Return"), start=1)]
 
     local_movie = dict(movie, id=900000051, title="Local Movie", poster_path="/fixture.jpg")
+    ambiguous_movies = [{"id": 900000060 + i, "title": "Ambiguous", "release_date": date}
+                        for i, date in enumerate(("1998-01-01", "2024-01-01"))]
+    movie_details = []
     local_show = dict(show, id=900000052, name="Local Show", poster_path="/series.jpg")
     local_episodes = [dict(row, id=900000053 + i) for i, row in enumerate(episodes)]
     lookups = Counter()
+    page_requests = Counter()
     movie_attempts = []
     bulk_ids = range(900010000, 900010249)
 
@@ -1865,16 +1933,30 @@ def catalog_check(userdata, port):
                     assert params["sort_by"] == ["popularity.desc"]
                     cards.extend({"id": 900002000 + i, "title": f"Popular {i}",
                                   "original_language": "en"} for i in range(1, 20))
+                if feed == 25:
+                    # Two sparse pages with one duplicate make exactly nine real
+                    # titles. The last one fits in place of the section link.
+                    if page == 2:
+                        cards[1] = dict(card, id=card["id"] - 1)
+                    cards.extend(dict(card, id=900003000 + i, name=f"Last show {i}")
+                                 for i in range(4 * page - 3, 4 * page + 1))
+                if feed == 40:
+                    cards.extend(dict(card, id=900004000 + page * 100 + i, name=f"Show {page}.{i}")
+                                 for i in range(1, 20))
+                    page_requests[page] += 1
                 if feed == 35:
                     cards.clear()
                     self.server.empty_requested.set()
-                response = {"page": page, "total_pages": 2 if feed == 40 else 1, "results": cards}
+                response = {"page": page, "total_pages": {25: 2, 40: 3}.get(feed, 1),
+                            "results": cards}
             elif url.path.startswith("/3/movie/90001"):
                 identifier = int(url.path.rsplit("/", 1)[1])
                 assert identifier in bulk_ids
                 response = {"id": identifier, "title": f"Bulk Movie {identifier}"}
             elif url.path == "/3/search/movie":
-                if params["query"] == ["local movie"]:
+                if params["query"] == ["release alias"]:
+                    response = {"results": []}
+                elif params["query"] == ["local movie"]:
                     assert params["primary_release_year"] == ["2026"], params
                     movie_attempts.append(monotonic())
                     if len(movie_attempts) == 1:
@@ -1884,7 +1966,10 @@ def catalog_check(userdata, port):
                     response = {"results": [local_movie, dict(local_movie, id=1, release_date="2000-01-01")]}
                 else:
                     assert params["query"] == ["ambiguous"], params
-                    response = {"results": [{"id": i, "title": "Ambiguous"} for i in (2, 3)]}
+                    response = {"results": ambiguous_movies}
+            elif url.path in ("/3/movie/900000060", "/3/movie/900000061"):
+                movie_details.append(url.path)
+                response = ambiguous_movies[int(url.path[-1])]
             elif url.path == "/3/search/tv":
                 assert params["query"] == ["local show"], params
                 lookups["show"] += 1
@@ -1894,7 +1979,9 @@ def catalog_check(userdata, port):
                 response = {"episodes": local_episodes}
             elif url.path == "/3/search/multi":
                 query, = params["query"]
-                if query == "stale":
+                if query.lower() == "ambiguous":
+                    response = {"results": []}
+                elif query == "stale":
                     self.server.started.set()
                     assert self.server.release.wait(5)
                     response = {"results": [dict(movie, title="Stale Catalog Movie")]}
@@ -1937,11 +2024,11 @@ def catalog_check(userdata, port):
         def focus_title(label):
             kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == label)
 
-        def see_more(control):
+        def see_more(control, action="Select"):
             item = f"Container({control}).ListItem"
             kodi.navigate("Right", lambda: kodi.label(item + ".Label") == "See More")
             assert kodi.label(item + ".Property(appliance.more)") == "true"
-            kodi.request("Input.Select")
+            kodi.request("Input." + action)
 
         def card_action(label):
             kodi.request("Input.ContextMenu")
@@ -1959,7 +2046,7 @@ def catalog_check(userdata, port):
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             provider.release.set()
-            kodi.wait_until(lambda: kodi.label("Container(28).NumItems") == "2")
+            kodi.wait_until(lambda: kodi.label("Container(28).NumItems") == "1")
             assert kodi.focused(11)
             assert not kodi.label("Window.Property(ApplianceQuery)")
             assert kodi.label("Control.GetLabel(11)") == "Search"
@@ -1971,22 +2058,23 @@ def catalog_check(userdata, port):
                 assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
                 if control == 24:
                     assert kodi.label("Container(24).NumItems") == "9"
-                    see_more(24)
+                    see_more(24, "Right")
                     kodi.wait_until(lambda: kodi.focused(20))
                     assert kodi.label("Container(20).NumItems") == "20"
                     # A 20-title catalog spans three visible rows in the compact grid.
                     assert kodi.label("Container(20).NumPages") == "1"
+                    assert not kodi.visible(49)
                     kodi.call("Input.Back")
                     kodi.wait_until(lambda: kodi.focused(24))
+            assert kodi.label("Container(25).NumItems") == "9"
+            kodi.navigate("Right", lambda: kodi.label("Container(25).ListItem.Label") == "Last show 8")
+            kodi.call("Input.Right")
+            assert kodi.focused(25)
             assert not kodi.visible(126)
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(28))
-            see_more(28)
-            kodi.wait_until(lambda: kodi.focused(20))
-            assert kodi.label("Container(20).NumItems") == "1"
-            assert kodi.label("Control.GetLabel(15)") == "Trending"
-            kodi.call("Input.Back")
-            kodi.wait_until(lambda: kodi.focused(28))
+            assert kodi.label("Container(28).ListItem.Label") == "Catalog Movie"
+            kodi.wait_until(lambda: kodi.visible(48))
 
             # Scroll past an empty genre, open the final shelf and page within it.
             for control in (33, 34, 36, 37, 38, 39, 40):
@@ -1998,40 +2086,40 @@ def catalog_check(userdata, port):
             see_more(40)
             kodi.wait_until(lambda: kodi.focused(20))
             assert kodi.label("Container(20).ListItem.Label") == "Shelf 40 page 1"
-            see_more(20)
-            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Shelf 40 page 2")
-            assert kodi.label("Container(20).NumItems") == "2"
+            # Fetch beyond the first screen immediately. The next Down starts
+            # another page without stealing focus or requiring a paging card.
+            kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "40")
+            kodi.wait_until(lambda: kodi.visible(49))
+            assert page_requests[3] == 0
+            kodi.call("Input.Down")
+            kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "60")
+            assert kodi.label("Container(20).ListItem.Label") == "Show 1.9"
+            assert [page_requests[p] for p in (1, 2, 3)] == [1, 1, 1]
+            kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Label") == "Show 3.14")
+            kodi.call("Input.Down")
+            assert kodi.label("Container(20).ListItem.Label") == "Show 3.14"
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.focused(40))
             assert kodi.label("Container(40).ListItem.Label") == "See More"
             kodi.wait_until(lambda: kodi.visible(145))
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(45))
-            assert kodi.label("Container(45).NumItems") == "2"
-            see_more(45)
-            kodi.wait_until(lambda: kodi.focused(20))
-            assert kodi.label("Control.GetLabel(15)") == "Anime Shows"
-            assert kodi.label("Container(20).NumItems") == "1"
-            assert kodi.label("Container(20).ListItem.Label") == "Catalog Show"
+            assert kodi.label("Container(45).NumItems") == "1"
+            assert kodi.label("Container(45).ListItem.Label") == "Catalog Show"
             card_action("Save")
-            kodi.call("Input.Back")
-            kodi.wait_until(lambda: kodi.focused(45))
-            kodi.wait_until(lambda: kodi.visible(112) and kodi.label("Container(12).NumItems") == "2")
+            kodi.wait_until(lambda: kodi.visible(112) and kodi.label("Container(12).NumItems") == "1")
             kodi.navigate("Up", lambda: kodi.focused(12))
-            see_more(12)
-            kodi.wait_until(lambda: kodi.focused(20))
-            assert kodi.label("Container(20).ListItem.Label") == "Catalog Show"
-            kodi.call("Input.Back")
-            kodi.wait_until(lambda: kodi.focused(12))
+            assert kodi.label("Container(12).ListItem.Label") == "Catalog Show"
             kodi.navigate("Up", lambda: kodi.focused(11))
 
             search("Catalog")
             kodi.wait_until(lambda: kodi.focused(20))
             assert kodi.label("Control.GetLabel(11)") == "Search"
             assert kodi.label("Control.GetLabel(15)") == "Search Results"
-            assert kodi.label("Container(20).NumItems") == "3"
-            see_more(20)
-            kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "Another Catalog Movie")
+            kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "3")
+            assert kodi.label("Container(20).ListItem.Label") == "Catalog Movie"
+            assert not kodi.visible(49)
+            focus_title("Another Catalog Movie")
             assert kodi.label("Control.GetLabel(11)") == "Search"
             assert kodi.label("Control.GetLabel(15)") == "Search Results"
             assert kodi.label("Container(20).NumItems") == "3"
@@ -2092,7 +2180,7 @@ def catalog_check(userdata, port):
                 assert kodi.label("Container(20).ListItem.PercentPlayed") == "13", label
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
-            assert kodi.label("Container(12).NumItems") == "2"
+            assert kodi.label("Container(12).NumItems") == "1"
             assert kodi.label("Control.GetLabel(11)") == "Search"
             kodi.navigate("Down", lambda: kodi.focused(12))
             kodi.navigate("Left", lambda: kodi.label("Container(12).ListItem.Label") == "Catalog Show")
@@ -2140,7 +2228,8 @@ def catalog_check(userdata, port):
             folder = userdata.parent / "Catalog Fixture Files"
             season = folder / "Local Show" / "Season 01"
             season.mkdir(parents=True)
-            film = folder / "Local.Movie.2026.1080p.mkv"
+            film = folder / "Local Movie (2026)" / "Release.Alias.1080p.mkv"
+            film.parent.mkdir()
             ambiguous = folder / "Ambiguous.mkv"
             # 250 matched movies, an ambiguous title and two episodes.
             for identifier in bulk_ids:
@@ -2178,6 +2267,54 @@ def catalog_check(userdata, port):
             for row in local_episodes:
                 entry = json.loads((root / "index" / f"episode-tmdb-{row['id']}.json").read_text())
                 assert entry["seriesId"] == "tmdb:900000052" and len(entry["local"]) == 1
+            # Refresh must work without contacting the media folder. A full scan
+            # would import this new file and overwrite the other copy records.
+            sentinel = folder / "Unrelated (2026) {tmdb-900000062}.mkv"
+            sentinel.touch()
+            other = root / "index" / "movie-tmdb-900000051.json"
+            unchanged = other.stat().st_mtime_ns
+            kodi.navigate("Left", lambda: kodi.focused(11))
+            search("Ambiguous")
+
+            def refresh_local():
+                kodi.wait_until(lambda: kodi.focused(20) and
+                                kodi.label("Container(20).ListItem.Label") == "Ambiguous")
+                select(12003)
+                kodi.navigate("Right", lambda: kodi.focused(19))
+                select(12000)
+
+            refresh_local()
+            kodi.wait_until(lambda: kodi.label() == "Ambiguous (1998)")
+            kodi.call("Input.Back")
+            kodi.wait_until(lambda: kodi.window() == 10000)
+            assert not movie_details and str(ambiguous) in folders.read_text()
+            refresh_local()
+            kodi.navigate("Down", lambda: kodi.label() == "Ambiguous (2024)")
+            select(10000)
+            kodi.wait_until(lambda: "movie:tmdb:900000061" in folders.read_text())
+            source = json.loads(folders.read_text())[str(folder) + "/"]
+            assert str(ambiguous) not in source["unmatched"]
+            assert source["manual"][str(ambiguous)] == "movie:tmdb:900000061"
+            index = root / "index" / "movie-tmdb-900000061.json"
+            copy, = json.loads(index.read_text())["local"]
+            assert copy["path"] == str(ambiguous) and copy["added"] == unmatched[str(ambiguous)]
+            refresh_local()
+            kodi.wait_until(lambda: kodi.label() == "Refresh Current Match")
+            select(10000)
+            kodi.wait_until(lambda: len(movie_details) == 2 and
+                            not kodi.label("Window.Property(ApplianceImport)"))
+            assert movie_details == ["/3/movie/900000061"] * 2
+            refresh_local()
+            kodi.navigate("Down", lambda: kodi.label().startswith("Match Title"))
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() == "Ambiguous (1998)")
+            select(10000)
+            kodi.wait_until(lambda: "movie:tmdb:900000060" in folders.read_text())
+            assert not json.loads(index.read_text())["local"]
+            reassigned = root / "index" / "movie-tmdb-900000060.json"
+            assert json.loads(reassigned.read_text())["local"] == [copy]
+            assert other.stat().st_mtime_ns == unchanged
+            assert not (root / "index" / "movie-tmdb-900000062.json").exists()
             print("Catalog: shelves, search, saved titles, episode language and local metadata")
         finally:
             provider.release.set()
@@ -2314,7 +2451,7 @@ def watch_status_check(userdata, port):
             kodi.wait_until(lambda: card(13) == series["name"])
             assert card(13, "PercentPlayed") == "20"
             assert card(13, "Property(ApplianceDownloaded)") == "true"
-            assert kodi.label("Container(13).NumItems") == "3"  # Two cards and See more.
+            assert kodi.label("Container(13).NumItems") == "2"
             kodi.navigate("Right", lambda: card(13) == movie["title"])
             assert card(13, "PercentPlayed") == "50"
             assert card(13, "Property(ApplianceDownloaded)") == "true"
@@ -2393,7 +2530,7 @@ def watch_status_check(userdata, port):
 
             focus(27)
             assert card(27) == series["name"]
-            assert kodi.label("Container(27).NumItems") == "2"  # One show and See more.
+            assert kodi.label("Container(27).NumItems") == "1"
             select()
             kodi.wait_until(lambda: kodi.focused(20) and card(20) == "Season 1")
             assert card(20, "Property(ApplianceDownloaded)") == "true"
@@ -2455,7 +2592,7 @@ def watch_status_check(userdata, port):
             kodi.wait_until(lambda: card(12, "Property(ApplianceWatched)") == "true")
             assert card(12, "Property(ApplianceDownloaded)") == "true"
             assert kodi.label("Container(13).NumItems") in ("", "0")
-            assert card(27) == movie["title"] and kodi.label("Container(27).NumItems") == "2"
+            assert card(27) == movie["title"] and kodi.label("Container(27).NumItems") == "1"
             watched_movie = records("Movies")[movie["id"]]
             assert watched_movie["playcount"] == 1 and watched_movie["resume"]["position"] == 0
             select(12003)
@@ -2498,7 +2635,7 @@ def watch_status_check(userdata, port):
             menu_action(1)
             kodi.wait_until(lambda: len(records("Episodes")) == 9)
             assert all(ep["playcount"] == 1 for ep in records("Episodes").values())
-            assert card(27) == series["name"] and kodi.label("Container(27).NumItems") == "2"
+            assert card(27) == series["name"] and kodi.label("Container(27).NumItems") == "1"
             write_json(providers, {"accountMode": "local"})
             focus(11, "Up")
             select(10103)

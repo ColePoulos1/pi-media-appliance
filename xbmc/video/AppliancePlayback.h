@@ -46,6 +46,14 @@ struct LocalEpisode
 };
 std::optional<LocalEpisode> ParseLocalEpisode(const std::string& path, const std::string& folder);
 
+struct LocalTitle
+{
+  std::string name;
+  std::string year;
+};
+//! Clean a filename stem or a series name before searching the catalog.
+LocalTitle ParseLocalTitle(std::string stem);
+
 enum class Tier
 {
   Local,
@@ -243,7 +251,10 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
                                                       const ScanProgress& progress = {});
 CVariant MediaFolders();
 bool RemoveMediaFolder(const std::string& folder);
-bool MatchMediaFile(const std::string& folder, const std::string& path, const Title& title);
+bool MatchMediaFile(const std::string& folder,
+                    const std::string& path,
+                    const Title& title,
+                    const Title& previous = {});
 Profile GetQualityProfile();
 void ApplySelectionSettings(SelectionPreferences& preferences);
 DeviceCapabilities GetPlaybackDevice();

@@ -448,6 +448,9 @@ const CTextureArray& CGUITextureManager::Load(const std::string& strTextureName,
     pTexture = CTexture::LoadFromFile(strPath);
     if (!pTexture)
       return emptyTexture;
+    // The wordmark is drawn at several small, non-integer scales on the TV.
+    if (strTextureName == "special://xbmc/media/vendor_logo.png")
+      pTexture->SetMipmapping();
     width = pTexture->GetWidth();
     height = pTexture->GetHeight();
   }

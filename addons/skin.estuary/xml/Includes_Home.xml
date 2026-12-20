@@ -145,15 +145,15 @@
 				<top>$PARAM[top]</top>
 				<visible>String.IsEqual(ListItem.Property($PARAM[property]),true)</visible>
 				<control type="image">
-					<width>40</width>
-					<height>40</height>
+					<width>28</width>
+					<height>28</height>
 					<texture>appliance/badge.png</texture>
 				</control>
 				<control type="image">
-					<left>7</left>
-					<top>7</top>
-					<width>26</width>
-					<height>26</height>
+					<left>5</left>
+					<top>5</top>
+					<width>18</width>
+					<height>18</height>
 					<texture>$PARAM[icon]</texture>
 				</control>
 			</control>
@@ -161,7 +161,7 @@
 	</include>
 	<include name="ApplianceWatchBadges">
 		<param name="download_x">10</param>
-		<param name="watched_x">174</param>
+		<param name="watched_x">186</param>
 		<param name="top">10</param>
 		<definition>
 			<include content="ApplianceBadge">
@@ -267,7 +267,7 @@
 			<include content="ApplianceCardOverlay">
 				<param name="width" value="160" />
 				<param name="height" value="240" />
-				<param name="watched_x" value="110" />
+				<param name="watched_x" value="122" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
 		</definition>
@@ -308,7 +308,7 @@
 			<include content="ApplianceCardOverlay">
 				<param name="width" value="224" />
 				<param name="height" value="336" />
-				<param name="watched_x" value="174" />
+				<param name="watched_x" value="186" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
 			<control type="label">

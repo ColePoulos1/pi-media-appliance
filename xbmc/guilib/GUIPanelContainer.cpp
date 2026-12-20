@@ -240,6 +240,16 @@ bool CGUIPanelContainer::OnMessage(CGUIMessage& message)
 {
   if (message.GetControlId() == GetID() )
   {
+    if (message.GetMessage() == GUI_MSG_LABEL_ADD && message.GetPointer() && !m_listProvider)
+    {
+      // Append a page without freeing visible textures or resetting the scroller.
+      const auto& items = *static_cast<const CFileItemList*>(message.GetPointer());
+      m_items.insert(m_items.end(), items.begin(), items.end());
+      SetPageControlRange();
+      UpdateScrollByLetter();
+      MarkDirtyRegion();
+      return true;
+    }
     if (message.GetMessage() == GUI_MSG_LABEL_RESET)
     {
       SetCursor(0);

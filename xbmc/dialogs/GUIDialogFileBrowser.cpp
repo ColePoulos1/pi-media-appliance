@@ -137,6 +137,8 @@ bool CGUIDialogFileBrowser::OnMessage(CGUIMessage& message)
   case GUI_MSG_WINDOW_INIT:
     {
       m_bConfirmed = false;
+      if (!m_folderAction.empty())
+        SET_CONTROL_LABEL(CONTROL_OK, m_folderAction);
       m_bFlip = false;
       bool bIsDir = false;
       // this code allows two different selection modes for directories
@@ -196,6 +198,16 @@ bool CGUIDialogFileBrowser::OnMessage(CGUIMessage& message)
       }
       else if (message.GetSenderId() == CONTROL_OK)
       {
+        if (!m_folderAction.empty())
+        {
+          // The action always refers to the open folder, never the highlighted child.
+          if (!CanDesignateFolder())
+            return true;
+          m_selectedPath = m_Directory->GetPath();
+          m_bConfirmed = true;
+          Close();
+          return true;
+        }
         if (m_browsingForFolders == 2)
         {
           int iItem = m_viewControl.GetSelectedItem();
@@ -239,7 +251,7 @@ bool CGUIDialogFileBrowser::OnMessage(CGUIMessage& message)
         Close();
         return true;
       }
-      else if (message.GetSenderId() == CONTROL_NEWFOLDER)
+      else if (message.GetSenderId() == CONTROL_NEWFOLDER && m_browsingForFolders == 2)
       {
         std::string strInput;
         if (CGUIKeyboardFactory::ShowAndGetInput(strInput, CVariant{g_localizeStrings.Get(119)}, false))
@@ -479,6 +491,15 @@ void CGUIDialogFileBrowser::Update(const std::string &strDirectory)
     m_thumbLoader.Load(*m_vecItems);
 }
 
+bool CGUIDialogFileBrowser::CanDesignateFolder() const
+{
+  const CURL url(m_Directory->GetPath());
+  if (url.IsProtocol("smb") || url.IsProtocol("nfs"))
+    return !url.GetHostName().empty() && !url.GetShareName().empty();
+  return !m_Directory->GetPath().empty() &&
+         (url.GetProtocol().empty() || url.IsProtocol("special"));
+}
+
 void CGUIDialogFileBrowser::FrameMove()
 {
   int item = m_viewControl.GetSelectedItem();
@@ -490,7 +511,11 @@ void CGUIDialogFileBrowser::FrameMove()
       m_selectedPath = m_Directory->GetPath();
     else
       m_selectedPath = (*m_vecItems)[item]->GetPath();
-    if (m_selectedPath == "net://")
+    if (!m_folderAction.empty() && m_Directory->GetPath().empty())
+    {
+      SET_CONTROL_LABEL(CONTROL_LABEL_PATH, "Open a folder to select it");
+    }
+    else if (m_selectedPath == "net://")
     {
       SET_CONTROL_LABEL(CONTROL_LABEL_PATH, g_localizeStrings.Get(1032)); // "Add Network Location..."
     }
@@ -501,7 +526,9 @@ void CGUIDialogFileBrowser::FrameMove()
       std::string safePath = url.GetWithoutUserDetails();
       SET_CONTROL_LABEL(CONTROL_LABEL_PATH, safePath);
     }
-    if ((!m_browsingForFolders && (*m_vecItems)[item]->m_bIsFolder) || ((*m_vecItems)[item]->GetPath() == "image://Browse"))
+    if ((!m_folderAction.empty() && !CanDesignateFolder()) ||
+        (!m_browsingForFolders && (*m_vecItems)[item]->m_bIsFolder) ||
+        (*m_vecItems)[item]->GetPath() == "image://Browse")
     {
       CONTROL_DISABLE(CONTROL_OK);
     }
@@ -820,7 +847,11 @@ void CGUIDialogFileBrowser::SetHeading(const std::string &heading)
   SET_CONTROL_LABEL(CONTROL_HEADING_LABEL, heading);
 }
 
-bool CGUIDialogFileBrowser::ShowAndGetSource(std::string &path, bool allowNetworkShares, VECSOURCES* additionalShare /* = NULL */, const std::string& strType /* = "" */)
+bool CGUIDialogFileBrowser::ShowAndGetSource(std::string& path,
+                                             bool allowNetworkShares,
+                                             VECSOURCES* additionalShare,
+                                             const std::string& strType,
+                                             const std::string& folderAction)
 {
   // Technique is
   // 1.  Show Filebrowser with currently defined local, and optionally the network locations.
@@ -874,6 +905,7 @@ bool CGUIDialogFileBrowser::ShowAndGetSource(std::string &path, bool allowNetwor
   browser->m_rootDir.AllowNonLocalSources(false);  // don't allow plug n play shares
   browser->m_browsingForFolders = 1;
   browser->m_addNetworkShareEnabled = allowNetworkShares;
+  browser->m_folderAction = folderAction;
   browser->m_selectedPath = "";
   browser->Open();
   bool confirmed = browser->IsConfirmed();
@@ -899,7 +931,9 @@ void CGUIDialogFileBrowser::OnAddNetworkLocation(std::string path)
   {
     // verify the path by doing a GetDirectory.
     CFileItemList items;
-    if (CDirectory::GetDirectory(path, items, "", DIR_FLAG_NO_FILE_DIRS | DIR_FLAG_ALLOW_PROMPT) || CGUIDialogYesNo::ShowAndGetInput(CVariant{1001}, CVariant{1002}))
+    const bool connected = CDirectory::GetDirectory(
+        path, items, "", DIR_FLAG_NO_FILE_DIRS | DIR_FLAG_ALLOW_PROMPT);
+    if (connected || CGUIDialogYesNo::ShowAndGetInput(CVariant{1001}, CVariant{1002}))
     { // add the network location to the shares list
       CMediaSource share;
       share.strPath = path; //setPath(path);
@@ -909,6 +943,12 @@ void CGUIDialogFileBrowser::OnAddNetworkLocation(std::string path)
       m_shares.push_back(share);
       // add to our location manager...
       CServiceBroker::GetMediaManager().AddNetworkLocation(path);
+      if (connected && !m_folderAction.empty())
+      {
+        m_rootDir.SetSources(m_shares);
+        Update(path);
+        return;
+      }
     }
   }
   m_rootDir.SetSources(m_shares);

@@ -14,17 +14,14 @@
 			<width>1920</width>
 			<height>1080</height>
 			<aspectratio>scale</aspectratio>
+			<!-- GUIImage holds the previous texture until the new photo finishes loading. -->
+			<fadetime>350</fadetime>
 			<texture background="true"></texture>
 		</control>
-		<control type="image">
-			<left>98</left>
-			<top>946</top>
+		<control type="image" id="3">
 			<width>238</width>
 			<height>70</height>
 			<include>ColdiLogo</include>
-			<visible>Control.IsVisible(1) | Control.IsVisible(2)</visible>
-			<animation effect="slide" start="0,0" end="32,-18" time="23000" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>
-			<animation effect="fade" start="40" end="70" time="11000" tween="sine" easing="inout" pulse="true" condition="true">Conditional</animation>
 		</control>
 	</controls>
 </window>

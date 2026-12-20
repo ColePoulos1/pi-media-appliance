@@ -28,12 +28,11 @@
 					<control type="scrollbar" id="50600">
 						<left>20</left>
 						<top>list_top_offset</top>
-						<width>12</width>
+						<width>6</width>
 						<bottom>list_bottom_offset</bottom>
 						<onleft>50</onleft>
 						<onright>50</onright>
 						<orientation>vertical</orientation>
-						<animation effect="zoom" end="50,100" time="300" tween="sine" center="20,0" easing="inout" condition="!Control.HasFocus(50600)">conditional</animation>
 					</control>
 				</control>
 			</control>

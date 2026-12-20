@@ -142,8 +142,9 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
       {
         if (GetProperty("ApplianceCanRefresh").asBoolean())
         {
-          CGUIMessage refresh(GUI_MSG_APPLIANCE_REFRESH, GetID(), 0, 0, 0, m_movieItem);
-          CServiceBroker::GetGUI()->GetWindowManager().SendMessage(refresh, WINDOW_HOME);
+          CGUIMessage refresh(GUI_MSG_APPLIANCE_REFRESH, GetID(), 0, 0, 0,
+                              std::make_shared<CFileItem>(*m_movieItem));
+          CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(refresh, WINDOW_HOME);
           Close();
         }
         return true;
@@ -304,10 +305,9 @@ void CGUIDialogVideoInfo::OnInitWindow()
   if (!title.key.empty())
     m_movieItem->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy(title));
   const bool movie = !title.key.empty() && title.episode.empty();
-  const bool unmatched = title.key.empty() && m_movieItem->GetProperty("ApplianceDownloaded").asBoolean() &&
-                         !m_movieItem->GetProperty("ApplianceEpisodeCard").asBoolean();
-  SetProperty("ApplianceCanRefresh", unmatched || (movie && (!KODI::APPLIANCE::IsLocalOnly() ||
-                                                           !KODI::APPLIANCE::MediaFolders().empty())));
+  const bool unmatched = title.key.empty() && m_movieItem->HasProperty("ApplianceMediaFolder");
+  const bool local = m_movieItem->GetProperty("ApplianceDownloaded").asBoolean();
+  SetProperty("ApplianceCanRefresh", unmatched || (movie && (local || !KODI::APPLIANCE::IsLocalOnly())));
   SetProperty("ApplianceTitle", KODI::APPLIANCE::GetWatchScope(*m_movieItem).has_value());
   SetProperty("ApplianceFavoriteLabel",
               favorite ? g_localizeStrings.Get(KODI::APPLIANCE::FavoriteActionLabel(

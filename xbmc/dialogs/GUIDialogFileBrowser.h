@@ -37,7 +37,11 @@ public:
   static bool ShowAndGetDirectory(const VECSOURCES &shares, const std::string &heading, std::string &path, bool bWriteOnly=false);
   static bool ShowAndGetFile(const VECSOURCES &shares, const std::string &mask, const std::string &heading, std::string &path, bool useThumbs = false, bool useFileDirectories = false);
   static bool ShowAndGetFile(const std::string &directory, const std::string &mask, const std::string &heading, std::string &path, bool useThumbs = false, bool useFileDirectories = false, bool singleList = false);
-  static bool ShowAndGetSource(std::string &path, bool allowNetworkShares, VECSOURCES* additionalShare = NULL, const std::string& strType="");
+  static bool ShowAndGetSource(std::string& path,
+                               bool allowNetworkShares,
+                               VECSOURCES* additionalShare = nullptr,
+                               const std::string& strType = {},
+                               const std::string& folderAction = {});
   static bool ShowAndGetFileList(const VECSOURCES &shares, const std::string &mask, const std::string &heading, std::vector<std::string> &path, bool useThumbs = false, bool useFileDirectories = false);
   static bool ShowAndGetImage(const VECSOURCES &shares, const std::string &heading, std::string &path);
   static bool ShowAndGetImage(const CFileItemList &items, const VECSOURCES &shares, const std::string &heading, std::string &path, bool* flip=NULL, int label=21371);
@@ -69,6 +73,8 @@ protected:
   CFileItemList* m_vecItems;
   CFileItem* m_Directory;
   std::string m_strParentPath;
+  bool CanDesignateFolder() const;
+  std::string m_folderAction;
   std::string m_selectedPath;
   CDirectoryHistory m_history;
   int m_browsingForFolders; // 0 - no, 1 - yes, 2 - yes, only writable

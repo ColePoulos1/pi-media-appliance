@@ -28,6 +28,7 @@
 #include "filesystem/DirectoryCache.h"
 #include "filesystem/DllLibCurl.h"
 #include "filesystem/File.h"
+#include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIKeyboardFactory.h"
@@ -914,13 +915,33 @@ namespace
 std::pair<std::string, std::string> CatalogIdentifier(const std::string& name)
 {
   static const std::regex identifier(
-      R"([\{\[](tmdb|imdb|tvdb|tvmaze)(?:id)?[-=](\w+)[\}\]])", std::regex::icase);
+      R"([\{\[](tmdb|imdb|tvdb|tvmaze)(?:id)?[ :=-]+(\w+)[\}\]])", std::regex::icase);
   std::smatch match;
   if (std::regex_search(name, match, identifier))
     return {StringUtils::ToLower(match[1].str()), match[2].str()};
   return {};
 }
 } // namespace
+
+LocalTitle ParseLocalTitle(std::string stem)
+{
+  if (stem.empty() || stem.size() > 255)
+    return {};
+  // Strip leading release groups before Kodi's greedy bracket cleaner. A
+  // leading tag otherwise swallows the movie when the quality is bracketed too.
+  static const std::regex group(R"(^(?:\[[^\]]+\][ ._-]*)+)");
+  static const std::regex edition(R"(\{edition-[^}]*\})", std::regex::icase);
+  stem = std::regex_replace(stem, group, "");
+  stem = std::regex_replace(stem, edition, "");
+  LocalTitle result;
+  std::string display;
+  CUtil::CleanString(stem + ".mkv", result.name, display, result.year, true);
+  result.name = TitleWords(result.name);
+  result.name = result.name.substr(0, ReleaseSuffix(result.name));
+  static const std::regex cut(R"( (?:directors cut|theatrical cut|final cut|extended edition)$)");
+  result.name = std::regex_replace(result.name, cut, "");
+  return result;
+}
 
 std::optional<LocalEpisode> ParseLocalEpisode(const std::string& path, const std::string& folder)
 {
@@ -1161,7 +1182,9 @@ public:
     CVariant series;
   };
 
-  Match Lookup(const std::string& path, const std::optional<LocalEpisode>& episode)
+  Match Lookup(const std::string& path,
+               const std::optional<LocalEpisode>& episode,
+               bool singleMovieFolder)
   {
     if (!m_enabled)
       return {};
@@ -1189,7 +1212,18 @@ public:
     }
     const auto [provider, id] = CatalogIdentifier(name);
     CVariant result;
-    if (!provider.empty())
+    if (provider == "imdb")
+    {
+      static const std::regex imdb(R"(tt[0-9]{7,10})");
+      if (!std::regex_match(id, imdb))
+        return {};
+      const auto& response = Fetch("/find/" + id + "?external_source=imdb_id");
+      const auto& rows = response[episode ? "tv_results" : "movie_results"];
+      if (!rows.isArray() || rows.size() != 1 || ReadId(rows[0]["id"]) <= 0)
+        return {};
+      result = rows[0];
+    }
+    else if (!provider.empty())
     {
       if (provider != "tmdb" || !ValidTmdbId(id))
         return {};
@@ -1200,31 +1234,17 @@ public:
     }
     else
     {
-      std::string title, display, year;
-      CUtil::CleanString(name + ".mkv", title, display, year, true);
-      title = TitleWords(title);
-      if (title.empty() || title.size() > 255)
-        return {};
-      std::string route = std::string(episode ? "/search/tv" : "/search/movie") +
-                          "?query=" + CURL::Encode(title);
-      if (!year.empty())
-        route += std::string(episode ? "&first_air_date_year=" : "&primary_release_year=") + year;
-      const auto& response = Fetch(route);
-      const auto& rows = response["results"];
-      if (!rows.isArray() || response["total_pages"].asInteger() > 1)
-        return {};
-      for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+      const auto file = ParseLocalTitle(name);
+      result = Search(file, episode.has_value());
+      // A dedicated movie directory often has a cleaner title than a release
+      // filename. Never use a collection root, bonus clip or conflicting year.
+      if (!result.isObject() && !episode && singleMovieFolder && m_enabled)
       {
-        const auto& row = *it;
-        if (ReadId(row["id"]) <= 0 ||
-            (TitleWords(row[episode ? "name" : "title"].asString()) != title &&
-             TitleWords(row[episode ? "original_name" : "original_title"].asString()) != title) ||
-            (!year.empty() &&
-             row[episode ? "first_air_date" : "release_date"].asString().substr(0, 4) != year))
-          continue;
-        if (result.isObject() && ReadId(result["id"]) != ReadId(row["id"]))
-          return {};
-        result = row;
+        const auto parent = ParseLocalTitle(
+            URIUtils::GetFileOrFolderName(URIUtils::GetDirectory(path)));
+        if (!parent.year.empty() && (file.year.empty() || file.year == parent.year) &&
+            (file.name != parent.name || file.year.empty()))
+          result = Search(parent, false);
       }
     }
     if (!result.isObject() || !episode)
@@ -1251,6 +1271,36 @@ public:
   }
 
 private:
+  CVariant Search(const LocalTitle& query, bool episode)
+  {
+    const auto& [title, year] = query;
+    CVariant result;
+    if (title.empty() || title.size() > 255)
+      return {};
+    std::string route = std::string(episode ? "/search/tv" : "/search/movie") +
+                        "?query=" + CURL::Encode(title);
+    if (!year.empty())
+      route += std::string(episode ? "&first_air_date_year=" : "&primary_release_year=") + year;
+    const auto& response = Fetch(route);
+    const auto& rows = response["results"];
+    if (!rows.isArray() || response["total_pages"].asInteger() > 1)
+      return {};
+    for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+    {
+      const auto& row = *it;
+      if (ReadId(row["id"]) <= 0 ||
+          (TitleWords(row[episode ? "name" : "title"].asString()) != title &&
+           TitleWords(row[episode ? "original_name" : "original_title"].asString()) != title) ||
+          (!year.empty() &&
+           row[episode ? "first_air_date" : "release_date"].asString().substr(0, 4) != year))
+        continue;
+      if (result.isObject() && ReadId(result["id"]) != ReadId(row["id"]))
+        return {};
+      result = row;
+    }
+    return result;
+  }
+
   const CVariant& Fetch(const std::string& route, int showId = 0, int season = -1)
   {
     if (const auto it = m_cache.find(route); it != m_cache.end())
@@ -1313,11 +1363,10 @@ bool SaveDocument(const std::string& path, const CVariant& document)
          WriteState(path, json);
 }
 
-bool AddLocalCopy(const std::string& root,
-                  const Title& title,
-                  const std::string& folder,
-                  const std::string& path,
-                  CVariant entry)
+void AttachLocalCopy(CVariant& entry,
+                     const std::string& folder,
+                     const std::string& path,
+                     const std::string& added = {})
 {
   auto& local = entry["local"];
   if (!local.isArray())
@@ -1329,7 +1378,7 @@ bool AddLocalCopy(const std::string& root,
     CVariant copy;
     copy["path"] = path;
     copy["format"] = URIUtils::GetFileName(path);
-    copy["added"] = CDateTime::GetCurrentDateTime().GetAsDBDateTime();
+    copy["added"] = added.empty() ? CDateTime::GetCurrentDateTime().GetAsDBDateTime() : added;
     local.push_back(copy);
     existing = std::prev(local.end_array());
   }
@@ -1345,6 +1394,15 @@ bool AddLocalCopy(const std::string& root,
   if (std::none_of(folders.begin_array(), folders.end_array(),
                    [&](const CVariant& source) { return source.asString() == folder; }))
     folders.push_back(folder);
+}
+
+bool AddLocalCopy(const std::string& root,
+                  const Title& title,
+                  const std::string& folder,
+                  const std::string& path,
+                  CVariant entry)
+{
+  AttachLocalCopy(entry, folder, path);
   entry["episode"] = title.episode;
   return SaveDocument(IndexPath(root, title), entry);
 }
@@ -1447,21 +1505,85 @@ bool RemoveMediaFolder(const std::string& folder)
       return false;
   }
   folders.erase(folder);
-  return SaveDocument(root + "folders.json", folders);
+  if (!SaveDocument(root + "folders.json", folders))
+    return false;
+  XFILE::READ_ONLY_MEDIA::SetFolders(root, folders);
+  return true;
 }
 
-bool MatchMediaFile(const std::string& folder, const std::string& path, const Title& title)
+bool MatchMediaFile(const std::string& folder,
+                    const std::string& path,
+                    const Title& title,
+                    const Title& previous)
 {
   std::unique_lock lock(titleIndexMutex);
   auto folders = MediaFolders();
   if (!folders.isMember(folder) || !IsLocalVideo(path, CURL(path)) ||
       !URIUtils::PathHasParent(path, folder) || title.key.empty())
     return false;
-  auto& source = folders[folder];
-  source["manual"][path] = title.key;
-  source["unmatched"].erase(path);
-  return AddLocalCopy(ROOT, title, folder, path, LoadIndexEntry(title, ROOT)) &&
-         SaveDocument(std::string(ROOT) + "folders.json", folders);
+
+  // An overlapping parent and child folder can own the same path. Reassign
+  // only this file, preserving its import date and both titles' history.
+  std::set<std::string> owners;
+  std::string added;
+  for (auto it = folders.begin_map(); it != folders.end_map(); ++it)
+  {
+    const auto& source = std::as_const(it->second);
+    if (source["unmatched"].isMember(path))
+    {
+      owners.insert(it->first);
+      if (source["unmatched"][path].isString())
+        added = source["unmatched"][path].asString();
+    }
+  }
+  CVariant old;
+  if (!previous.key.empty())
+  {
+    old = LoadIndexEntry(previous);
+    auto& copies = old["local"];
+    for (unsigned int i = 0; i < copies.size(); ++i)
+    {
+      if (LocalPath(copies[i]) != path)
+        continue;
+      const auto& sources = copies[i]["folders"];
+      for (auto it = sources.begin_array(); it != sources.end_array(); ++it)
+        owners.insert(it->asString());
+      added = copies[i]["added"].asString();
+      copies.erase(i);
+      break;
+    }
+  }
+  if (!owners.count(folder))
+    return false;
+  const auto original = LoadIndexEntry(title);
+  auto entry = original;
+  for (const auto& owner : owners)
+  {
+    if (!folders.isMember(owner) || !URIUtils::PathHasParent(path, owner))
+      return false;
+    folders[owner]["manual"][path] = title.key;
+    folders[owner]["unmatched"].erase(path);
+    AttachLocalCopy(entry, owner, path, added);
+  }
+  entry["episode"] = title.episode;
+  if (!SaveDocument(IndexPath(ROOT, title), entry))
+    return false;
+  const bool move = !previous.key.empty() && previous.key != title.key;
+  if (move && !SaveDocument(IndexPath(ROOT, previous), old))
+  {
+    SaveDocument(IndexPath(ROOT, title), original);
+    return false;
+  }
+  if (SaveDocument(std::string(ROOT) + "folders.json", folders))
+    return true;
+  SaveDocument(IndexPath(ROOT, title), original);
+  if (move)
+  {
+    for (const auto& owner : owners)
+      AttachLocalCopy(old, owner, path, added);
+    SaveDocument(IndexPath(ROOT, previous), old);
+  }
+  return false;
 }
 
 std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,
@@ -1543,6 +1665,10 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
     }
   }
 
+  std::map<std::string, size_t> videosPerDirectory;
+  for (const auto& file : files)
+    ++videosPerDirectory[URIUtils::GetDirectory(file->GetPath())];
+
   FolderCatalog catalog;
   std::map<std::string, std::string> scanned;
   std::set<std::string> scanPaths;
@@ -1581,7 +1707,9 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
       // the shared index lock while waiting for a network response.
       lock.unlock();
       episode = ParseLocalEpisode(path, folder);
-      const auto match = catalog.Lookup(path, episode);
+      const auto directory = URIUtils::GetDirectory(file->GetPath());
+      const auto match = catalog.Lookup(path, episode, videosPerDirectory.at(directory) == 1 &&
+                                                       !URIUtils::PathEquals(directory, folder, true));
       lock.lock();
       if (match.details.isObject())
       {
@@ -1722,7 +1850,10 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
   }
   if (sourceRecord.isNull())
     sourceRecord = CVariant(CVariant::VariantTypeObject);
-  if (!SaveDocument(root + "folders.json", folders) || (files.IsEmpty() && (!rescan || !complete)))
+  if (!SaveDocument(root + "folders.json", folders))
+    return std::nullopt;
+  XFILE::READ_ONLY_MEDIA::SetFolders(root, folders);
+  if (files.IsEmpty() && (!rescan || !complete))
     return std::nullopt;
   return scanPaths;
 }

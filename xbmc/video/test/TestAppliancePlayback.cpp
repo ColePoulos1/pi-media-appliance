@@ -61,6 +61,16 @@ TEST(TestAppliancePlayback, SlideshowRepeatsOneShufflePerSession)
   std::ofstream(root / "second.png") << "fixture";
   std::ofstream(root / "third.webp") << "fixture";
   slides.Start(root, start);
+  EXPECT_FALSE(slides.Advance(start + 5min - 1ms, false));
+  EXPECT_TRUE(slides.Advance(start + 5min, false));
+  slides.Start(root, start, 12h);
+  EXPECT_FALSE(slides.Advance(start + 12h - 1ms, false));
+  EXPECT_TRUE(slides.Advance(start + 12h, false));
+  EXPECT_TRUE(slides.Advance(start + 12h, true));
+  EXPECT_FALSE(slides.Advance(start + 24h - 1ms, false));
+  EXPECT_TRUE(slides.Advance(start + 24h, false));
+
+  slides.Start(root, start, 1min);
   EXPECT_FALSE(slides.Advance(start + 59999ms, false));
   std::vector<std::string> order;
   for (int minute = 0; minute < 6; ++minute)
@@ -74,6 +84,31 @@ TEST(TestAppliancePlayback, SlideshowRepeatsOneShufflePerSession)
     EXPECT_TRUE(slides.Advance(start + 6min, true));
   EXPECT_TRUE(slides.Current().empty());
   fs::remove_all(root);
+}
+
+TEST(TestAppliancePlayback, ScreensaverLogoFadesBetweenBottomCorners)
+{
+  const ScreensaverLogo::Clock::time_point start{};
+  ScreensaverLogo logo(start);
+  EXPECT_EQ(logo.Left(238), 98);
+  EXPECT_EQ(logo.Top(), 946);
+  EXPECT_EQ(logo.Opacity(start + 1s), 1);
+  EXPECT_EQ(logo.Opacity(start + 10min - 500ms), 0.5f);
+  EXPECT_EQ(logo.Left(238), 98);
+  EXPECT_EQ(logo.Opacity(start + 10min), 0);
+  const float right = logo.Left(238);
+  const float top = logo.Top();
+  EXPECT_GT(right, 1400);
+  EXPECT_LE(right + 238, 1840);
+  EXPECT_GE(top, 874);
+  EXPECT_LE(top + 70, 1020);
+  EXPECT_EQ(logo.Opacity(start + 10min + 500ms), 0.5f);
+  EXPECT_EQ(logo.Opacity(start + 19min), 1);
+  EXPECT_EQ(logo.Left(238), right);
+  EXPECT_EQ(logo.Top(), top);
+  EXPECT_EQ(logo.Opacity(start + 20min), 0);
+  EXPECT_GE(logo.Left(238), 80);
+  EXPECT_LE(logo.Left(238), 212);
 }
 
 TEST(TestAppliancePlayback, WatchProgressUsesPlayCountAndResume)
@@ -856,6 +891,24 @@ TEST(TestAppliancePlayback, ConfirmsMembersWithDirectoryEvidenceAndReleasePunctu
     {"id":1,"name":"Pilot.Return.2026-GROUP.mkv"}
   ])", files));
   EXPECT_EQ(SelectFile(files, movie)["id"].asInteger(-1), 1);
+}
+
+TEST(TestAppliancePlayback, LocalCatalogQueryRemovesReleaseGroupsButPreservesTitleAndYear)
+{
+  for (const auto* stem : {"[Team] Local.Movie.2026.[WEB-DL 1080p][x265]",
+                           "Local Movie (2026) {edition-Extended Cut}",
+                           "Local.Movie.2026.1080p.BluRay.x264-Group"})
+  {
+    const auto query = ParseLocalTitle(stem);
+    EXPECT_EQ("local movie", query.name) << stem;
+    EXPECT_EQ("2026", query.year) << stem;
+  }
+  EXPECT_EQ("local movie", ParseLocalTitle("Local.Movie.WEB.DL.AV1").name);
+  EXPECT_EQ("local movie", ParseLocalTitle("Local.Movie.Directors.Cut.2026.BluRay").name);
+  EXPECT_EQ("local movie", ParseLocalTitle("Local Movie (2026) - [Bluray-2160p][DV HDR10]").name);
+  EXPECT_EQ("local movie", ParseLocalTitle("Local Movie {edition-Extended Cut}").name);
+  EXPECT_EQ("2001 a space odyssey", ParseLocalTitle("2001.A.Space.Odyssey.1968").name);
+  EXPECT_TRUE(ParseLocalTitle(std::string(256, 'x')).name.empty());
 }
 
 TEST(TestAppliancePlayback, LocalEpisodeRecognizesReleaseTagsAndSeasonFolders)

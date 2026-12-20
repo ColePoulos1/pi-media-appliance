@@ -62,7 +62,7 @@
 				</control>
 				<include content="ApplianceWatchBadges">
 					<param name="download_x" value="14" />
-					<param name="watched_x" value="480" />
+					<param name="watched_x" value="492" />
 					<param name="top" value="14" />
 				</include>
 			</control>

@@ -70,7 +70,7 @@
 				<height>100</height>
 				<onup>5</onup>
 				<ondown>5</ondown>
-				<itemgap>-10</itemgap>
+				<itemgap>14</itemgap>
 				<onleft>5</onleft>
 				<onright>5</onright>
 				<include content="DefaultDialogButton">
@@ -87,7 +87,7 @@
 			<control type="scrollbar" id="60">
 				<left>1200</left>
 				<top>88</top>
-				<width>12</width>
+				<width>6</width>
 				<height>722</height>
 				<orientation>vertical</orientation>
 				<onleft>5</onleft>

@@ -8,6 +8,7 @@
 
 #include "GUIWindowHome.h"
 
+#include "ApplianceSlideshow.h"
 #include "GUIUserMessages.h"
 #include "PasswordManager.h"
 #include "ServiceBroker.h"
@@ -18,6 +19,7 @@
 #include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
+#include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogContextMenu.h"
 #include "dialogs/GUIDialogFileBrowser.h"
 #include "dialogs/GUIDialogKaiToast.h"
@@ -26,6 +28,7 @@
 #include "dialogs/GUIDialogYesNo.h"
 #include "favourites/FavouritesURL.h"
 #include "filesystem/Directory.h"
+#include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIKeyboardFactory.h"
@@ -45,12 +48,14 @@
 #include "settings/SettingsComponent.h"
 #include "settings/lib/Setting.h"
 #include "storage/MediaManager.h"
+#include "threads/IRunnable.h"
 #include "utils/JobManager.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 #include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceState.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoScanner.h"
 #include "video/VideoInfoTag.h"
@@ -85,7 +90,11 @@ constexpr int LOCAL_MEDIA = 26;
 constexpr int WATCHED = 27;
 constexpr int TRENDING = 28;
 constexpr int ANIME = 45;
-constexpr int SHELF_PREVIEW_SIZE = 8;
+// Home.xml fits nine 194px posters per row. Inspect one beyond that to
+// distinguish an exactly full shelf from one that needs a section link.
+constexpr int POSTER_COLUMNS = 9;
+constexpr int SHELF_LOOKAHEAD = POSTER_COLUMNS + 1;
+constexpr int GRID_PREFETCH = 4 * POSTER_COLUMNS;
 struct Feed
 {
   int control;
@@ -119,12 +128,30 @@ const Feed* FindFeed(int control)
   return nullptr;
 }
 
-CFileItemPtr MoreCard(const std::string& path)
+bool HasNextPage(const CVariant& grid)
 {
-  auto more = std::make_shared<CFileItem>(path, false);
-  more->SetLabel(g_localizeStrings.Get(42114));
-  more->SetProperty("appliance.more", true);
-  return more;
+  const auto page = grid["page"].asInteger();
+  return page > 0 && page < 500 && page < grid["total_pages"].asInteger();
+}
+
+std::string NextPage(std::string route, const CVariant& grid)
+{
+  route += route.find('?') == std::string::npos ? "?page=" : "&page=";
+  return route + std::to_string(grid["page"].asInteger() + 1);
+}
+
+bool AppendPage(CVariant& grid, const CVariant& response)
+{
+  if (response["page"].asInteger() != grid["page"].asInteger() + 1 ||
+      !response["results"].isArray())
+    return false;
+
+  const auto& rows = response["results"];
+  for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+    grid["results"].push_back(*it);
+  grid["page"] = response["page"];
+  grid["total_pages"] = response["total_pages"];
+  return true;
 }
 
 constexpr int FAVORITES_CHANGED = GUI_MSG_USER + 3;
@@ -162,12 +189,12 @@ void OpenNetworkSettings()
   CBuiltins::GetInstance().Execute("RunScript(service.libreelec.settings,network)");
 }
 
-std::optional<std::string> BrowseApplianceFolder()
+std::optional<std::string> BrowseApplianceFolder(const std::string& action)
 {
   VECSOURCES drives;
   CServiceBroker::GetMediaManager().GetRemovableDrives(drives);
   std::string folder;
-  if (!CGUIDialogFileBrowser::ShowAndGetSource(folder, true, &drives) || folder.empty())
+  if (!CGUIDialogFileBrowser::ShowAndGetSource(folder, true, &drives, {}, action) || folder.empty())
     return std::nullopt;
   const CURL source(folder);
   if (source.IsProtocol("smb") && !source.GetUserName().empty())
@@ -421,6 +448,21 @@ bool CGUIWindowHome::OnAction(const CAction &action)
     g_application.StopPlaying();
     return true;
   }
+  if (action.GetID() == ACTION_MOVE_RIGHT && !m_titleView && !m_catalogShow.isObject())
+  {
+    const auto shelf = m_shelves.find(GetFocusedControlID());
+    if (shelf != m_shelves.end() && !shelf->second.IsEmpty())
+    {
+      CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), shelf->first);
+      OnMessage(selected);
+      const int last = shelf->second.Size() - 1;
+      if (selected.GetParam1() == last && shelf->second.Get(last)->HasProperty("ApplianceSectionLink"))
+      {
+        OpenCatalogItem(*shelf->second.Get(last), false);
+        return true;
+      }
+    }
+  }
   if (!m_titleView && !m_catalogShow.isObject() && GetProperty("ApplianceSetupComplete").asBoolean() &&
       (action.GetID() == ACTION_MOVE_UP || action.GetID() == ACTION_MOVE_DOWN))
   {
@@ -496,7 +538,12 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       return true;
     }
   }
-  return CGUIWindow::OnAction(action);
+  const bool handled = CGUIWindow::OnAction(action);
+  if ((GetFocusedControlID() == TITLE_LIST || (m_titleView == SEARCH && m_titles.IsEmpty())) &&
+      (action.GetID() == ACTION_MOVE_DOWN || action.GetID() == ACTION_PAGE_DOWN ||
+       action.GetID() == ACTION_SCROLL_DOWN || action.GetID() == ACTION_MOUSE_WHEEL_DOWN))
+    PrefetchGrid(true);
+  return handled;
 }
 
 void CGUIWindowHome::RestoreBrowseFocus()
@@ -589,6 +636,7 @@ void CGUIWindowHome::ShowHomeFeed()
 
 void CGUIWindowHome::CancelShelves()
 {
+  m_pendingShelf = {};
   if (m_shelfRequest)
   {
     *m_shelfRequest = true;
@@ -617,10 +665,27 @@ void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileI
   int index = std::max(0, selected.GetParam1());
   const auto previous = index < current.Size() ? current.Get(index) : nullptr;
   const std::string path = !restore.empty() ? restore : previous ? previous->GetPath() : "";
-  const bool keepIndex =
-      previous && (previous->GetProperty("ApplianceCatalogType").asString() == "more" ||
-                   control == FAVORITES || m_titleView == FAVORITES ||
-                   control == WATCHED || m_titleView == WATCHED);
+  const bool keepIndex = previous && (control == FAVORITES || m_titleView == FAVORITES ||
+                                      control == WATCHED || m_titleView == WATCHED);
+  DecorateCards(cards);
+  current.Assign(cards);
+  index = keepIndex ? std::min(index, std::max(0, current.Size() - 1)) : 0;
+  for (int i = 0; i < current.Size(); ++i)
+  {
+    // A catalog result may now have a library folder for the same series.
+    if (URIUtils::PathEquals(current.Get(i)->GetPath(), path, true))
+    {
+      index = i;
+      break;
+    }
+  }
+  CGUIMessage bind(GUI_MSG_LABEL_BIND, GetID(), control, index);
+  bind.SetPointer(&current);
+  OnMessage(bind);
+}
+
+void CGUIWindowHome::DecorateCards(const CFileItemList& cards)
+{
   for (const auto& card : cards)
   {
     auto path = card->GetPath();
@@ -644,20 +709,24 @@ void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileI
     else if (!card->HasProperty("ApplianceProgress") && !card->HasProperty("appliance.more"))
       KODI::APPLIANCE::SetWatchProperties(*card, {});
   }
-  current.Assign(cards);
-  index = keepIndex ? std::min(index, std::max(0, current.Size() - 1)) : 0;
-  for (int i = 0; i < current.Size(); ++i)
-  {
-    // A catalog result may now have a library folder for the same series.
-    if (URIUtils::PathEquals(current.Get(i)->GetPath(), path, true))
-    {
-      index = i;
-      break;
-    }
-  }
-  CGUIMessage bind(GUI_MSG_LABEL_BIND, GetID(), control, index);
-  bind.SetPointer(&current);
-  OnMessage(bind);
+}
+
+void CGUIWindowHome::PrefetchGrid(bool retry)
+{
+  const auto* feed = FindFeed(m_titleView);
+  if (retry)
+    m_emptyPages = 0;
+  if ((!feed && m_titleView != SEARCH) || m_catalogShow.isObject() || m_catalogRequest ||
+      (m_catalogError && !retry) || m_emptyPages >= 3 || !HasNextPage(m_catalogGrid))
+    return;
+
+  CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), TITLE_LIST);
+  OnMessage(selected);
+  if (m_titles.Size() - std::max(0, selected.GetParam1()) >= GRID_PREFETCH)
+    return;
+
+  const std::string route = feed ? feed->route : "/search/multi?query=" + CURL::Encode(m_search);
+  RequestCatalog(CatalogRequest::More, NextPage(route, m_catalogGrid));
 }
 
 void CGUIWindowHome::ShowTitles()
@@ -668,8 +737,8 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceBrowsingShow", browsing);
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
   SetProperty("ApplianceBrowseWatch", browsing && !unmatchedShow);
-  SetProperty("ApplianceBrowseRefresh", browsing && !m_catalogSeason.isObject() &&
-              (!KODI::APPLIANCE::IsLocalOnly() || !KODI::APPLIANCE::MediaFolders().empty()));
+  SetProperty("ApplianceBrowseRefresh", browsing && !unmatchedShow && !m_catalogSeason.isObject() &&
+              !KODI::APPLIANCE::IsLocalOnly());
   SetProperty("ApplianceLocalOnly", KODI::APPLIANCE::IsLocalOnly());
   SetProperty("ApplianceQuery", m_titleView == SEARCH ? m_search : std::string{});
   auto query = m_search;
@@ -717,7 +786,7 @@ void CGUIWindowHome::ShowTitles()
     if (date > card.GetProperty("ApplianceSortDate").asString())
       card.SetProperty("ApplianceSortDate", date);
   };
-  std::set<std::string> searchKeys;
+  m_gridKeys.clear();
   CVideoDatabase database;
   const auto decorateMovie = [&](CFileItem& movie, bool downloaded)
   {
@@ -749,7 +818,7 @@ void CGUIWindowHome::ShowTitles()
         SetWatchProperties(*item, progress);
         m_catalogProgress.emplace("appliance://catalog/" + title.key, progress);
         const bool needLocal = listLocal && !folders.empty() &&
-                               (!home || local.Size() < SHELF_PREVIEW_SIZE);
+                               (!home || local.Size() < SHELF_LOOKAHEAD);
         if (!title.episode.empty())
         {
           // Episodes only contribute to the parent show outside its own browser.
@@ -812,7 +881,7 @@ void CGUIWindowHome::ShowTitles()
           decorateMovie(*item, downloaded);
         if (match)
         {
-          searchKeys.insert(title.key);
+          m_gridKeys.insert(title.key);
           grid.Add(item);
         }
       }
@@ -826,7 +895,7 @@ void CGUIWindowHome::ShowTitles()
     {
       auto card = std::make_shared<CFileItem>(*group.card);
       card->SetProperty("ApplianceCatalogType", "tv");
-      searchKeys.insert("tv:tmdb:" + std::to_string(id));
+      m_gridKeys.insert("tv:tmdb:" + std::to_string(id));
       grid.Add(card);
     }
     if (!group.started)
@@ -873,7 +942,7 @@ void CGUIWindowHome::ShowTitles()
         const auto key = StringUtils::ToLower(episode->series);
         if (!unmatchedShow)
         {
-          if ((!listLocal && !search) || (home && local.Size() >= SHELF_PREVIEW_SIZE) ||
+          if ((!listLocal && !search) || (home && local.Size() >= SHELF_LOOKAHEAD) ||
               (search && StringUtils::FindWords(key.c_str(), query.c_str()) == std::string::npos))
             continue;
           auto& card = unmatchedGroups[key];
@@ -904,6 +973,7 @@ void CGUIWindowHome::ShowTitles()
       auto item = std::make_shared<CFileItem>(path, false);
       item->SetLabel(label);
       item->SetProperty("ApplianceDownloaded", true);
+      item->SetProperty("ApplianceMediaFolder", folder->first);
       if (byAdded && file->second.isString())
         updateDate(*item, file->second.asString());
       auto* tag = item->GetVideoInfoTag();
@@ -918,7 +988,7 @@ void CGUIWindowHome::ShowTitles()
       unmatchedByDirectory[URIUtils::GetDirectory(path)].Add(item);
       if (search || unmatchedShow)
         grid.Add(item);
-      else if (listLocal && (!home || local.Size() < SHELF_PREVIEW_SIZE))
+      else if (listLocal && (!home || local.Size() < SHELF_LOOKAHEAD))
         local.Add(item);
     }
   }
@@ -949,7 +1019,7 @@ void CGUIWindowHome::ShowTitles()
     // Defer artwork and index lookups until the newest cards are known.
     for (const auto& [time, card] : activity)
     {
-      if (home && cards.Size() == SHELF_PREVIEW_SIZE)
+      if (home && cards.Size() == SHELF_LOOKAHEAD)
         break;
       if (!card->HasProperty("ApplianceDownloaded") && SeriesFavoriteId(card->GetPath()) <= 0)
         decorateMovie(*card, HasDownloadedCopy(GetTitle(*card)));
@@ -1075,7 +1145,7 @@ void CGUIWindowHome::ShowTitles()
   {
     const CVariant& rows = episodes ? m_catalogSeason["episodes"] :
         browsing ? m_catalogShow["seasons"] : m_catalogGrid["results"];
-    AddCatalogCards(rows, grid, searchKeys, m_titleView, browsing);
+    AddCatalogCards(rows, grid, m_gridKeys, m_titleView, browsing);
   }
   if (home)
   {
@@ -1113,14 +1183,6 @@ void CGUIWindowHome::ShowTitles()
     grid.Assign(watched);
   if (!browsing && m_titleView == FAVORITES)
     grid.Assign(favorites);
-  const auto page = m_catalogGrid["page"].asInteger();
-  if ((m_titleView == SEARCH || feed) && !browsing && page > 0 && page < 500 &&
-      page < m_catalogGrid["total_pages"].asInteger())
-  {
-    auto more = MoreCard("appliance://catalog/page/" + std::to_string(page + 1));
-    more->SetProperty("ApplianceCatalogType", "more");
-    grid.Add(more);
-  }
   const int heading = m_titleView == FAVORITES ? 42110 : feed ? feed->label :
                       m_titleView == CONTINUE_WATCHING ? 42025 :
                       m_titleView == LOCAL_MEDIA ? 42160 : m_titleView == WATCHED ? 16102 : 283;
@@ -1130,12 +1192,13 @@ void CGUIWindowHome::ShowTitles()
   if (!grid.IsEmpty() && m_catalogError)
     section += " · " + g_localizeStrings.Get(m_catalogError);
   SetProperty("ApplianceSection", section);
+  BindCards(TITLE_LIST, m_titles, grid, m_restoreCard);
+  m_restoreCard.clear();
+  PrefetchGrid(false);
   const int empty = m_catalogRequest ? 42062 : m_catalogError ? m_catalogError :
                     m_titleView == FAVORITES ? 42111 :
                     m_titleView == CONTINUE_WATCHING ? 42029 : 42028;
   SetProperty("ApplianceEmpty", grid.IsEmpty() ? g_localizeStrings.Get(empty) : std::string{});
-  BindCards(TITLE_LIST, m_titles, grid, m_restoreCard);
-  m_restoreCard.clear();
   if (m_titles.IsEmpty() && GetFocusedControlID() == TITLE_LIST)
   {
     SET_CONTROL_FOCUS(SEARCH, 0);
@@ -1145,11 +1208,15 @@ void CGUIWindowHome::ShowTitles()
 void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
 {
   CFileItemList preview;
-  for (int i = 0; i < std::min(cards.Size(), SHELF_PREVIEW_SIZE); ++i)
+  const bool overflow = cards.Size() > POSTER_COLUMNS;
+  const int count = overflow ? POSTER_COLUMNS - 1 : cards.Size();
+  for (int i = 0; i < count; ++i)
     preview.Add(cards.Get(i));
-  if (!cards.IsEmpty())
+  if (overflow)
   {
-    auto more = MoreCard("appliance://section/" + std::to_string(control));
+    auto more = std::make_shared<CFileItem>("appliance://section/" + std::to_string(control), false);
+    more->SetLabel(g_localizeStrings.Get(42114));
+    more->SetProperty("appliance.more", true);
     more->SetProperty("ApplianceSectionLink", control);
     preview.Add(more);
   }
@@ -1231,13 +1298,14 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
       item->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy({{}, key, marker}));
     }
     cards.Add(item);
-    if (preview && cards.Size() == SHELF_PREVIEW_SIZE)
+    if (preview && cards.Size() == SHELF_LOOKAHEAD)
       break;
   }
 }
 
 void CGUIWindowHome::CancelCatalog()
 {
+  m_emptyPages = 0;
   if (m_catalogRequest)
   {
     *m_catalogRequest = true;
@@ -1419,13 +1487,6 @@ void CGUIWindowHome::OpenCatalogItem(const CFileItem& item, bool context)
                  item.GetProperty("ApplianceLocalShow").asBoolean());
     }
   }
-  else if (type == "more" && !context)
-  {
-    const auto* feed = FindFeed(m_titleView);
-    std::string route = feed ? feed->route : "/search/multi?query=" + CURL::Encode(m_search);
-    route += route.find('?') == std::string::npos ? "?page=" : "&page=";
-    RequestCatalog(CatalogRequest::More, route + std::to_string(m_catalogGrid["page"].asInteger() + 1));
-  }
   else if (type == "season")
   {
     const auto scope = GetWatchScope(item);
@@ -1475,11 +1536,24 @@ void CGUIWindowHome::OpenCatalogItem(const CFileItem& item, bool context)
 void CGUIWindowHome::OpenScreensaverSettings()
 {
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
-  constexpr std::array<int, 4> minutes{1, 5, 15, 0};
-  const auto label = [](int value) -> std::string {
-    if (value == 0)
-      return "Never";
-    return value == 1 ? "1 minute" : StringUtils::Format("{} minutes", value);
+  const auto durationSetting = std::static_pointer_cast<CSettingInt>(
+      settings->GetSetting(KODI::APPLIANCE::Slideshow::DURATION_SETTING));
+  if (!durationSetting)
+    return;
+
+  const TranslatableIntegerSettingOptions delays{{42231, 1}, {42232, 5}, {42233, 15}, {13170, 0}};
+  const auto& durations = durationSetting->GetTranslatableOptions();
+  const auto& durationLabel = g_localizeStrings.Get(durationSetting->GetLabel());
+  const auto timeItem = [](const std::string& name, int value,
+                           const TranslatableIntegerSettingOptions& choices) {
+    auto item = std::make_shared<CFileItem>(name);
+    const auto choice = std::find_if(choices.begin(), choices.end(),
+                                     [value](const auto& option) { return option.value == value; });
+    // Existing Kodi profiles can have an idle delay outside the appliance presets.
+    const auto label = choice == choices.end() ? StringUtils::Format("{} minutes", value)
+                                               : g_localizeStrings.Get(choice->label);
+    item->SetProperty("ApplianceValue", label);
+    return item;
   };
   int selected = 0;
   auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
@@ -1493,7 +1567,9 @@ void CGUIWindowHome::OpenScreensaverSettings()
     m_shareToggle->SetProperty("ApplianceToggle", SlideshowShared() ? "on" : "off");
     items.Add(m_shareToggle);
     const int delay = settings->GetInt(CSettings::SETTING_SCREENSAVER_TIME);
-    items.Add(std::make_shared<CFileItem>("On After    " + label(delay)));
+    const int duration = durationSetting->GetValue();
+    items.Add(timeItem("On After", delay, delays));
+    items.Add(timeItem(durationLabel, duration, durations));
     items.Add(std::make_shared<CFileItem>("Preview"));
     dialog->SetItems(items);
     dialog->SetInitialFocus(selected);
@@ -1503,27 +1579,30 @@ void CGUIWindowHome::OpenScreensaverSettings()
     if (!dialog->IsConfirmed())
       return;
     selected = dialog->GetSelectedItem();
-    if (selected == 1)
+    if (selected == 1 || selected == 2)
     {
+      const auto* id = selected == 1 ? CSettings::SETTING_SCREENSAVER_TIME
+                                     : KODI::APPLIANCE::Slideshow::DURATION_SETTING;
+      const auto& choices = selected == 1 ? delays : durations;
+      const int previous = selected == 1 ? delay : duration;
       dialog->Reset();
-      dialog->SetHeading(CVariant{"On After"});
-      for (int value : minutes)
+      dialog->SetHeading(CVariant{selected == 1 ? "On After" : durationLabel});
+      for (const auto& option : choices)
       {
-        const int index = dialog->Add(label(value));
-        if (value == delay)
+        const int index = dialog->Add(g_localizeStrings.Get(option.label));
+        if (option.value == previous)
           dialog->SetSelected(index);
       }
       dialog->Open();
       if (dialog->IsConfirmed() &&
-          (!settings->SetInt(CSettings::SETTING_SCREENSAVER_TIME,
-                             minutes.at(dialog->GetSelectedItem())) || !settings->Save()))
+          (!settings->SetInt(id, choices.at(dialog->GetSelectedItem()).value) || !settings->Save()))
       {
-        settings->SetInt(CSettings::SETTING_SCREENSAVER_TIME, delay);
+        settings->SetInt(id, previous);
         CGUIDialogOK::ShowAndGetInput(CVariant{"Screensaver"}, CVariant{42032});
       }
       continue;
     }
-    if (selected == 2)
+    if (selected == 3)
     {
       CBuiltins::GetInstance().Execute("ActivateScreensaver");
       continue;
@@ -1581,7 +1660,7 @@ bool CGUIWindowHome::OpenBackupSettings()
     selected = dialog->GetSelectedItem();
     if (selected == browse)
     {
-      const auto path = BrowseApplianceFolder();
+      const auto path = BrowseApplianceFolder("Designate Backup Folder");
       if (!path || !CGUIDialogYesNo::ShowAndGetInput(
                        CVariant{"Backup Folder"},
                        CVariant{"Use this private folder? Unencrypted backups contain your TorBox "
@@ -1591,7 +1670,7 @@ bool CGUIWindowHome::OpenBackupSettings()
       if (!backup::SetFolder(*path))
         CGUIDialogOK::ShowAndGetInput(CVariant{"Backup Folder"},
                                       CVariant{"Could not save this folder. Choose a private "
-                                               "local, SMB or NFS folder."});
+                                               "local, SMB or NFS folder separate from media folders."});
     }
     else if (selected == clear)
     {
@@ -1717,9 +1796,19 @@ bool CGUIWindowHome::OpenMediaFolders()
     index = dialog->GetSelectedItem();
     if (index == 0)
     {
-      const auto folder = BrowseApplianceFolder();
+      const auto folder = BrowseApplianceFolder("Designate Media Folder");
       if (!folder)
         continue;
+      const auto backup = KODI::APPLIANCE::BACKUP::Folder();
+      if (XFILE::READ_ONLY_MEDIA::Overlap(*folder, "special://masterprofile/") ||
+          XFILE::READ_ONLY_MEDIA::Overlap(*folder, "/storage/Slideshow/") ||
+          (!backup.empty() && XFILE::READ_ONLY_MEDIA::Overlap(*folder, backup)))
+      {
+        CGUIDialogOK::ShowAndGetInput(
+            CVariant{42026}, CVariant{"Choose a read-only media folder separate from the "
+                                      "profile, slideshow and backup folders."});
+        continue;
+      }
       ScanMediaFolder(*folder);
       return true;
     }
@@ -1800,20 +1889,38 @@ bool CGUIWindowHome::BrowseUnmatched(const std::string& folder, const CVariant& 
         VIDEO_UTILS::PlayItem(std::make_shared<CFileItem>(path, false), "");
         return true;
       }
-      if (MatchUnmatched(folder, path))
+      if (MatchFile(folder, path))
         return true;
     }
   }
   return false;
 }
 
-bool CGUIWindowHome::MatchUnmatched(const std::string& folder, const std::string& path)
+namespace
 {
-  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
-      WINDOW_DIALOG_SELECT);
+class MatchRequest : public IRunnable
+{
+public:
+  explicit MatchRequest(std::string route) : m_route(std::move(route)) {}
+  void Run() override
+  {
+    bool configured;
+    response = KODI::APPLIANCE::QueryCatalog(m_route, m_cancelled, configured);
+  }
+  void Cancel() override { m_cancelled = true; }
+
+  CVariant response;
+
+private:
+  std::string m_route;
+  std::atomic_bool m_cancelled{false};
+};
+
+KODI::APPLIANCE::Title ChooseLibraryTitle(CGUIDialogSelect* dialog)
+{
   CVideoDatabase database;
   if (!database.Open())
-    return false;
+    return {};
   CFileItemList movies;
   CFileItemList episodes;
   database.GetMoviesNav("videodb://movies/titles/", movies);
@@ -1838,27 +1945,158 @@ bool CGUIWindowHome::MatchUnmatched(const std::string& folder, const std::string
   if (titles.empty())
   {
     CGUIDialogOK::ShowAndGetInput(CVariant{42067}, CVariant{42068});
-    return false;
+    return {};
   }
   dialog->Open();
   if (!dialog->IsConfirmed())
+    return {};
+  return titles.at(dialog->GetSelectedItem());
+}
+
+KODI::APPLIANCE::Title ChooseMatch(CGUIDialogSelect* dialog,
+                                   const std::string& folder,
+                                   const std::string& path)
+{
+  using namespace KODI::APPLIANCE;
+  const auto episode = ParseLocalEpisode(path, folder);
+  if (IsLocalOnly() || (episode && episode->episode <= 0))
+    return ChooseLibraryTitle(dialog);
+
+  auto stem = URIUtils::GetFileName(path);
+  URIUtils::RemoveExtension(stem);
+  auto [query, year] = ParseLocalTitle(episode ? episode->series : stem);
+  while (!g_application.IsStopping())
+  {
+    // A release year is useful for ordering suggestions, but a festival or
+    // regional release may have a different year. Let the viewer decide.
+    MatchRequest search(std::string(episode ? "/search/tv" : "/search/movie") +
+                        "?query=" + CURL::Encode(query));
+    if (!query.empty() && !CGUIDialogBusy::Wait(&search, 150, true))
+      return {};
+    const auto& rows = search.response["results"];
+    struct Candidate
+    {
+      int id;
+      std::string label;
+      bool sameYear;
+      int64_t votes;
+    };
+    std::vector<Candidate> candidates;
+    for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+    {
+      const auto id = (*it)["id"].asInteger();
+      auto label = (*it)[episode ? "name" : "title"].asString();
+      if (id <= 0 || id > 999999999 || label.empty() || label.size() > 255)
+        continue;
+      const auto date = (*it)[episode ? "first_air_date" : "release_date"].asString();
+      const auto released = date.substr(0, 4);
+      if (!released.empty())
+        label += " (" + released + ")";
+      candidates.push_back({static_cast<int>(id), label, !year.empty() && year == released,
+                            (*it)["vote_count"].asInteger()});
+    }
+
+    dialog->Reset();
+    dialog->SetHeading(CVariant{URIUtils::GetFileName(path)});
+    std::stable_partition(candidates.begin(), candidates.end(),
+                          [](const Candidate& item) { return item.sameYear; });
+    for (size_t i = 0; i < std::min<size_t>(8, candidates.size()); ++i)
+    {
+      const auto& match = candidates[i];
+      const bool duplicate = std::any_of(candidates.begin(), candidates.end(),
+                                         [&](const Candidate& other)
+                                         { return match.id != other.id && match.label == other.label; });
+      // Identical titles can have the same release year, including shorts.
+      dialog->Add(duplicate ? StringUtils::Format("{} · {} votes · TMDb {}", match.label,
+                                                  match.votes, match.id)
+                            : match.label);
+    }
+    const int edit = dialog->Add(g_localizeStrings.Get(42250));
+    const int library = dialog->Add(g_localizeStrings.Get(42251));
+    if (!query.empty() && !rows.isArray())
+      CGUIDialogKaiToast::QueueNotification(g_localizeStrings.Get(42067), g_localizeStrings.Get(42189));
+    dialog->Open();
+    if (!dialog->IsConfirmed())
+      return {};
+    const int selected = dialog->GetSelectedItem();
+    if (selected == library)
+      return ChooseLibraryTitle(dialog);
+    if (selected == edit)
+    {
+      if (!CGUIKeyboardFactory::ShowAndGetInput(query, CVariant{42250}, false))
+        return {};
+      year.clear();
+      continue;
+    }
+
+    const int id = candidates.at(selected).id;
+    const auto route = episode ? StringUtils::Format("/tv/{}/season/{}/episode/{}", id,
+                                                    episode->season, episode->episode)
+                               : StringUtils::Format("/movie/{}", id);
+    MatchRequest details(route);
+    if (!CGUIDialogBusy::Wait(&details, 150, true))
+      return {};
+    const auto& row = details.response;
+    CVariant series;
+    if (episode)
+    {
+      for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+        if ((*it)["id"].asInteger() == id)
+          series = *it;
+    }
+    const bool valid = episode ? series.isObject() &&
+                                     row["season_number"].asInteger(-1) == episode->season &&
+                                     row["episode_number"].asInteger(-1) == episode->episode
+                               : row["id"].asInteger() == id;
+    if (valid)
+    {
+      if (const auto item = SaveCatalogTitle(row, series))
+        return GetTitle(*item);
+    }
+    CGUIDialogOK::ShowAndGetInput(CVariant{42067}, CVariant{42063});
+  }
+  return {};
+}
+} // namespace
+
+bool CGUIWindowHome::MatchFile(const std::string& folder,
+                               const std::string& path,
+                               const CFileItem* previous)
+{
+  using namespace KODI::APPLIANCE;
+  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+      WINDOW_DIALOG_SELECT);
+  const auto title = ChooseMatch(dialog, folder, path);
+  if (title.key.empty())
     return false;
-  if (!KODI::APPLIANCE::MatchMediaFile(folder, path, titles.at(dialog->GetSelectedItem())))
+  if (!MatchMediaFile(folder, path, title, previous ? GetTitle(*previous) : Title{}))
   {
     CGUIDialogOK::ShowAndGetInput(CVariant{42067}, CVariant{42032});
     return false;
   }
   ShowTitles();
+  if (m_catalogShow.isMember("unmatched") && m_titles.IsEmpty())
+  {
+    m_catalogShow = {};
+    m_restoreCard = m_showCard;
+    ShowTitles();
+    RestoreBrowseFocus();
+  }
   return true;
 }
 
 void CGUIWindowHome::ScanMediaFolder(std::string folder)
 {
   URIUtils::AddSlashAtEnd(folder);
-  StartImport({CSpecialProtocol::TranslatePath(folder)}, false, 0, {});
+  folder = CSpecialProtocol::TranslatePath(folder);
+  // Protect a newly designated source before enumeration or metadata requests.
+  auto folders = KODI::APPLIANCE::MediaFolders();
+  folders[folder] = true;
+  XFILE::READ_ONLY_MEDIA::SetFolders("special://profile/appliance/", folders);
+  StartImport(folder, 0, {});
 }
 
-void CGUIWindowHome::RefreshData(int showId, const std::string& movieKey)
+void CGUIWindowHome::RefreshData(int showId, const CFileItem* item)
 {
   if (m_importing || CVideoLibraryQueue::GetInstance().IsScanningLibrary())
   {
@@ -1866,26 +2104,65 @@ void CGUIWindowHome::RefreshData(int showId, const std::string& movieKey)
     return;
   }
 
-  // A replacement may be in a different folder, even when the title no longer
-  // has a local copy. Share the normal folder import and serialize its writes.
-  const auto sources = KODI::APPLIANCE::MediaFolders();
-  std::vector<std::string> folders;
-  for (auto it = sources.begin_map(); it != sources.end_map(); ++it)
-    folders.push_back(it->first);
-  StartImport(std::move(folders), true, showId, movieKey);
+  if (!item)
+  {
+    if (showId > 0)
+      StartImport({}, showId, {});
+    return;
+  }
+  if (item->HasProperty("ApplianceMediaFolder"))
+  {
+    MatchFile(item->GetProperty("ApplianceMediaFolder").asString(), item->GetPath());
+    return;
+  }
+
+  const auto title = KODI::APPLIANCE::GetTitle(*item);
+  if (title.key.empty() || !title.episode.empty())
+    return;
+  const auto entry = KODI::APPLIANCE::LoadIndexEntry(title);
+  const auto& copies = entry["local"];
+  std::vector<std::pair<std::string, std::string>> paths;
+  for (auto it = copies.begin_array(); it != copies.end_array(); ++it)
+  {
+    const auto& owners = (*it)["folders"];
+    if (owners.isArray() && !owners.empty() && !(*it)["path"].asString().empty())
+      paths.emplace_back(owners[0].asString(), (*it)["path"].asString());
+  }
+  if (!paths.empty())
+  {
+    auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
+        WINDOW_DIALOG_SELECT);
+    dialog->Reset();
+    dialog->SetHeading(CVariant{item->GetLabel()});
+    const int firstCopy = KODI::APPLIANCE::IsLocalOnly() ? 0 : 1;
+    if (firstCopy)
+      dialog->Add(g_localizeStrings.Get(42252));
+    for (const auto& copy : paths)
+      dialog->Add(g_localizeStrings.Get(42067) + " · " + URIUtils::GetFileName(copy.second));
+    dialog->Open();
+    if (!dialog->IsConfirmed())
+      return;
+    if (const int index = dialog->GetSelectedItem(); index >= firstCopy)
+    {
+      const auto& [folder, path] = paths.at(index - firstCopy);
+      MatchFile(folder, path, item);
+      return;
+    }
+  }
+  StartImport({}, 0, title.key);
 }
 
-void CGUIWindowHome::StartImport(std::vector<std::string> folders,
-                                 bool refresh,
+void CGUIWindowHome::StartImport(const std::string& folder,
                                  int showId,
                                  const std::string& movieKey)
 {
+  const bool refresh = folder.empty();
   m_importing = true;
   SetProperty("ApplianceImport", g_localizeStrings.Get(refresh ? 42187 : 42030));
   const int profile =
       CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId();
   CServiceBroker::GetJobManager()->Submit(
-      [folders = std::move(folders), profile, refresh, showId, movieKey,
+      [folder, profile, refresh, showId, movieKey,
        root = CSpecialProtocol::TranslatePath("special://profile/appliance/")]()
       {
         using namespace KODI::APPLIANCE;
@@ -1903,7 +2180,7 @@ void CGUIWindowHome::StartImport(std::vector<std::string> folders,
           else if (!movieKey.empty())
             result->failed = !RefreshCatalogMovie(movieKey, root);
         }
-        for (const auto& folder : folders)
+        if (!refresh)
         {
           auto nextUpdate = std::chrono::steady_clock::time_point{};
           const auto progress = [&](int current, int total)
@@ -1917,9 +2194,12 @@ void CGUIWindowHome::StartImport(std::vector<std::string> folders,
             CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(update, WINDOW_HOME);
           };
           if (auto paths = ImportMediaFolder(folder, root, progress))
-            result->paths.insert(paths->begin(), paths->end());
+            result->paths = std::move(*paths);
           else
+          {
+            XFILE::READ_ONLY_MEDIA::SetFolders(root, ReadJson(root + "folders.json"));
             result->failed = true;
+          }
         }
         CGUIMessage message(IMPORT_FINISHED, 0, 0, profile, 0, result);
         CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(message, WINDOW_HOME);
@@ -2077,7 +2357,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
   {
     const auto item = std::static_pointer_cast<CFileItem>(message.GetItem());
     if (item && IsActive())
-      RefreshData(0, KODI::APPLIANCE::GetTitle(*item).key);
+      RefreshData(0, item.get());
     return true;
   }
   case IMPORT_PROGRESS:
@@ -2121,13 +2401,6 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
     // files first would move selection away from the first indexed title.
     if (result->refresh || result->paths.empty())
       ShowTitles();
-    if (m_catalogShow.isMember("unmatched") && m_titles.IsEmpty())
-    {
-      m_catalogShow = {};
-      m_restoreCard = m_showCard;
-      ShowTitles();
-      RestoreBrowseFocus();
-    }
     if (result->paths.empty())
       return true;
 
@@ -2170,22 +2443,46 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
     {
       case CatalogRequest::Shelf:
       {
-        const int control = FEEDS[m_nextShelf++].control;
+        const auto& feed = FEEDS[m_nextShelf];
+        const int control = feed.control;
         // All shelves use the same credentials. If setup is incomplete,
         // retry the whole set on return to Home or at the next timed retry.
         if (!result->configured)
         {
+          m_pendingShelf = {};
           m_trendingError = 42086;
           m_feedExpiry = std::chrono::steady_clock::now() + std::chrono::minutes(15);
           if (!m_titleView && !m_catalogShow.isObject())
             BindCatalogShelf(TRENDING);
           return true;
         }
-        const bool valid = result->response["results"].isArray();
+        bool received = true;
+        if (m_pendingShelf.isNull())
+          m_pendingShelf = std::move(result->response);
+        else
+          received = AppendPage(m_pendingShelf, result->response);
+
+        const bool valid = received && m_pendingShelf["results"].isArray();
+        // Language filtering can leave a sparse first page. Look ahead for
+        // real overflow without exhausting an entire filtered feed on Home.
+        if (valid && HasNextPage(m_pendingShelf) &&
+            m_pendingShelf["page"].asInteger() < 3)
+        {
+          CFileItemList preview;
+          std::set<std::string> keys;
+          AddCatalogCards(m_pendingShelf["results"], preview, keys, control, false);
+          if (preview.Size() <= POSTER_COLUMNS)
+          {
+            RequestCatalog(CatalogRequest::Shelf, NextPage(feed.route, m_pendingShelf));
+            return true;
+          }
+        }
         if (valid)
-          m_feeds[control] = std::move(result->response);
+          m_feeds[control] = std::move(m_pendingShelf);
         else
           m_feedFailed = true;
+        m_pendingShelf = {};
+        ++m_nextShelf;
         if (control == TRENDING)
           m_trendingError = valid ? 0 : 42087;
         if (!m_titleView && !m_catalogShow.isObject())
@@ -2239,19 +2536,32 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           CGUIDialogOK::ShowAndGetInput(CVariant{137}, CVariant{42063});
         break;
       case CatalogRequest::More:
-        if (result->response["page"].asInteger() == m_catalogGrid["page"].asInteger() + 1 &&
-            result->response["results"].isArray())
+      {
+        if (!AppendPage(m_catalogGrid, result->response))
         {
-          const auto& rows = result->response["results"];
-          for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
-            m_catalogGrid["results"].push_back(*it);
-          m_catalogGrid["page"] = result->response["page"];
-          m_catalogGrid["total_pages"] = result->response["total_pages"];
-          m_catalogError = 0;
+          // A failed speculative request must not interrupt browsing. Keep
+          // the existing cards and retry only after another Down action.
+          m_catalogError = result->configured ? 42087 : 42086;
+          break;
         }
-        else
-          CGUIDialogOK::ShowAndGetInput(CVariant{137}, CVariant{42087});
-        break;
+        CFileItemList added;
+        AddCatalogCards(result->response["results"], added, m_gridKeys, m_titleView, false);
+        // Bound automatic requests when a provider keeps returning duplicates
+        // or pages with no eligible titles. Down resumes the search.
+        m_emptyPages = added.IsEmpty() ? m_emptyPages + 1 : 0;
+        if (std::exchange(m_catalogError, 0) || m_titles.IsEmpty())
+          break;
+        if (!added.IsEmpty())
+        {
+          DecorateCards(added);
+          m_titles.Append(added);
+          CGUIMessage append(GUI_MSG_LABEL_ADD, GetID(), TITLE_LIST);
+          append.SetPointer(&added);
+          OnMessage(append);
+        }
+        PrefetchGrid(false);
+        return true;
+      }
       case CatalogRequest::Search:
         m_catalogGrid = result->response;
         m_catalogError = 0;
@@ -2260,7 +2570,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         break;
     }
     ShowTitles();
-    if (((request == CatalogRequest::Search && GetFocusedControlID() == SEARCH) ||
+    if ((((request == CatalogRequest::Search || request == CatalogRequest::More) &&
+          GetFocusedControlID() == SEARCH) ||
          request == CatalogRequest::Show || request == CatalogRequest::Season) && !m_titles.IsEmpty())
     {
       SET_CONTROL_FOCUS(TITLE_LIST, 0);

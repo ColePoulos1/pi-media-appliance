@@ -16,6 +16,7 @@
 #include "FileFactory.h"
 #include "IFile.h"
 #include "PasswordManager.h"
+#include "ReadOnlyMedia.h"
 #include "ServiceBroker.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPowerHandling.h"
@@ -410,6 +411,8 @@ bool CFile::OpenForWrite(const CURL& file, bool bOverWrite)
   try
   {
     CURL url = URIUtils::SubstitutePath(file);
+    if (READ_ONLY_MEDIA::Protected(url))
+      return false;
     CURL authUrl = url;
     if (CPasswordManager::GetInstance().IsURLSupported(authUrl) && authUrl.GetUserName().empty())
       CPasswordManager::GetInstance().AuthenticateURL(authUrl);
@@ -852,6 +855,8 @@ bool CFile::Delete(const CURL& file)
   try
   {
     CURL url(URIUtils::SubstitutePath(file));
+    if (READ_ONLY_MEDIA::Protected(url, true))
+      return false;
     CURL authUrl = url;
     if (CPasswordManager::GetInstance().IsURLSupported(authUrl) && authUrl.GetUserName().empty())
       CPasswordManager::GetInstance().AuthenticateURL(authUrl);
@@ -886,6 +891,8 @@ bool CFile::Rename(const CURL& file, const CURL& newFile)
   {
     CURL url(URIUtils::SubstitutePath(file));
     CURL urlnew(URIUtils::SubstitutePath(newFile));
+    if (READ_ONLY_MEDIA::Protected(url, true) || READ_ONLY_MEDIA::Protected(urlnew, true))
+      return false;
 
     CURL authUrl = url;
     if (CPasswordManager::GetInstance().IsURLSupported(authUrl) && authUrl.GetUserName().empty())
@@ -922,6 +929,8 @@ bool CFile::SetHidden(const CURL& file, bool hidden)
   try
   {
     CURL url(URIUtils::SubstitutePath(file));
+    if (READ_ONLY_MEDIA::Protected(url))
+      return false;
     CURL authUrl = url;
     if (CPasswordManager::GetInstance().IsURLSupported(authUrl) && authUrl.GetUserName().empty())
       CPasswordManager::GetInstance().AuthenticateURL(authUrl);

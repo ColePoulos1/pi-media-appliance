@@ -13,6 +13,7 @@
 #include "FileDirectoryFactory.h"
 #include "FileItem.h"
 #include "PasswordManager.h"
+#include "ReadOnlyMedia.h"
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "commons/Exception.h"
@@ -353,6 +354,8 @@ bool CDirectory::Create(const CURL& url)
   try
   {
     CURL realURL = URIUtils::SubstitutePath(url);
+    if (READ_ONLY_MEDIA::Protected(realURL))
+      return false;
 
     if (CPasswordManager::GetInstance().IsURLSupported(realURL) && realURL.GetUserName().empty())
       CPasswordManager::GetInstance().AuthenticateURL(realURL);
@@ -419,6 +422,8 @@ bool CDirectory::Remove(const CURL& url)
   try
   {
     CURL realURL = URIUtils::SubstitutePath(url);
+    if (READ_ONLY_MEDIA::Protected(realURL, true))
+      return false;
     CURL authUrl = realURL;
     if (CPasswordManager::GetInstance().IsURLSupported(authUrl) && authUrl.GetUserName().empty())
       CPasswordManager::GetInstance().AuthenticateURL(authUrl);
@@ -442,6 +447,8 @@ bool CDirectory::RemoveRecursive(const CURL& url)
   try
   {
     CURL realURL = URIUtils::SubstitutePath(url);
+    if (READ_ONLY_MEDIA::Protected(realURL, true))
+      return false;
     CURL authUrl = realURL;
     if (CPasswordManager::GetInstance().IsURLSupported(authUrl) && authUrl.GetUserName().empty())
       CPasswordManager::GetInstance().AuthenticateURL(authUrl);

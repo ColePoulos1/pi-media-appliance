@@ -40,7 +40,8 @@
 			<control type="grouplist" id="9000">
 				<orientation>horizontal</orientation>
 				<left>0</left>
-				<top>290</top>
+				<top>302</top>
+				<itemgap>14</itemgap>
 				<height>100</height>
 				<width>1200</width>
 				<align>center</align>

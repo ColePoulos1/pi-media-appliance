@@ -4208,6 +4208,20 @@
           </dependencies>
           <control type="button" format="action" />
         </setting>
+        <setting id="appliance.slideduration" type="integer" label="42230">
+          <level>4</level>
+          <default>5</default>
+          <constraints>
+            <options>
+              <option label="42231">1</option>
+              <option label="42232">5</option>
+              <option label="42233">15</option>
+              <option label="42234">60</option>
+              <option label="42235">720</option>
+            </options>
+          </constraints>
+          <control type="list" format="integer" />
+        </setting>
         <setting id="screensaver.time" type="integer" label="355" help="36129">
           <level>0</level>
           <default>5</default>

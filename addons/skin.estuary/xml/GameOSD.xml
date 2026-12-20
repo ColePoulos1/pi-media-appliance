@@ -247,7 +247,7 @@
 					<control type="scrollbar" id="2200">
 						<top>-10</top>
 						<right>0</right>
-						<width>12</width>
+						<width>6</width>
 						<orientation>vertical</orientation>
 					</control>
 				</control>

@@ -129,9 +129,10 @@
 		<pulseonselect>no</pulseonselect>
 	</default>
 	<default type="scrollbar">
-		<texturesliderbackground colordiffuse="29FFFFFF" border="35">appliance/round.png</texturesliderbackground>
-		<texturesliderbar colordiffuse="FFAAAAAA" border="35">appliance/round.png</texturesliderbar>
-		<texturesliderbarfocus colordiffuse="FFFFFFFF" border="35">appliance/round.png</texturesliderbarfocus>
+		<enable>false</enable>
+		<texturesliderbackground colordiffuse="29FFFFFF">colors/white.png</texturesliderbackground>
+		<texturesliderbar colordiffuse="A6FFFFFF">colors/white.png</texturesliderbar>
+		<texturesliderbarfocus colordiffuse="FFFFFFFF">colors/white.png</texturesliderbarfocus>
 		<textureslidernib></textureslidernib>
 		<textureslidernibfocus></textureslidernibfocus>
 		<showonepage>false</showonepage>

@@ -42,16 +42,14 @@
 			<height>20</height>
 			<texturefocus colordiffuse="FFFFFFFF" flipy="true">overlays/arrowdown.png</texturefocus>
 			<texturenofocus colordiffuse="80FFFFFF" flipy="true">overlays/arrowdown.png</texturenofocus>
-			<onclick>SetFocus(3000)</onclick>
-			<onclick>Up</onclick>
+			<onclick>PageUp(3000)</onclick>
 		</control>
 		<control type="button">
 			<centerleft>50%</centerleft>
 			<top>940</top>
 			<width>48</width>
 			<height>20</height>
-			<onclick>SetFocus(3000)</onclick>
-			<onclick>Down</onclick>
+			<onclick>PageDown(3000)</onclick>
 			<texturefocus colordiffuse="FFFFFFFF">overlays/arrowdown.png</texturefocus>
 			<texturenofocus colordiffuse="80FFFFFF">overlays/arrowdown.png</texturenofocus>
 		</control>

@@ -149,7 +149,7 @@
 			<control type="scrollbar" id="60">
 				<left>1489</left>
 				<top>100</top>
-				<width>12</width>
+				<width>6</width>
 				<height>700</height>
 				<orientation>vertical</orientation>
 				<onleft>5</onleft>

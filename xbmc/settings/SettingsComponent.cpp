@@ -13,6 +13,7 @@
 #include "Util.h"
 #include "application/AppParams.h"
 #include "filesystem/Directory.h"
+#include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
 #ifdef TARGET_DARWIN_EMBEDDED
 #include "platform/darwin/ios-common/DarwinEmbedUtils.h"
@@ -28,6 +29,7 @@
 #include "utils/URIUtils.h"
 #include "utils/log.h"
 #include "video/ApplianceBackupStorage.h"
+#include "video/ApplianceState.h"
 #ifdef TARGET_WINDOWS
 #include "win32util.h"
 #endif
@@ -91,6 +93,15 @@ bool CSettingsComponent::Load()
     {
       CLog::Log(LOGFATAL, "unable to load settings");
       return false;
+    }
+
+    for (unsigned int i = 0; i < m_profileManager->GetNumberOfProfiles(); ++i)
+    {
+      auto folder = m_profileManager->GetUserDataFolder();
+      if (i != 0)
+        folder = URIUtils::AddFileToFolder(folder, m_profileManager->GetProfile(i)->getDirectory());
+      const auto root = URIUtils::AddFileToFolder(folder, "appliance/");
+      XFILE::READ_ONLY_MEDIA::SetFolders(root, KODI::APPLIANCE::ReadJson(root + "folders.json"));
     }
 
     m_settings->SetLoaded();

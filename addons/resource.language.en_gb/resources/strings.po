@@ -24934,3 +24934,39 @@ msgstr ""
 msgctxt "#42218"
 msgid "Wait and play when ready"
 msgstr ""
+
+msgctxt "#42230"
+msgid "Slide Duration"
+msgstr ""
+
+msgctxt "#42231"
+msgid "1 minute"
+msgstr ""
+
+msgctxt "#42232"
+msgid "5 minutes"
+msgstr ""
+
+msgctxt "#42233"
+msgid "15 minutes"
+msgstr ""
+
+msgctxt "#42234"
+msgid "1 hour"
+msgstr ""
+
+msgctxt "#42235"
+msgid "12 hours"
+msgstr ""
+
+msgctxt "#42250"
+msgid "Search TMDb by Title"
+msgstr ""
+
+msgctxt "#42251"
+msgid "Choose from Library"
+msgstr ""
+
+msgctxt "#42252"
+msgid "Refresh Current Match"
+msgstr ""

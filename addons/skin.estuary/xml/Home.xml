@@ -113,7 +113,13 @@
 						<label>$LOCALIZE[42158]</label>
 						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0) + Integer.IsEqual(Container(26).NumItems,0) + Integer.IsEqual(Container(27).NumItems,0)</visible>
 					</control>
+					<control type="scrollbar" id="48">
+						<left>1770</left>
+						<width>6</width>
+						<height>900</height>
+					</control>
 					<control type="grouplist" id="23">
+						<pagecontrol>48</pagecontrol>
 						<width>1750</width>
 						<height>900</height>
 						<orientation>vertical</orientation>
@@ -238,7 +244,17 @@
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseRefresh),true)" />
 						</include>
 					</control>
+					<control type="scrollbar" id="49">
+						<left>1770</left>
+						<top>96</top>
+						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
+						<width>6</width>
+						<height>800</height>
+					</control>
 					<control type="panel" id="20">
+						<pagecontrol>49</pagecontrol>
+						<preloaditems>2</preloaditems>
+						<ondown>noop</ondown>
 						<top>96</top>
 						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
 						<width>1750</width>
