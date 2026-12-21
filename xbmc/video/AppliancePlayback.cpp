@@ -1281,23 +1281,36 @@ private:
                         "?query=" + CURL::Encode(title);
     if (!year.empty())
       route += std::string(episode ? "&first_air_date_year=" : "&primary_release_year=") + year;
-    const auto& response = Fetch(route);
-    const auto& rows = response["results"];
-    if (!rows.isArray() || response["total_pages"].asInteger() > 1)
-      return {};
-    for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+    // A broad query can span more than the response cache holds. Reuse the
+    // winning show across consecutive episodes even when those pages evict it.
+    if (route == m_lastSearch.first)
+      return m_lastSearch.second;
+
+    int64_t pages = 1;
+    for (int page = 1; page <= pages; ++page)
     {
-      const auto& row = *it;
-      if (ReadId(row["id"]) <= 0 ||
-          (TitleWords(row[episode ? "name" : "title"].asString()) != title &&
-           TitleWords(row[episode ? "original_name" : "original_title"].asString()) != title) ||
-          (!year.empty() &&
-           row[episode ? "first_air_date" : "release_date"].asString().substr(0, 4) != year))
-        continue;
-      if (result.isObject() && ReadId(result["id"]) != ReadId(row["id"]))
+      const auto& response = Fetch(page == 1 ? route : route + "&page=" + std::to_string(page));
+      const auto& rows = response["results"];
+      if (!rows.isArray() || response["page"].asInteger(page) != page)
         return {};
-      result = row;
+      if (page == 1)
+        pages = std::min<int64_t>(500, response["total_pages"].asInteger(1));
+
+      for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+      {
+        const auto& row = *it;
+        if (ReadId(row["id"]) <= 0 ||
+            (TitleWords(row[episode ? "name" : "title"].asString()) != title &&
+             TitleWords(row[episode ? "original_name" : "original_title"].asString()) != title) ||
+            (!year.empty() &&
+             row[episode ? "first_air_date" : "release_date"].asString().substr(0, 4) != year))
+          continue;
+        // Keep TMDb's search order when popularity is tied or unavailable.
+        if (!result.isObject() || row["popularity"].asDouble() > result["popularity"].asDouble())
+          result = row;
+      }
     }
+    m_lastSearch = {route, result};
     return result;
   }
 
@@ -1345,6 +1358,7 @@ private:
 
   bool m_enabled{!IsLocalOnly()};
   int m_failures{0};
+  std::pair<std::string, CVariant> m_lastSearch;
   std::map<std::string, CVariant> m_cache;
 };
 

@@ -208,9 +208,9 @@
 						<label>$INFO[Window.Property(ApplianceEmpty)]</label>
 					</control>
 					<control type="grouplist" id="43">
-						<left>794</left>
+						<left>500</left>
 						<top>11</top>
-						<width>930</width>
+						<width>1224</width>
 						<height>72</height>
 						<orientation>horizontal</orientation>
 						<align>right</align>
@@ -223,7 +223,7 @@
 							<param name="id" value="21" />
 							<param name="width" value="282" />
 							<param name="textwidth" value="204" />
-							<param name="label" value="16103" />
+							<param name="label" value="$LOCALIZE[16103]" />
 							<param name="icon" value="appliance/watched.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
 						</include>
@@ -231,7 +231,7 @@
 							<param name="id" value="22" />
 							<param name="width" value="310" />
 							<param name="textwidth" value="232" />
-							<param name="label" value="42180" />
+							<param name="label" value="$LOCALIZE[42180]" />
 							<param name="icon" value="appliance/reset.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
 						</include>
@@ -239,17 +239,20 @@
 							<param name="id" value="42" />
 							<param name="width" value="270" />
 							<param name="textwidth" value="192" />
-							<param name="label" value="42184" />
+							<param name="label" value="$LOCALIZE[42184]" />
 							<param name="icon" value="appliance/refresh.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseRefresh),true)" />
 						</include>
-					</control>
-					<control type="scrollbar" id="49">
-						<left>1770</left>
-						<top>96</top>
-						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
-						<width>6</width>
-						<height>800</height>
+						<include content="ApplianceBrowseButton">
+							<param name="id" value="50" />
+							<param name="width" value="280" />
+							<param name="textwidth" value="202" />
+							<param name="label" value="$INFO[Window.Property(ApplianceSaveShow)]" />
+							<param name="icon_x" value="10" />
+							<param name="icon_size" value="56" />
+							<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
+							<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceSaveShow))" />
+						</include>
 					</control>
 					<control type="panel" id="20">
 						<pagecontrol>49</pagecontrol>
@@ -258,7 +261,7 @@
 						<top>96</top>
 						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
 						<width>1750</width>
-						<height>800</height>
+						<height>832</height>
 						<orientation>vertical</orientation>
 						<onup condition="Control.IsVisible(44)">44</onup>
 						<onup condition="Control.IsVisible(21)">21</onup>
@@ -269,9 +272,19 @@
 						<include content="ApplianceShowLayouts">
 							<param name="id" value="20" />
 						</include>
+						<!-- In skin coordinates, three 256-unit rows leave 64 of the next 240-unit poster visible. -->
 						<include content="ApplianceCardLayouts">
+							<param name="pitch" value="256" />
 							<param name="id" value="20" />
 						</include>
+					</control>
+					<!-- Process the panel first so a page append restores the thumb offset before it is drawn. -->
+					<control type="scrollbar" id="49">
+						<left>1770</left>
+						<top>96</top>
+						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
+						<width>6</width>
+						<height>832</height>
 					</control>
 				</control>
 			</control>

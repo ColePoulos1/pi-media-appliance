@@ -101,6 +101,7 @@ private:
   CVariant m_catalogGrid;
   std::set<std::string> m_gridKeys;
   int m_emptyPages{0};
+  CFileItemPtr m_browseFavorite;
   CVariant m_catalogShow;
   CVariant m_catalogSeason;
   std::shared_ptr<std::atomic_bool> m_catalogRequest;

@@ -555,6 +555,15 @@
 							<info>ListItem.PercentPlayed</info>
 							<visible>String.IsEqual(Window.Property(ApplianceTitle),true) + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 						</control>
+						<!-- Keep sub-pixel starts visible without changing the resume percentage. -->
+						<control type="image">
+							<left>52</left>
+							<top>111</top>
+							<width>6</width>
+							<height>6</height>
+							<texture colordiffuse="$VAR[ApplianceResumeFill]">colors/white.png</texture>
+							<visible>String.IsEqual(Window.Property(ApplianceTitle),true) + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+						</control>
 					</control>
 					<include content="InfoDialogButton">
 						<param name="style" value="ApplianceInfoAction" />

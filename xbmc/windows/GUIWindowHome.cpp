@@ -79,6 +79,7 @@ constexpr int CONTINUE_WATCHING = 13;
 constexpr int APPLIANCE_SETTINGS = 14;
 constexpr int SORT_LOCAL = 44;
 constexpr char LOCAL_SORT[] = "appliance.localsort";
+constexpr int SAVE_SHOW = 50;
 constexpr int MARK_WATCHED = 21;
 constexpr int RESET_WATCHED = 22;
 constexpr int REFRESH_DATA = 42;
@@ -253,11 +254,31 @@ bool ChooseBackupToRestore(CGUIDialogSelect& dialog)
   return false;
 }
 
+constexpr auto SHARE_DIRECTORY = "/run/appliance-slideshow";
+
 bool SlideshowShared()
 {
   // systemd owns this directory for the lifetime of the service.
   std::error_code error;
-  return std::filesystem::is_directory("/run/appliance-slideshow", error);
+  return std::filesystem::is_directory(SHARE_DIRECTORY, error);
+}
+
+void UpdateShareToggle(CFileItem& item)
+{
+  using namespace std::chrono;
+  // systemd recreates this empty runtime directory on every activation.
+  // Reopening Settings (or restarting Kodi) must not restart the countdown.
+  std::error_code error;
+  const auto start = std::filesystem::last_write_time(SHARE_DIRECTORY, error);
+  item.SetProperty("ApplianceToggle", error ? "off" : "on");
+  std::string countdown;
+  if (!error)
+  {
+    const auto elapsed = std::filesystem::file_time_type::clock::now() - start;
+    const auto left = std::clamp(ceil<seconds>(15min - elapsed), 0s, 900s).count();
+    countdown = StringUtils::Format("{:02}:{:02}", left / 60, left % 60);
+  }
+  item.SetProperty("ApplianceCountdown", countdown);
 }
 
 void ShowRemoteConnection(bool enable)
@@ -451,14 +472,21 @@ bool CGUIWindowHome::OnAction(const CAction &action)
   if (action.GetID() == ACTION_MOVE_RIGHT && !m_titleView && !m_catalogShow.isObject())
   {
     const auto shelf = m_shelves.find(GetFocusedControlID());
-    if (shelf != m_shelves.end() && !shelf->second.IsEmpty())
+    if (shelf != m_shelves.end() &&
+        GetProperty("ApplianceMore" + std::to_string(shelf->first)).asBoolean())
     {
       CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), shelf->first);
       OnMessage(selected);
       const int last = shelf->second.Size() - 1;
-      if (selected.GetParam1() == last && shelf->second.Get(last)->HasProperty("ApplianceSectionLink"))
+      if (selected.GetParam1() == last)
       {
-        OpenCatalogItem(*shelf->second.Get(last), false);
+        m_originShelf = shelf->first;
+        CancelCatalog();
+        m_titleView = m_originShelf;
+        if (FindFeed(m_titleView))
+          m_catalogGrid = m_feeds.at(m_titleView);
+        ShowTitles();
+        SET_CONTROL_FOCUS(TITLE_LIST, 0);
         return true;
       }
     }
@@ -596,7 +624,7 @@ void CGUIWindowHome::FrameMove()
   if (m_shareToggle && std::chrono::steady_clock::now() >= m_shareCheck)
   {
     m_shareCheck = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-    m_shareToggle->SetProperty("ApplianceToggle", SlideshowShared() ? "on" : "off");
+    UpdateShareToggle(*m_shareToggle);
   }
 
   // Only a completed or failed online request arms the timer. Keep all
@@ -706,7 +734,7 @@ void CGUIWindowHome::DecorateCards(const CFileItemList& cards)
     }
     if (const auto progress = m_catalogProgress.find(path); progress != m_catalogProgress.end())
       KODI::APPLIANCE::SetWatchProperties(*card, progress->second);
-    else if (!card->HasProperty("ApplianceProgress") && !card->HasProperty("appliance.more"))
+    else if (!card->HasProperty("ApplianceProgress"))
       KODI::APPLIANCE::SetWatchProperties(*card, {});
   }
 }
@@ -736,6 +764,15 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceAtHome", home);
   SetProperty("ApplianceBrowsingShow", browsing);
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
+  m_browseFavorite.reset();
+  if (browsing && !unmatchedShow)
+    m_browseFavorite = KODI::APPLIANCE::SeriesFavorite(
+        m_catalogShow["id"].asInteger(), m_catalogShow["name"].asString(),
+        KODI::APPLIANCE::CatalogImage(m_catalogShow["poster_path"]));
+  SetProperty("ApplianceSaveShow",
+              m_browseFavorite ? g_localizeStrings.Get(
+                                     KODI::APPLIANCE::FavoriteActionLabel(*m_browseFavorite, true))
+                               : std::string{});
   SetProperty("ApplianceBrowseWatch", browsing && !unmatchedShow);
   SetProperty("ApplianceBrowseRefresh", browsing && !unmatchedShow && !m_catalogSeason.isObject() &&
               !KODI::APPLIANCE::IsLocalOnly());
@@ -1212,14 +1249,8 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
   const int count = overflow ? POSTER_COLUMNS - 1 : cards.Size();
   for (int i = 0; i < count; ++i)
     preview.Add(cards.Get(i));
-  if (overflow)
-  {
-    auto more = std::make_shared<CFileItem>("appliance://section/" + std::to_string(control), false);
-    more->SetLabel(g_localizeStrings.Get(42114));
-    more->SetProperty("appliance.more", true);
-    more->SetProperty("ApplianceSectionLink", control);
-    preview.Add(more);
-  }
+  // Keep the overflow indicator outside the list so focus always lands on a title.
+  SetProperty("ApplianceMore" + std::to_string(control), overflow);
   BindCards(control, m_shelves[control], preview);
 }
 
@@ -1444,19 +1475,7 @@ void CGUIWindowHome::OpenCatalogItem(const CFileItem& item, bool context)
   const auto type = item.GetProperty("ApplianceCatalogType").asString();
   const auto& row = item.GetProperty("ApplianceCatalogRow");
   const int seriesId = SeriesFavoriteId(item.GetPath());
-  if (item.HasProperty("ApplianceSectionLink"))
-  {
-    if (context)
-      return;
-    m_originShelf = item.GetProperty("ApplianceSectionLink").asInteger();
-    CancelCatalog();
-    m_titleView = m_originShelf;
-    if (FindFeed(m_titleView))
-      m_catalogGrid = m_feeds.at(m_titleView);
-    ShowTitles();
-    SET_CONTROL_FOCUS(TITLE_LIST, 0);
-  }
-  else if (item.HasProperty("ApplianceUnmatchedShow"))
+  if (item.HasProperty("ApplianceUnmatchedShow"))
   {
     if (context)
       return;
@@ -1564,7 +1583,7 @@ void CGUIWindowHome::OpenScreensaverSettings()
     dialog->SetHeading(CVariant{"Screensaver"});
     CFileItemList items;
     m_shareToggle = std::make_shared<CFileItem>("Enable Slideshow Folder");
-    m_shareToggle->SetProperty("ApplianceToggle", SlideshowShared() ? "on" : "off");
+    UpdateShareToggle(*m_shareToggle);
     items.Add(m_shareToggle);
     const int delay = settings->GetInt(CSettings::SETTING_SCREENSAVER_TIME);
     const int duration = durationSetting->GetValue();
@@ -2294,6 +2313,10 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         }
         return true;
       }
+      case SAVE_SHOW:
+        if (m_browseFavorite)
+          CServiceBroker::GetFavouritesService().AddOrRemove(*m_browseFavorite, WINDOW_HOME);
+        return true;
       case MARK_WATCHED:
       case RESET_WATCHED:
       {

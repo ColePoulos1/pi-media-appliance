@@ -196,6 +196,18 @@
 			<height>26</height>
 			<texture colordiffuse="$PARAM[tint]">appliance/check.png</texture>
 		</control>
+		<control type="label">
+			<visible>!String.IsEmpty(ListItem.Property(ApplianceCountdown))</visible>
+			<right>120</right>
+			<width>100</width>
+			<top>0</top>
+			<bottom>0</bottom>
+			<align>right</align>
+			<aligny>center</aligny>
+			<font>font12</font>
+			<textcolor>$PARAM[tint]</textcolor>
+			<label>$INFO[ListItem.Property(ApplianceCountdown)]</label>
+		</control>
 		<control type="image">
 			<visible>!String.IsEmpty(ListItem.Property(ApplianceToggle))</visible>
 			<right>10</right>

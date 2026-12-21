@@ -1094,11 +1094,9 @@ def home_check(userdata, port, phase):
                           lastplayed="2026-01-01 12:00:00")
                 kodi.wait_until(lambda: kodi.visible(126))
                 kodi.navigate("Down", lambda: kodi.focused(26))
-                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "9")
+                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "8")
                 assert kodi.label("Container(26).ListItem.Label") == title
-                kodi.navigate("Right", lambda: kodi.label("Container(26).ListItem.Label") == "See More")
-                press(26)
-                kodi.wait_until(lambda: kodi.focused(20))
+                kodi.navigate("Right", lambda: kodi.focused(20))
                 assert not kodi.visible(47)
                 assert kodi.label("Control.GetLabel(15)") == "Local Media"
                 assert kodi.label("Container(20).ListItem.Label") == title
@@ -1947,7 +1945,7 @@ def catalog_check(userdata, port):
                 if feed == 35:
                     cards.clear()
                     self.server.empty_requested.set()
-                response = {"page": page, "total_pages": {25: 2, 40: 3}.get(feed, 1),
+                response = {"page": page, "total_pages": {25: 2, 40: 5}.get(feed, 1),
                             "results": cards}
             elif url.path.startswith("/3/movie/90001"):
                 identifier = int(url.path.rsplit("/", 1)[1])
@@ -1958,12 +1956,18 @@ def catalog_check(userdata, port):
                     response = {"results": []}
                 elif params["query"] == ["local movie"]:
                     assert params["primary_release_year"] == ["2026"], params
+                    if params.get("page") == ["2"]:
+                        response = {"page": 2, "total_pages": 2, "results": [
+                            dict(local_movie, popularity=8.75),
+                            dict(local_movie, id=2, popularity=99, release_date="2000-01-01")]}
+                        return self.reply(200, json.dumps(response).encode(), "application/json")
                     movie_attempts.append(monotonic())
                     if len(movie_attempts) == 1:
                         return self.reply(429, b"{}", "application/json", [("Retry-After", "2")])
                     if len(movie_attempts) == 2:
                         return self.reply(503, b"{}", "application/json")
-                    response = {"results": [local_movie, dict(local_movie, id=1, release_date="2000-01-01")]}
+                    response = {"page": 1, "total_pages": 2, "results": [
+                        dict(local_movie, id=1, popularity=8.25)]}
                 else:
                     assert params["query"] == ["ambiguous"], params
                     response = {"results": ambiguous_movies}
@@ -1973,7 +1977,9 @@ def catalog_check(userdata, port):
             elif url.path == "/3/search/tv":
                 assert params["query"] == ["local show"], params
                 lookups["show"] += 1
-                response = {"results": [local_show]}
+                response = {"results": [dict(local_show, id=3, popularity=2),
+                                        dict(local_show, popularity=10),
+                                        dict(local_show, id=4, popularity=10)]}
             elif url.path == "/3/tv/900000052/season/1":
                 lookups["season"] += 1
                 response = {"episodes": local_episodes}
@@ -2024,11 +2030,13 @@ def catalog_check(userdata, port):
         def focus_title(label):
             kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == label)
 
-        def see_more(control, action="Select"):
-            item = f"Container({control}).ListItem"
-            kodi.navigate("Right", lambda: kodi.label(item + ".Label") == "See More")
-            assert kodi.label(item + ".Property(appliance.more)") == "true"
-            kodi.request("Input." + action)
+        def expand_shelf(control, last_title):
+            assert kodi.label(f"Container({control}).NumItems") == "8"
+            assert kodi.label(f"Window.Property(ApplianceMore{control})") == "true"
+            kodi.navigate("Right", lambda: kodi.label(f"Container({control}).ListItem.Label") == last_title)
+            assert kodi.focused(control)
+            kodi.call("Input.Right")
+            kodi.wait_until(lambda: kodi.focused(20))
 
         def card_action(label):
             kodi.request("Input.ContextMenu")
@@ -2057,9 +2065,7 @@ def catalog_check(userdata, port):
                 kodi.wait_until(lambda: kodi.focused(control))
                 assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
                 if control == 24:
-                    assert kodi.label("Container(24).NumItems") == "9"
-                    see_more(24, "Right")
-                    kodi.wait_until(lambda: kodi.focused(20))
+                    expand_shelf(24, "Popular 7")
                     assert kodi.label("Container(20).NumItems") == "20"
                     # A 20-title catalog spans three visible rows in the compact grid.
                     assert kodi.label("Container(20).NumPages") == "1"
@@ -2083,8 +2089,7 @@ def catalog_check(userdata, port):
                 kodi.wait_until(lambda: kodi.focused(control))
                 assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
             assert provider.empty_requested.is_set() and not kodi.visible(135)
-            see_more(40)
-            kodi.wait_until(lambda: kodi.focused(20))
+            expand_shelf(40, "Show 1.7")
             assert kodi.label("Container(20).ListItem.Label") == "Shelf 40 page 1"
             # Fetch beyond the first screen immediately. The next Down starts
             # another page without stealing focus or requiring a paging card.
@@ -2094,13 +2099,19 @@ def catalog_check(userdata, port):
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "60")
             assert kodi.label("Container(20).ListItem.Label") == "Show 1.9"
-            assert [page_requests[p] for p in (1, 2, 3)] == [1, 1, 1]
-            kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Label") == "Show 3.14")
+            # Append two more pages after the scrollbar has moved off the top.
+            kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Label") == "Show 5.19")
             kodi.call("Input.Down")
-            assert kodi.label("Container(20).ListItem.Label") == "Show 3.14"
+            assert kodi.label("Container(20).ListItem.Label") == "Show 5.19"
+            assert page_requests == Counter(range(1, 6))
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.focused(40))
-            assert kodi.label("Container(40).ListItem.Label") == "See More"
+            assert kodi.label("Container(40).ListItem.Label") == "Show 1.7"
+            kodi.call("Input.Up")
+            kodi.wait_until(lambda: kodi.focused(39))
+            kodi.call("Input.Down")
+            kodi.wait_until(lambda: kodi.focused(40))
+            assert kodi.label("Container(40).ListItem.Label") == "Show 1.7"
             kodi.wait_until(lambda: kodi.visible(145))
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(45))
@@ -2148,12 +2159,23 @@ def catalog_check(userdata, port):
             assert kodi.visible(22) and kodi.visible(42)
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(21))
+            kodi.navigate("Right", lambda: kodi.focused(50))
+            assert kodi.label("Control.GetLabel(50)").startswith("Unsave Show")
+            select(10000)
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(50)").startswith("Save Show"))
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(11))
             kodi.navigate("Down", lambda: kodi.focused(20))
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "1. Arrival")
             assert kodi.label("Control.GetLabel(15)") == "Catalog Show - Season 1"
+            kodi.call("Input.Up")
+            kodi.navigate("Right", lambda: kodi.focused(50))
+            assert kodi.label("Control.GetLabel(50)").startswith("Save Show")
+            select(10000)
+            kodi.wait_until(lambda: kodi.label("Control.GetLabel(50)").startswith("Unsave Show"))
+            kodi.call("Input.Down")
+            kodi.wait_until(lambda: kodi.focused(20))
             for index, episode in enumerate(episodes):
                 focus_title(f"{index + 1}. {episode['name']}")
                 assert kodi.label("Container(20).ListItem.Property(ApplianceEpisodeCard)") == "true"
@@ -2230,8 +2252,8 @@ def catalog_check(userdata, port):
             season.mkdir(parents=True)
             film = folder / "Local Movie (2026)" / "Release.Alias.1080p.mkv"
             film.parent.mkdir()
-            ambiguous = folder / "Ambiguous.mkv"
-            # 250 matched movies, an ambiguous title and two episodes.
+            ambiguous = folder / "Ambiguous (2001).mkv"
+            # 250 matched movies, a conflicting year and two episodes.
             for identifier in bulk_ids:
                 (folder / f"Bulk Movie {{tmdb-{identifier}}}.mkv").touch()
             for path in (film, ambiguous, season / "S01E01.mkv", season / "Local.Show.1x02 - Return [Bluray-720p][OPUS 2.0][AV1]-Group.mkv"):
@@ -2278,7 +2300,7 @@ def catalog_check(userdata, port):
 
             def refresh_local():
                 kodi.wait_until(lambda: kodi.focused(20) and
-                                kodi.label("Container(20).ListItem.Label") == "Ambiguous")
+                                kodi.label("Container(20).ListItem.Label") in ("Ambiguous", ambiguous.stem))
                 select(12003)
                 kodi.navigate("Right", lambda: kodi.focused(19))
                 select(12000)
@@ -2438,6 +2460,12 @@ def watch_status_check(userdata, port):
                 connect_media("episode", tmdb_id)
                 back(lambda: kodi.focused(20))
 
+            # A small resume point should still show a sliver on a long series.
+            update("Episode", episode_ids[0], 1, 12)
+            back(lambda: card(20) == "Season 1")
+            assert card(20, "PercentPlayed") == "1"
+            select()
+            kodi.wait_until(lambda: card(20) == "1. Chapter 1.1")
             update("Episode", episode_ids[0], 10, 12)
             update("Episode", episode_ids[1], 30, 10)
             update("Movie", movie["id"], 20, 11)
