@@ -321,3 +321,17 @@ index 0000000..7c505e9
 +-			logger_log(raop_rtp->logger, LOGGER_INFO, "Would have timing packet in queue");
 ++			/* Drain timing datagrams so a readable socket cannot starve audio. */
 ++			recvfrom(raop_rtp->tsock, (char *)packet, sizeof(packet), 0, NULL, NULL);
+diff --git a/projects/RPi/devices/RPi5/kodi/appliance.xml b/projects/RPi/devices/RPi5/kodi/appliance.xml
+--- a/projects/RPi/devices/RPi5/kodi/appliance.xml
++++ b/projects/RPi/devices/RPi5/kodi/appliance.xml
+@@ -4,3 +4,10 @@
+   <section id="system">
++    <category id="display">
++      <group id="1">
++        <setting id="videoscreen.limitguisize">
++          <default>0</default>
++        </setting>
++      </group>
++    </category>
+     <category id="audio">
+       <group id="1">

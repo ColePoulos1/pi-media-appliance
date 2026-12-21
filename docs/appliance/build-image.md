@@ -8,6 +8,8 @@ The Pi reads SMB and NFS shares and mounts local drives. It never automatically 
 
 The recipe omits the stock web interface, add-on repositories, joystick add-on, DVB tuner firmware, VPN tools, speech synthesis and several Python add-on dependencies. It disables Kodi's optical drive, Blu-ray, UPnP, AirPlay video and MySQL options. AirPlay audio uses AirTunes and libshairplay with Avahi discovery. The receiver drains timing datagrams so queued timing traffic cannot block the audio socket. The default receiver accepts audio without a password on the LAN. Only `--test-ssh` builds include GDB for crash backtraces. Verification checks the shared SYSTEM payload for required clients and unexpected packages in both build modes.
 
+The Pi 5 overlay sets Kodi’s `videoscreen.limitguisize` default to `0` (Match Display). The image verifier checks the merged `system/settings/appliance.xml` in SYSTEM. Profiles still using LibreELEC’s previous default follow the new default after OTA. Settings → GUI Resolution → Limit to 1080p saves an explicit `3`. Confirming a change restarts Coldi so the GBM backend enumerates the display modes again. Check the `GUI format` line in the Kodi log for the rendered interface size and HDMI mode.
+
 ## Before starting
 
 - Verify the checkout contains the intended appliance commit and the current network overlay. The fork’s product branch is `appliance`. A new feature build can select its own committed branch. The launcher archives the checked-out Git revision.

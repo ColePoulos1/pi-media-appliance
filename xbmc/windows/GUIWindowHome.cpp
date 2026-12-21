@@ -180,6 +180,43 @@ std::string SeasonLabel(int season)
                      : StringUtils::Format(g_localizeStrings.Get(20358), season);
 }
 
+// Kodi's GBM backend applies videoscreen.limitguisize when enumerating DRM modes.
+constexpr auto GUI_LIMIT = "videoscreen.limitguisize";
+constexpr int MATCH_DISPLAY = 0;
+constexpr int LIMIT_1080P = 3;
+
+bool ChooseGuiResolution(CGUIDialogSelect& dialog)
+{
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  const int previous = settings->GetInt(GUI_LIMIT);
+  dialog.Reset();
+  dialog.SetHeading(CVariant{"GUI Resolution"});
+  const int match = dialog.Add("Match Display");
+  const int capped = dialog.Add("Limit to 1080p");
+  if (previous == MATCH_DISPLAY || previous == LIMIT_1080P)
+    dialog.SetSelected(previous == MATCH_DISPLAY ? match : capped);
+  dialog.Open();
+  if (!dialog.IsConfirmed())
+    return false;
+
+  const int limit = dialog.GetSelectedItem() == match ? MATCH_DISPLAY : LIMIT_1080P;
+  if (limit == previous ||
+      !CGUIDialogYesNo::ShowAndGetInput(
+          CVariant{"GUI Resolution"},
+          CVariant{"Restart Coldi now to apply the new interface resolution? "
+                   "Playback will stop. Video resolution settings will stay the same."}))
+    return false;
+
+  if (!settings->SetInt(GUI_LIMIT, limit) || !settings->Save())
+  {
+    settings->SetInt(GUI_LIMIT, previous);
+    CGUIDialogOK::ShowAndGetInput(CVariant{"GUI Resolution"}, CVariant{42032});
+    return false;
+  }
+  CServiceBroker::GetAppMessenger()->PostMsg(TMSG_RESTARTAPP);
+  return true;
+}
+
 bool HasNetworkSettings()
 {
   return CServiceBroker::GetAddonMgr().IsAddonInstalled(NETWORK_ADDON);
@@ -1738,6 +1775,8 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int account = dialog->Add(g_localizeStrings.Get(42033));
     const int remote = dialog->Add(g_localizeStrings.Get(42073));
     const int screensaver = dialog->Add("Screensaver");
+    const auto guiLimit = CServiceBroker::GetSettingsComponent()->GetSettings()->GetSetting(GUI_LIMIT);
+    const int resolution = guiLimit && guiLimit->IsVisible() ? dialog->Add("GUI Resolution") : -1;
     const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
     const int backup = dialog->Add("Backup");
     const int updates = KODI::APPLIANCE::UPDATE::Enabled() ? dialog->Add("System Updates") : -1;
@@ -1767,6 +1806,11 @@ void CGUIWindowHome::OpenApplianceSettings()
       OpenRemoteSettings();
     else if (selected == screensaver)
       OpenScreensaverSettings();
+    else if (selected == resolution)
+    {
+      if (ChooseGuiResolution(*dialog))
+        return;
+    }
     else if (selected == network)
       OpenNetworkSettings();
     else if (selected == backup)

@@ -15,6 +15,7 @@ import tempfile
 from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from xml.etree import ElementTree
 
 
 def require(condition, message):
@@ -128,6 +129,9 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
                 content("usr/lib/systemd/system/tz-data.service").splitlines(),
                 "Missing default Phoenix time zone")
         settings = "usr/share/kodi/system/"
+        overlay = ElementTree.fromstring(content(settings + "settings/appliance.xml"))
+        require(overlay.findtext(".//setting[@id='videoscreen.limitguisize']/default") == "0",
+                "Pi GUI must default to the display resolution")
         require(content(settings + "appliance-revision").decode().strip() == revision,
                 "Wrong appliance revision in SYSTEM")
         defaults = content(addons + "service.libreelec.settings/resources/lib/defaults.pyc")

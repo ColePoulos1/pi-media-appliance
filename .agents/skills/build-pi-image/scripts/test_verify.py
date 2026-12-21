@@ -70,6 +70,8 @@ class ImageVerification(unittest.TestCase):
                     b"[global]\nTimeservers=time.google.com;time1.google.com;time2.google.com;\n",
                 "usr/lib/systemd/system/tz-data.service":
                     b"[Service]\nEnvironment=TIMEZONE=America/Phoenix\n",
+                settings + "settings/appliance.xml":
+                    b'<settings><setting id="videoscreen.limitguisize"><default>0</default></setting></settings>',
                 settings + "appliance-revision": revision.encode(),
                 settings + "appliance-update-version": b"1704067200",
                 addons + "service.libreelec.settings/resources/lib/defaults.pyc": b"UPDATE_REQUEST_URL",

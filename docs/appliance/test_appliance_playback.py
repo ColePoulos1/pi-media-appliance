@@ -1652,6 +1652,44 @@ def account_check(userdata, port, phase):
             provider.shutdown()
 
 
+def gui_resolution_check(port, phase):
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        kodi = Kodi(connection)
+        if phase == "first":
+            kodi.wait_until(lambda: kodi.focused(10))
+            kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.focused(11))
+        kodi.navigate("Right", lambda: kodi.focused(14))
+        kodi.request("Input.Select")
+        kodi.wait_until(lambda: kodi.window() == 12000)
+        kodi.navigate("Down", lambda: kodi.label() == "GUI Resolution")
+        current = "Limit to 1080p" if phase == "capped" else "Match Display"
+
+        def open_options():
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.label() == current)
+
+        def change():
+            kodi.call("Input.Up" if phase == "capped" else "Input.Down")
+            kodi.wait_until(lambda: kodi.label() != current)
+            kodi.request("Input.Select")
+            kodi.wait_until(lambda: kodi.window() == 10100)
+
+        open_options()
+        kodi.call("Input.Select")  # Reselecting the current option never restarts.
+        kodi.wait_until(lambda: kodi.label() == "GUI Resolution")
+        if phase == "restored":
+            return
+        open_options()
+        change()
+        kodi.call("Input.Back")
+        kodi.wait_until(lambda: kodi.label() == "GUI Resolution")
+        open_options()  # Cancellation must preserve the previous choice.
+        change()
+        kodi.navigate("Right", lambda: kodi.focused(11))
+        kodi.request("Input.Select")  # The harness checks exit code 65 before relaunch.
+
+
 def screensaver_check(userdata, port):
     with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
         kodi = Kodi(connection)
@@ -3353,6 +3391,7 @@ if __name__ == "__main__":
     parser.add_argument("--account-phase", choices=["first", "online-restart", "local-restart"])
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--watch-status", action="store_true")
+    parser.add_argument("--gui-resolution-phase", choices=["first", "capped", "restored"])
     parser.add_argument("--screensaver", action="store_true")
     parser.add_argument("--smb-folder", action="store_true")
     parser.add_argument("--remote-settings", nargs="?", const="full", choices=["full", "first", "restart"],
@@ -3382,6 +3421,8 @@ if __name__ == "__main__":
         catalog_check(userdata, args.port)
     elif args.watch_status:
         watch_status_check(userdata, args.port)
+    elif args.gui_resolution_phase:
+        gui_resolution_check(args.port, args.gui_resolution_phase)
     elif args.screensaver:
         screensaver_check(userdata, args.port)
     elif args.smb_folder:
