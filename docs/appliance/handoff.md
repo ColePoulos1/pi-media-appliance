@@ -2,6 +2,8 @@
 
 The `appliance` branch is in Pi 5 field testing. The owner has exercised multiple revisions on hardware. A complete run against a named image, TV and audio chain is still open. Start with [the next Pi checks](#pi-5-field-test-and-next-acceptance-run) or use the [desktop fixtures](#desktop-checks) for a focused change.
 
+On 20 December 2026, private Pi 5 image job `field-d3a51c2-ssh` completed for revision `d3a51c272d222fdec0cf9985f083abb228497cfa`, with online catalog, default discovery, BitSearch evaluation off and key-only test SSH. The build verifier and `sha256sum -c SHA256SUMS.appliance` passed. Flash image SHA-256: `30e3e9d265ff94ad82b3934303225b5ec5e0a83d18478bcc84f5cbf9cfeac0ba`; update SHA-256: `fa08db95799b47e2265915ed4f302e404c9e3149ac66297b4113c332cf1ad1ab`. Flashed a 119.4 GiB SD card and verified all 575,668,224 image bytes by direct readback; both uncompressed SHA-256 hashes were `b0a6543b6d85d634ba3e307f10e5c65ee61b680dd540fd33f805cddb328bb7d0`. Pi acceptance is pending; check SSH, the running revision and the outstanding Pi and TV acceptance below after boot.
+
 ## Source map
 
 | Area | Entry points and invariants |
