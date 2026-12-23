@@ -29,7 +29,6 @@
 #include "interfaces/AnnouncementManager.h"
 #include "messaging/ApplicationMessenger.h"
 #include "music/tags/MusicInfoTag.h"
-#include "network/Network.h"
 #include "network/Zeroconf.h"
 #include "network/ZeroconfBrowser.h"
 #include "network/dacp/dacp.h"
@@ -63,7 +62,6 @@ using namespace XFILE;
 using namespace std::chrono_literals;
 
 CAirTunesServer *CAirTunesServer::ServerInstance = NULL;
-std::string CAirTunesServer::m_macAddress;
 std::string CAirTunesServer::m_metadata[3];
 CCriticalSection CAirTunesServer::m_metadataLock;
 bool CAirTunesServer::m_streamStarted = false;
@@ -378,7 +376,8 @@ void* CAirTunesServer::AudioOutputFunctions::audio_init(void *cls, int bits, int
   if (pipe->Write(&header, sizeof(header)) == 0)
     return 0;
 
-  CServiceBroker::GetAppMessenger()->SendMsg(TMSG_MEDIA_STOP);
+  // Receiver shutdown joins this callback from the app thread. Queue stop before play.
+  CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_STOP);
 
   CFileItem *item = new CFileItem();
   item->SetPath(pipe->GetName());
@@ -531,7 +530,7 @@ void  CAirTunesServer::AudioOutputFunctions::audio_destroy(void *cls, void *sess
   if (!CAirPlayServer::IsPlaying())
 #endif
   {
-    CServiceBroker::GetAppMessenger()->SendMsg(TMSG_MEDIA_STOP);
+    CServiceBroker::GetAppMessenger()->PostMsg(TMSG_MEDIA_STOP);
     CLog::Log(LOGDEBUG, "AIRTUNES: AirPlay not running - stopping player");
   }
 
@@ -576,37 +575,22 @@ void shairplay_log(void *cls, int level, const char *msg)
   CLog::Log(xbmcLevel, "AIRTUNES: {}", msg);
 }
 
-bool CAirTunesServer::StartServer(int port, bool nonlocal, bool usePassword, const std::string &password/*=""*/)
+bool CAirTunesServer::StartServer(int port,
+                                  const AirTunesIdentity& identity,
+                                  const std::string& password)
 {
-  bool success = false;
-  std::string pw = password;
-  CNetworkInterface *net = CServiceBroker::GetNetwork().GetFirstConnectedInterface();
+  if (IsRunning() && ServerInstance->m_identity == identity)
+    return true;
+
   StopServer(true);
+  // A missing link at startup is normal. Network services will retry after DHCP.
+  if (!identity.IsValid())
+    return true;
 
-  if (net)
+  ServerInstance = new CAirTunesServer(port, identity);
+  if (ServerInstance->Initialize(password))
   {
-    m_macAddress = net->GetMacAddress();
-    StringUtils::Replace(m_macAddress, ":","");
-    while (m_macAddress.size() < 12)
-    {
-      m_macAddress = '0' + m_macAddress;
-    }
-  }
-  else
-  {
-    m_macAddress = "000102030405";
-  }
-
-  if (!usePassword)
-  {
-    pw.clear();
-  }
-
-  ServerInstance = new CAirTunesServer(port, nonlocal);
-  if (ServerInstance->Initialize(pw))
-  {
-    success = true;
-    std::string appName = StringUtils::Format("{}@{}", m_macAddress, CSysInfo::GetDeviceName());
+    const auto appName = StringUtils::Format("{}@{}", identity.DeviceId(), CSysInfo::GetDeviceName());
 
     std::vector<std::pair<std::string, std::string> > txt;
     txt.emplace_back("txtvers", "1");
@@ -619,17 +603,19 @@ bool CAirTunesServer::StartServer(int port, bool nonlocal, bool usePassword, con
     txt.emplace_back("sm", "false");
     txt.emplace_back("ss", "16");
     txt.emplace_back("sr", "44100");
-    txt.emplace_back("pw", usePassword ? "true" : "false");
+    txt.emplace_back("pw", password.empty() ? "false" : "true");
     txt.emplace_back("vn", "3");
     txt.emplace_back("da", "true");
     txt.emplace_back("md", "0,1,2");
     txt.emplace_back("am", "Coldi,1");
     txt.emplace_back("vs", "130.14");
 
-    CZeroconf::GetInstance()->PublishService("servers.airtunes", "_raop._tcp", appName, port, txt);
+    if (CZeroconf::GetInstance()->PublishService("servers.airtunes", "_raop._tcp", appName, port, txt))
+      return true;
   }
 
-  return success;
+  StopServer(true);
+  return false;
 }
 
 void CAirTunesServer::StopServer(bool bWait)
@@ -665,8 +651,8 @@ bool CAirTunesServer::IsRAOPRunningInternal()
   return false;
 }
 
-CAirTunesServer::CAirTunesServer(int port, bool nonlocal)
-  : CThread("AirTunesActionThread")
+CAirTunesServer::CAirTunesServer(int port, const AirTunesIdentity& identity)
+  : CThread("AirTunesActionThread"), m_identity(identity)
 {
   m_port = port;
   m_pPipe = new XFILE::CPipeFile;
@@ -716,7 +702,6 @@ bool CAirTunesServer::Initialize(const std::string &password)
 
   if (m_pRaop)
   {
-    char macAdr[6];
     unsigned short port = (unsigned short)m_port;
 
     raop_set_log_level(m_pRaop, RAOP_LOG_WARNING);
@@ -727,14 +712,8 @@ bool CAirTunesServer::Initialize(const std::string &password)
 
     raop_set_log_callback(m_pRaop, shairplay_log, NULL);
 
-    CNetworkInterface* net = CServiceBroker::GetNetwork().GetFirstConnectedInterface();
-
-    if (net)
-    {
-      net->GetMacAddressRaw(macAdr);
-    }
-
-    ret = raop_start(m_pRaop, &port, macAdr, 6, password.c_str()) >= 0;
+    ret = raop_start(m_pRaop, &port, m_identity.mac.data(), m_identity.mac.size(),
+                     password.c_str()) >= 0;
   }
   return ret;
 }

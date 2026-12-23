@@ -103,6 +103,7 @@
 #include "music/tags/MusicInfoTag.h"
 #include "network/EventServer.h"
 #include "network/Network.h"
+#include "network/NetworkServices.h"
 #include "network/ZeroconfBrowser.h"
 #ifdef HAS_UPNP
 #include "network/upnp/UPnP.h"
@@ -4082,6 +4083,10 @@ void CApplication::Process()
 // We get called every 500ms
 void CApplication::ProcessSlow()
 {
+#ifdef HAS_AIRTUNES
+  m_ServiceManager->GetNetwork().GetServices().CheckAirTunesServer();
+#endif
+
   // process skin resources (skin timers)
   GetComponent<CApplicationSkinHandling>()->ProcessSkin();
 

@@ -288,8 +288,8 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
 #if defined(HAS_AIRPLAY) || defined(HAS_AIRTUNES)
     else
     {
-      // cannot disable
-      if (IsAirPlayServerRunning() || IsAirTunesServerRunning())
+      // An enabled receiver may still be waiting for a network address.
+      if (IsAirPlayServerRunning() || m_settings->GetBool(CSettings::SETTING_SERVICES_AIRPLAY))
       {
         HELPERS::ShowOKDialogText(CVariant{1259}, CVariant{34303});
         return false;
@@ -316,15 +316,6 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
       }
 #endif //HAS_ZEROCONF
 
-      // note - airtunesserver has to start before airplay server (ios7 client detection bug)
-#ifdef HAS_AIRTUNES
-      if (!StartAirTunesServer())
-      {
-        HELPERS::ShowOKDialogText(CVariant{1274}, CVariant{33100});
-        return false;
-      }
-#endif //HAS_AIRTUNES
-
       if (!StartAirPlayServer())
       {
         HELPERS::ShowOKDialogText(CVariant{1273}, CVariant{33100});
@@ -333,16 +324,7 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
     }
     else
     {
-      bool ret = true;
-#ifdef HAS_AIRTUNES
-      if (!StopAirTunesServer(true))
-        ret = false;
-#endif //HAS_AIRTUNES
-
       if (!StopAirPlayServer(true))
-        ret = false;
-
-      if (!ret)
         return false;
     }
   }
@@ -529,6 +511,13 @@ void CNetworkServices::OnSettingChanged(const std::shared_ptr<const CSetting>& s
     return;
 
   const std::string& settingId = setting->GetId();
+#ifdef HAS_AIRTUNES
+  // Settings can change on a JSON-RPC thread, including in audio-only builds.
+  if (settingId == CSettings::SETTING_SERVICES_AIRPLAY ||
+      settingId == CSettings::SETTING_SERVICES_USEAIRPLAYPASSWORD ||
+      settingId == CSettings::SETTING_SERVICES_AIRPLAYPASSWORD)
+    m_airTunesChanged = true;
+#endif
   if (settingId == CSettings::SETTING_SMB_WINSSERVER ||
       settingId == CSettings::SETTING_SMB_WORKGROUP ||
       settingId == CSettings::SETTING_SMB_MINPROTOCOL ||
@@ -610,7 +599,10 @@ void CNetworkServices::Start()
                                           g_localizeStrings.Get(33100));
 
   // note - airtunesserver has to start before airplay server (ios7 client detection bug)
-  StartAirTunesServer();
+#ifdef HAS_AIRTUNES
+  m_nextAirTunesCheck = std::chrono::steady_clock::time_point{};
+  CheckAirTunesServer();
+#endif
   StartAirPlayServer();
   StartRss();
   StartWSDiscovery();
@@ -629,7 +621,10 @@ void CNetworkServices::Stop(bool bWait)
   StopEventServer(bWait, false);
   StopJSONRPCServer(bWait);
   StopAirPlayServer(bWait);
-  StopAirTunesServer(bWait);
+#ifdef HAS_AIRTUNES
+  m_nextAirTunesCheck.reset();
+  CAirTunesServer::StopServer(bWait);
+#endif
   StopWSDiscovery();
 }
 
@@ -848,44 +843,36 @@ bool CNetworkServices::StopAirPlayServer(bool bWait)
   return false;
 }
 
-bool CNetworkServices::StartAirTunesServer()
+void CNetworkServices::CheckAirTunesServer()
 {
 #ifdef HAS_AIRTUNES
-  if (!CServiceBroker::GetNetwork().IsAvailable() || !m_settings->GetBool(CSettings::SETTING_SERVICES_AIRPLAY))
-    return false;
+  if (!m_nextAirTunesCheck)
+    return;
 
-  if (IsAirTunesServerRunning())
-    return true;
+  const auto now = std::chrono::steady_clock::now();
+  if (m_airTunesChanged.exchange(false))
+    CAirTunesServer::StopServer(true);
+  else if (now < *m_nextAirTunesCheck)
+    return;
 
-  if (!CAirTunesServer::StartServer(CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_airTunesPort, true,
-                                    m_settings->GetBool(CSettings::SETTING_SERVICES_USEAIRPLAYPASSWORD),
-                                    m_settings->GetString(CSettings::SETTING_SERVICES_AIRPLAYPASSWORD)))
+  m_nextAirTunesCheck = now + std::chrono::seconds(5);
+  if (!m_settings->GetBool(CSettings::SETTING_SERVICES_AIRPLAY))
+    return;
+
+  AirTunesIdentity identity;
+  if (auto* iface = CServiceBroker::GetNetwork().GetFirstConnectedInterface())
   {
-    CLog::Log(LOGERROR, "Failed to start AirTunes Server");
-    return false;
+    iface->GetMacAddressRaw(identity.mac.data());
+    identity.ip = iface->GetCurrentIPAddress();
   }
 
-  return true;
-#endif // HAS_AIRTUNES
-  return false;
-}
-
-bool CNetworkServices::IsAirTunesServerRunning()
-{
-#ifdef HAS_AIRTUNES
-  return CAirTunesServer::IsRunning();
-#endif // HAS_AIRTUNES
-  return false;
-}
-
-bool CNetworkServices::StopAirTunesServer(bool bWait)
-{
-#ifdef HAS_AIRTUNES
-  // The second, waiting stop releases the server even after RAOP has stopped.
-  CAirTunesServer::StopServer(bWait);
-  return true;
-#endif // HAS_AIRTUNES
-  return false;
+  const auto port = CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_airTunesPort;
+  const auto password = m_settings->GetBool(CSettings::SETTING_SERVICES_USEAIRPLAYPASSWORD)
+                            ? m_settings->GetString(CSettings::SETTING_SERVICES_AIRPLAYPASSWORD)
+                            : std::string{};
+  if (!CAirTunesServer::StartServer(port, identity, password))
+    CLog::Log(LOGERROR, "Failed to start AirTunes Server");
+#endif
 }
 
 bool CNetworkServices::RefreshJSONRPCServer()

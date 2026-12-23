@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "AirTunesIdentity.h"
 #include "filesystem/PipeFile.h"
 #include "input/actions/interfaces/IActionListener.h"
 #include "interfaces/IAnnouncer.h"
@@ -49,7 +50,7 @@ public:
   //CThread
   void Process() override;
 
-  static bool StartServer(int port, bool nonlocal, bool usePassword, const std::string &password="");
+  static bool StartServer(int port, const AirTunesIdentity& identity, const std::string& password);
   static void StopServer(bool bWait);
   static bool IsRunning();
   bool IsRAOPRunningInternal();
@@ -59,7 +60,7 @@ public:
   static void FreeDACPRemote();
 
 private:
-  CAirTunesServer(int port, bool nonlocal);
+  CAirTunesServer(int port, const AirTunesIdentity& identity);
   ~CAirTunesServer() override;
   bool Initialize(const std::string &password);
   void Deinitialize();
@@ -72,7 +73,7 @@ private:
   raop_t* m_pRaop = nullptr;
   XFILE::CPipeFile *m_pPipe;
   static CAirTunesServer *ServerInstance;
-  static std::string m_macAddress;
+  AirTunesIdentity m_identity;
   static CCriticalSection m_metadataLock;
   static std::string m_metadata[3];//0 - album, 1 - title, 2 - artist
   static bool m_streamStarted;

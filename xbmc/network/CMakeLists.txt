@@ -38,7 +38,7 @@ endif()
 
 if(TARGET Shairplay::Shairplay)
   list(APPEND SOURCES AirTunesServer.cpp)
-  list(APPEND HEADERS AirTunesServer.h)
+  list(APPEND HEADERS AirTunesIdentity.h AirTunesServer.h)
 endif()
 
 if(SMBCLIENT_FOUND)

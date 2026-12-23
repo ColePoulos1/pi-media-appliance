@@ -10,6 +10,10 @@
 
 #include "settings/lib/ISettingCallback.h"
 
+#include <atomic>
+#include <chrono>
+#include <optional>
+
 class CSettings;
 #ifdef HAS_WEB_SERVER
 class CWebServer;
@@ -63,9 +67,7 @@ public:
   bool StartAirPlayServer();
   bool IsAirPlayServerRunning();
   bool StopAirPlayServer(bool bWait);
-  bool StartAirTunesServer();
-  bool IsAirTunesServerRunning();
-  bool StopAirTunesServer(bool bWait);
+  void CheckAirTunesServer();
 
   bool RefreshJSONRPCServer();
   bool IsJSONRPCServerRunning();
@@ -112,6 +114,10 @@ private:
   // Construction parameters
   std::shared_ptr<CSettings> m_settings;
   bool m_jsonrpcLan{false};
+#ifdef HAS_AIRTUNES
+  std::optional<std::chrono::steady_clock::time_point> m_nextAirTunesCheck;
+  std::atomic<bool> m_airTunesChanged{false};
+#endif
 
   // Network services
 #ifdef HAS_WEB_SERVER
