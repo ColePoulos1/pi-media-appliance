@@ -869,6 +869,50 @@ def library_check(userdata, port, phase):
                 print(f"{kind}: Estuary {route} resumed the saved source, tracks and {saved:.1f}s bookmark")
 
 
+def home_posters_check(userdata, port):
+    root = userdata / "appliance"
+    root.mkdir()
+    folder = userdata.parent / "Local Films"
+    folder.mkdir()
+    files = [folder / f"Film {i:02}.mkv" for i in range(1, 14)]
+    for path in files:
+        path.touch()
+    write_json(root / "folders.json", {str(folder) + "/": {"unmatched": {str(p): True for p in files}}})
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        kodi = Kodi(connection)
+        kodi.wait_until(lambda: kodi.focused(10))
+        kodi.call("Input.Select")
+        kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "8")
+        kodi.navigate("Down", lambda: kodi.focused(26))
+        for index in range(1, 4):
+            kodi.navigate("Right", lambda: kodi.label() == files[index].stem)
+            kodi.call("Input.ContextMenu")
+            kodi.wait_until(lambda: kodi.window() == 10106 and kodi.focused(1001))
+            kodi.call("Input.Select")  # Mark watched.
+            kodi.wait_until(lambda: kodi.focused(26) and
+                            kodi.label("Container(27).NumItems") == str(index))
+        kodi.navigate("Right", lambda: kodi.label() == files[4].stem)
+
+        # A shared item can be reported in both rows while its layout renders in
+        # Watched alone. Check the bright placeholder text in each Home slot.
+        sleep(0.3)
+        frame = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-f", "x11grab", "-video_size", "1280x720",
+            "-i", os.environ["DISPLAY"], "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+        for index in range(8):
+            x = (98 + index * 194) * 2 // 3  # 1920-wide skin on a 1280-wide Xvfb screen
+            assert any(max(frame[y * 1280 + x + 7:y * 1280 + x + 98]) > 180
+                       for y in range(230, 254)), f"Blank Local Media slot {index + 1}"
+
+        kodi.navigate("Right", lambda: kodi.focused(20))
+        assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "true"
+        assert kodi.label("Container(20).NumItems") == str(len(files))
+        kodi.call("Input.Back")
+        kodi.wait_until(lambda: kodi.focused(26) and kodi.label() == files[7].stem)
+        assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "false"
+        kodi.call("Application.Quit")
+
+
 def home_check(userdata, port, phase):
     root = userdata / "appliance"
     folder = Path.home() / "M4 Fixture Movies"
@@ -3388,6 +3432,8 @@ if __name__ == "__main__":
     parser.add_argument("--recovery-phase", choices=["first", "restart"])
     parser.add_argument("--library-phase", choices=["first", "restart"])
     parser.add_argument("--home-phase", choices=["first", "restart"])
+    parser.add_argument("--home-posters", action="store_true",
+                        help="verify Local Media and Watched on the same 1280x720x24 Xvfb display as Kodi")
     parser.add_argument("--account-phase", choices=["first", "online-restart", "local-restart"])
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--watch-status", action="store_true")
@@ -3415,6 +3461,8 @@ if __name__ == "__main__":
         library_check(userdata, args.port, args.library_phase)
     elif args.home_phase:
         home_check(userdata, args.port, args.home_phase)
+    elif args.home_posters:
+        home_posters_check(userdata, args.port)
     elif args.account_phase:
         account_check(userdata, args.port, args.account_phase)
     elif args.catalog:

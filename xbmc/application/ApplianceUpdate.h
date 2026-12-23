@@ -7,6 +7,9 @@ namespace KODI::APPLIANCE::UPDATE
 {
 bool Enabled();
 void Check();
+bool CanInstall();
+void InstallNow();
+bool Busy();
 void Shutdown();
 std::string Status();
 // Called on the application thread. Returns true only after staging a verified update.

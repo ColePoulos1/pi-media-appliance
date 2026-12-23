@@ -19,6 +19,7 @@
 #include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
+#include "dialogs/GUIDialogApplianceUpdate.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogContextMenu.h"
 #include "dialogs/GUIDialogFileBrowser.h"
@@ -799,6 +800,7 @@ void CGUIWindowHome::ShowTitles()
   const bool browsing = m_catalogShow.isObject();
   const bool home = m_titleView == 0 && !browsing;
   SetProperty("ApplianceAtHome", home);
+  SetProperty("ApplianceExpandedShelf", m_titleView != 0 && m_titleView != SEARCH);
   SetProperty("ApplianceBrowsingShow", browsing);
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
   m_browseFavorite.reset();
@@ -1285,7 +1287,12 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
   const bool overflow = cards.Size() > POSTER_COLUMNS;
   const int count = overflow ? POSTER_COLUMNS - 1 : cards.Size();
   for (int i = 0; i < count; ++i)
-    preview.Add(cards.Get(i));
+  {
+    // Local movies can also appear in Continue Watching or Watched. Kodi caches
+    // the processed layouts on each item, so two rows must not share one.
+    const auto card = cards.Get(i);
+    preview.Add(control == LOCAL_MEDIA ? std::make_shared<CFileItem>(*card) : card);
+  }
   // Keep the overflow indicator outside the list so focus always lands on a title.
   SetProperty("ApplianceMore" + std::to_string(control), overflow);
   BindCards(control, m_shelves[control], preview);
@@ -1763,8 +1770,8 @@ bool CGUIWindowHome::OpenBackupSettings()
 
 void CGUIWindowHome::OpenApplianceSettings()
 {
-  auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
-      WINDOW_DIALOG_SELECT);
+  auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
+  auto* dialog = windows.GetWindow<CGUIDialogSelect>(WINDOW_DIALOG_SELECT);
   int selected = 0;
   while (IsActive() && !g_application.IsStopping())
   {
@@ -1820,13 +1827,11 @@ void CGUIWindowHome::OpenApplianceSettings()
     }
     else if (selected == updates)
     {
-      if (CGUIDialogYesNo::ShowAndGetInput(CVariant{"System Updates"},
-                                           CVariant{KODI::APPLIANCE::UPDATE::Status() +
-                                                    "\nCheck for updates now?"}))
-        KODI::APPLIANCE::UPDATE::Check();
+      if (auto* update = windows.GetWindow<CGUIDialogApplianceUpdate>(WINDOW_DIALOG_APPLIANCE_UPDATE))
+        update->Open();
     }
     else if (selected == power)
-      CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
+      windows.ActivateWindow(WINDOW_DIALOG_BUTTON_MENU);
   }
 }
 

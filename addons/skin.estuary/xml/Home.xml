@@ -201,6 +201,10 @@
 				<control type="group">
 					<top>120</top>
 					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
+					<animation type="Conditional" reversible="false" condition="String.IsEqual(Window.Property(ApplianceExpandedShelf),true)">
+						<effect type="slide" start="72,0" end="0,0" time="170" tween="cubic" easing="out" />
+						<effect type="fade" start="30" end="100" time="130" />
+					</animation>
 					<control type="label">
 						<width>1724</width>
 						<height>94</height>

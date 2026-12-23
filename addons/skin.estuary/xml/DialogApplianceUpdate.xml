@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol always="true">10</defaultcontrol>
+	<include>Animation_DialogPopupOpenClose</include>
+	<depth>DepthDialog+</depth>
+	<controls>
+		<control type="group">
+			<width>1200</width>
+			<height>482</height>
+			<centerleft>50%</centerleft>
+			<centertop>50%</centertop>
+			<include content="DialogBackgroundCommons">
+				<param name="width" value="1200" />
+				<param name="height" value="482" />
+				<param name="header_label" value="System Updates" />
+				<param name="header_id" value="1" />
+			</include>
+			<control type="textbox" id="9">
+				<left>40</left>
+				<top>92</top>
+				<width>1120</width>
+				<height>154</height>
+				<font>font13</font>
+				<label>$INFO[Window.Property(Status)]</label>
+			</control>
+			<control type="textbox">
+				<left>40</left>
+				<top>250</top>
+				<width>1120</width>
+				<height>116</height>
+				<font>font13</font>
+				<textcolor>grey</textcolor>
+				<label>Updates install overnight when idle. Installing takes a while and restarts your Pi. Keep the power on.</label>
+			</control>
+			<control type="grouplist" id="9000">
+				<orientation>horizontal</orientation>
+				<top>374</top>
+				<itemgap>14</itemgap>
+				<height>100</height>
+				<width>1200</width>
+				<align>center</align>
+				<include content="DefaultDialogButton">
+					<param name="id" value="10" />
+					<param name="label" value="Check" />
+				</include>
+				<include content="DefaultDialogButton">
+					<param name="id" value="11" />
+					<param name="label" value="Install Now" />
+					<param name="visible" value="String.IsEqual(Window.Property(CanInstall),true)" />
+				</include>
+			</control>
+		</control>
+	</controls>
+</window>

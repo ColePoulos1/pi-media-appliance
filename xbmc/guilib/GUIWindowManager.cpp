@@ -65,6 +65,7 @@
 #endif
 #include "addons/gui/GUIDialogAddonInfo.h"
 #include "addons/gui/GUIDialogAddonSettings.h"
+#include "dialogs/GUIDialogApplianceUpdate.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogBusyNoCancel.h"
 #include "dialogs/GUIDialogButtonMenu.h"
@@ -234,6 +235,7 @@ void CGUIWindowManager::CreateWindows()
 
   Add(new CGUIDialogSelect);
   Add(new CGUIDialogSelect(WINDOW_DIALOG_RETRIEVAL));
+  Add(new CGUIDialogApplianceUpdate);
   Add(new CGUIDialogColorPicker);
   Add(new CGUIDialogMusicInfo);
   Add(new CGUIDialogOK);
@@ -292,6 +294,7 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_MUSIC_OSD);
     DestroyWindow(WINDOW_DIALOG_VIS_PRESET_LIST);
     DestroyWindow(WINDOW_DIALOG_RETRIEVAL);
+    DestroyWindow(WINDOW_DIALOG_APPLIANCE_UPDATE);
     DestroyWindow(WINDOW_DIALOG_SELECT);
     DestroyWindow(WINDOW_DIALOG_OK);
     DestroyWindow(WINDOW_DIALOG_KEYBOARD);

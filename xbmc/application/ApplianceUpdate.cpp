@@ -84,7 +84,7 @@ struct Release
 {
   int64_t number{};
   uint64_t size{};
-  std::string revision, hash;
+  std::string revision, hash, version;
 
   Release(const Device& device, const std::string& manifest)
   {
@@ -106,8 +106,12 @@ struct Release
             size <= 1024ULL * 1024 * 1024);
     Hex(revision, 20);
     hash = Hex(hash, 32);
+    // Older signed manifests end after the hash.
+    if (input >> version)
+      Require(version.size() <= 32 && version.find_first_not_of("0123456789.") == std::string::npos);
   }
 
+  std::string Label() const { return version.empty() ? revision.substr(0, 12) : version; }
   std::string Id() const { return std::to_string(number); }
 };
 
@@ -211,52 +215,96 @@ bool Verified(const Release& release)
   return false;
 }
 
+enum class Job
+{
+  CHECK,
+  DOWNLOAD,
+  STAGE
+};
+
 struct Result
 {
   std::string message;
-  std::string stage;
+  std::string manifest;
   std::chrono::seconds delay{24h};
 };
 
-Result Run(bool install)
+bool Running(const Release& release)
+{
+  return release.number == std::stoll(Read(SYSTEM / "appliance-update-version")) &&
+         Read(SYSTEM / "appliance-revision") == release.revision + "\n";
+}
+
+void RememberRunning(const Release& release)
+{
+  // A running receipt alone can also mean a freshly flashed image. Only a
+  // matching install attempt followed by a boot into that build counts.
+  if (Read(CACHE / "attempt") == release.Id() && Read(CACHE / "installed-id") != release.Id())
+  {
+    Save(CACHE / "installed", std::to_string(std::time(nullptr)));
+    Save(CACHE / "installed-id", release.Id());
+  }
+  const auto version = release.revision + " " + release.version;
+  if (!release.version.empty() && Read(CACHE / "version") != version)
+    Save(CACHE / "version", version);
+}
+
+Result Run(Job job, const std::string& expected)
 {
   try
   {
     Device device;
     fs::create_directories(CACHE);
-    const auto current = std::stoll(Read(SYSTEM / "appliance-update-version"));
     const auto saved = Read(CACHE / "manifest");
-    const auto manifest = install ? saved : Request(device, "latest");
+    const auto manifest = job == Job::CHECK ? Request(device, "latest") : saved;
+    Require(job == Job::CHECK || manifest == expected);
     const Release release(device, manifest);
-    if (!install)
-      Save(CACHE / "checked", std::to_string(std::time(nullptr)));
-    if (release.number == current && Read(SYSTEM / "appliance-revision") == release.revision + "\n")
+    if (job == Job::CHECK)
     {
-      Request(device, release.Id() + "/installed", true);
-      return {"Up to date", {}};
+      Save(CACHE / "checked", std::to_string(std::time(nullptr)));
+      if (Running(release))
+      {
+        RememberRunning(release);
+        Request(device, release.Id() + "/installed", true);
+        return {"Up to date", {}};
+      }
     }
-    Require(release.number > current);
+    Require(release.number > std::stoll(Read(SYSTEM / "appliance-update-version")));
     if (Read(CACHE / "attempt") == release.Id())
       return {"Update failed. Manual recovery required", {}};
-    if (install)
+    if (job == Job::STAGE)
     {
       Require(Read(CACHE / "verified") == release.Id() && Verified(release));
       Require(fs::space(CACHE).available > release.size + 128 * 1024 * 1024);
-      return {"Ready to restart", release.Id()};
+      return {"Ready to restart", manifest};
     }
-    if (saved != manifest)
+    if (job == Job::CHECK)
     {
-      if (!saved.empty())
-        Require(release.number > Release(device, saved).number);
-      fs::remove(CACHE / "verified");
-      fs::remove(CACHE / "partial");
-      Save(CACHE / "manifest", manifest);
+      if (saved != manifest)
+      {
+        if (!saved.empty())
+          Require(release.number > Release(device, saved).number);
+        fs::remove(CACHE / "verified");
+        fs::remove(CACHE / "partial");
+        Save(CACHE / "manifest", manifest);
+      }
+      return {"Downloading " + release.Label(), manifest};
     }
     Request(device, release.Id() + ".tar", false, &release);
     Require(Verified(release));
     Save(CACHE / "verified", release.Id());
-    Request(device, release.Id() + "/verified", true);
-    return {"Ready for overnight update", {}};
+    Result ready{"Update " + release.Label() + " is ready", manifest};
+    try
+    {
+      Request(device, release.Id() + "/verified", true);
+    }
+    catch (const std::exception&)
+    {
+      // The host can go offline after the last byte. Keep the verified offer
+      // and any matching Install Now request, and retry reporting later.
+      ready.delay = 1h;
+    }
+    return ready;
   }
   catch (const std::exception&)
   {
@@ -268,7 +316,53 @@ std::future<Result> worker;
 Clock::time_point nextCheck = Clock::now() + 1min;
 Clock::time_point nextInstall{};
 std::string message = "Waiting for update check";
-bool staging = false;
+Job job = Job::CHECK;
+std::string offer;
+std::string immediate;
+bool checkRequested = false;
+
+// Recover verified downloads and recognize a successful reboot even offline.
+void Restore()
+{
+  offer.clear();
+  const auto saved = Read(CACHE / "manifest");
+  if (saved.empty())
+    return;
+  try
+  {
+    const Release release(Device{}, saved);
+    if (Running(release))
+      RememberRunning(release);
+    else if (release.number > std::stoll(Read(SYSTEM / "appliance-update-version")) &&
+             Read(CACHE / "attempt") != release.Id() && Read(CACHE / "verified") == release.Id() &&
+             fs::is_regular_file(CACHE / "partial") && fs::file_size(CACHE / "partial") == release.size)
+    {
+      offer = saved;
+      message = "Update " + release.Label() + " is ready";
+    }
+  }
+  catch (const std::exception&)
+  {
+    // Missing provisioning or invalid cache. Leave the next online check scheduled.
+  }
+}
+
+void Start(Job task)
+{
+  job = task;
+  worker = std::async(std::launch::async, Run, task, offer);
+}
+
+std::string LocalTime(const fs::path& path, const char* fallback)
+{
+  std::time_t when{};
+  std::istringstream(Read(path)) >> when;
+  char date[32]{};
+  std::tm local{};
+  if (when && localtime_r(&when, &local))
+    std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M", &local);
+  return date[0] ? date : fallback;
+}
 } // namespace
 
 bool Enabled()
@@ -285,68 +379,134 @@ void Shutdown()
     worker.wait();
 }
 
+bool Busy()
+{
+  return worker.valid() || checkRequested || !immediate.empty();
+}
+
 void Check()
 {
-  nextCheck = Clock::now();
-  message = "Check requested";
+  if (!Busy())
+  {
+    checkRequested = true;
+    message = "Check requested";
+  }
+}
+
+bool CanInstall()
+{
+  return !playing && !offer.empty() && immediate.empty() && !checkRequested &&
+         (!worker.valid() || job == Job::DOWNLOAD);
+}
+
+void InstallNow()
+{
+  if (CanInstall())
+    immediate = offer; // Consent applies only to this exact signed manifest.
 }
 
 std::string Status()
 {
-  std::string checked = Read(CACHE / "checked");
-  std::time_t when{};
-  std::istringstream(checked) >> when;
-  char date[32]{};
-  std::tm local{};
-  if (when && localtime_r(&when, &local))
-    std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M", &local);
-  return "Installed " + Read(SYSTEM / "appliance-revision").substr(0, 12) +
-         " · Last check " + (date[0] ? date : "never") + "\n" + message;
+  const auto revision = Read(SYSTEM / "appliance-revision");
+  std::string saved, version;
+  std::istringstream(Read(CACHE / "version")) >> saved >> version;
+  if (revision != saved + "\n" || version.empty())
+    version = revision.substr(0, 12);
+  return "Version " + version + " · Last check " + LocalTime(CACHE / "checked", "never") +
+         "\nLast installed " + LocalTime(CACHE / "installed", "unknown") + "\n" +
+         (playing ? "Stop playback to update" : message) +
+         (!immediate.empty() && job == Job::DOWNLOAD ? " · Will restart when ready" : "");
 }
 
 bool Process(bool active, int idleSeconds, int hour)
 {
   playing = active;
+  if (active)
+    immediate.clear();
   const auto now = Clock::now();
   const bool overnight = !active && idleSeconds >= 1800 && hour >= 3 && hour < 5;
   try
   {
+    if (std::time(nullptr) < 1704067200)
+    {
+      message = "Waiting for the system clock";
+      return false;
+    }
+    static bool initialized = false;
+    if (!initialized)
+    {
+      Restore();
+      initialized = true;
+    }
     if (worker.valid())
     {
       if (worker.wait_for(0s) != std::future_status::ready)
         return false;
       auto result = worker.get();
       message = result.message;
-      if (!staging)
+      if (job != Job::STAGE)
         nextCheck = now + result.delay + std::chrono::seconds(std::random_device{}() % 301);
-      if (!result.stage.empty() && overnight)
+      if (result.manifest.empty())
       {
+        immediate.clear();
+        Restore();
+        return false;
+      }
+      offer = result.manifest;
+      if (job == Job::CHECK)
+      {
+        if (active)
+        {
+          nextCheck = now + 5min;
+          Restore();
+          return false;
+        }
+        Start(Job::DOWNLOAD);
+        return false;
+      }
+      if (job == Job::STAGE)
+      {
+        const bool authorized = overnight || immediate == offer;
+        immediate.clear();
+        if (!authorized)
+        {
+          message = "Update ready for overnight installation";
+          return false;
+        }
         fs::create_directories(INSTALL);
         for (const auto& entry : fs::directory_iterator(INSTALL))
         {
           const auto name = entry.path().filename();
           if (name != ".keep" && name != "README" && name != "README.txt")
+          {
+            message = "Another update is already staged";
             return false;
+          }
         }
-        Save(CACHE / "attempt", result.stage);
+        Save(CACHE / "attempt", Release(Device{}, offer).Id());
         fs::rename(CACHE / "partial", INSTALL / "appliance.tar");
+        offer.clear();
         return true;
       }
     }
-    if (active || std::time(nullptr) < 1704067200)
+    if (active)
       return false;
-    staging = overnight && now >= nextInstall && std::ifstream(CACHE / "partial").good() &&
-              std::ifstream(CACHE / "verified").good();
-    if (staging || now >= nextCheck)
+    if (!offer.empty() && (immediate == offer || (overnight && now >= nextInstall)))
     {
-      if (staging)
-        nextInstall = now + 15min;
-      message = staging ? "Verifying overnight update" : "Checking for updates";
-      worker = std::async(std::launch::async, Run, staging);
+      nextInstall = now + 15min;
+      message = "Verifying update before restart";
+      Start(Job::STAGE);
+    }
+    else if (checkRequested || now >= nextCheck)
+    {
+      checkRequested = false;
+      message = "Checking for updates";
+      Start(Job::CHECK);
     }
   }
   catch (const std::exception&)
   {
+    immediate.clear();
     message = "Unable to stage update";
     nextCheck = now + 1h;
   }
@@ -359,6 +519,9 @@ namespace KODI::APPLIANCE::UPDATE
 bool Enabled() { return false; }
 void Shutdown() {}
 void Check() {}
+bool Busy() { return false; }
+bool CanInstall() { return false; }
+void InstallNow() {}
 std::string Status() { return {}; }
 bool Process(bool, int, int) { return false; }
 } // namespace KODI::APPLIANCE::UPDATE

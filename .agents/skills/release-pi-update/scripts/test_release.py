@@ -2,6 +2,7 @@
 from pathlib import Path
 import contextlib
 import io
+import json
 import shutil
 import ssl
 import subprocess
@@ -16,6 +17,22 @@ import release
 
 
 class TestUpdate(unittest.TestCase):
+    def test_release_versions(self):
+        old = "appliance-1704067200\tlegacy"
+        with patch.object(release, "run", return_value=old):
+            self.assertEqual(release.next_version("new"), "0.1.0")
+        history = f"{old}\n0.1.9\tfirst\n0.1.10\tsecond\n0.1.2\tthird"
+        with patch.object(release, "run", return_value=history):
+            self.assertEqual(release.next_version("new"), "0.1.11")
+            self.assertEqual(release.next_version("second"), "0.1.10")
+
+    def test_legacy_tag(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
+            folder = Path(tmp) / "1704067200"
+            folder.mkdir()
+            (folder / "stable").write_text("sig\nRPi5.aarch64 stable 1704067200 rev 6 sha\n")
+            self.assertEqual(release.release_tag(1704067200), "appliance-1704067200")
+
     def test_distribution(self):
         with tempfile.TemporaryDirectory() as tmp:
             self.work(Path(tmp))
@@ -62,6 +79,8 @@ class TestUpdate(unittest.TestCase):
             sums += f"{release.digest(artifact)}  {artifact.name}\n"
         (target / "SHA256SUMS.appliance").write_text(sums)
 
+        created = []
+
         def fake_run(*args):
             if str(args[0]).endswith("status.sh"):
                 return "Verified artifacts in fixture"
@@ -70,6 +89,9 @@ class TestUpdate(unittest.TestCase):
             if args[1] == "api":
                 return revision if "commits" in args[2] else ""
             self.assertEqual(args[1:3], ("release", "create"))
+            self.assertEqual(args[3], "0.1.0")
+            self.assertEqual(args[args.index("--title") + 1], "0.1.0")
+            created.append(dict(body=args[-1], targetCommitish=revision, isDraft=False))
             self.assertNotIn("abcdef", args[-1])
             self.assertNotIn(str(target), str(args))
             return "fixture"
@@ -79,6 +101,8 @@ class TestUpdate(unittest.TestCase):
         def local_only(args, **kwargs):
             if args[0] == "gh":
                 self.assertEqual(args[1:3], ["release", "view"])
+                if created:
+                    return subprocess.CompletedProcess(args, 0, json.dumps(created[0]))
                 return subprocess.CompletedProcess(args, 1)
             return real_run(args, **kwargs)
 
@@ -88,6 +112,10 @@ class TestUpdate(unittest.TestCase):
                 release.publish(tmp)
             (tmp / "tools/test-ssh.pub").unlink()
             self.assertEqual(release.publish(tmp), number)
+            self.assertEqual(release.publish(tmp), number)
+            self.assertEqual(len(created), 1)
+            for channel in ("stable", "testing"):
+                self.assertTrue((release.ROOT / str(number) / channel).read_text().endswith(" 0.1.0\n"))
         release.activate(number, "stable")
         with self.assertRaises(SystemExit):
             release.activate(number - 1, "stable")
@@ -112,6 +140,8 @@ class TestUpdate(unittest.TestCase):
             release.enroll("fixture", "stable")
         with patch.object(release, "active", return_value=False), contextlib.redirect_stdout(io.StringIO()) as lines:
             release.status()
+            self.assertIn("stable 0.1.0 " + revision, lines.getvalue())
+            self.assertIn("Release 0.1.0:", lines.getvalue())
             self.assertIn("1 distinct recipients, 1 verified devices, 1 running devices", lines.getvalue())
         with self.assertRaises(urllib.error.HTTPError) as error:
             urllib.request.urlopen(req, context=tls)

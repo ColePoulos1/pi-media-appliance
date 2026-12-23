@@ -1,4 +1,5 @@
-set(SOURCES GUIDialogBoxBase.cpp
+set(SOURCES GUIDialogApplianceUpdate.cpp
+            GUIDialogBoxBase.cpp
             GUIDialogBusy.cpp
             GUIDialogBusyNoCancel.cpp
             GUIDialogButtonMenu.cpp
@@ -30,6 +31,7 @@ set(SOURCES GUIDialogBoxBase.cpp
             GUIDialogYesNo.cpp)
 
 set(HEADERS ApplianceDialog.h
+            GUIDialogApplianceUpdate.h
             GUIDialogBoxBase.h
             GUIDialogBusy.h
             GUIDialogBusyNoCancel.h

@@ -24,6 +24,7 @@ PROJECT = "ColePoulos1/pi-media-appliance"
 PREFIX = "/media-appliance-updates"
 UNIT = "pi-appliance-updates.service"
 PORT = 19754
+VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 
 
 def run(*args):
@@ -91,6 +92,32 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def next_version(revision):
+    releases = run("gh", "api", f"repos/{PROJECT}/releases?per_page=100", "--paginate",
+                   "--jq", ".[] | [.tag_name, .target_commitish] | @tsv")
+    latest = None
+    for line in releases.splitlines():
+        tag, target = line.split("\t")
+        if not VERSION.fullmatch(tag):
+            continue
+        if target == revision:
+            return tag
+        latest = max(latest or (0, 0, 0), tuple(map(int, tag.split("."))))
+    if latest is None:
+        return "0.1.0"
+    major, minor, patch = latest
+    return f"{major}.{minor}.{patch + 1}"
+
+
+def release_tag(number):
+    # v1 clients read through the hash and ignore the optional signed display version.
+    manifest = ROOT / str(number) / "stable"
+    if not manifest.exists():
+        return str(number)  # Receipt history can outlive the archived payload.
+    fields = manifest.read_text().split()
+    return fields[7] if len(fields) > 7 else f"appliance-{number}"
+
+
 def publish(job):
     endpoint()
     require((ROOT / "signing.pem").is_file(), "Enroll a device first")
@@ -122,6 +149,7 @@ def publish(job):
     require(0 < files[".tar"].stat().st_size <= 1024**3, "Update outside client size limit")
     folder = ROOT / str(number)
     if not folder.exists():
+        version = next_version(revision)
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             stage = Path(tmp) / "release"
             stage.mkdir()
@@ -131,7 +159,7 @@ def publish(job):
             require(sha + "  " + files[".tar"].name in sums, "Copy failed")
             (stage / "sums").write_text(sums)
             for channel in ("testing", "stable"):
-                body = f"RPi5.aarch64 {channel} {number} {revision} {archive.stat().st_size} {sha}\n"
+                body = f"RPi5.aarch64 {channel} {number} {revision} {archive.stat().st_size} {sha} {version}\n"
                 data = stage / "body"
                 data.write_text(body)
                 sig = subprocess.check_output(["openssl", "pkeyutl", "-sign", "-rawin",
@@ -143,7 +171,7 @@ def publish(job):
     with database() as db:
         latest = db.execute("SELECT max(release) FROM channels").fetchone()[0]
         require(not latest or number >= latest, "Release timestamp predates an active channel")
-    tag = f"appliance-{number}"
+    tag = release_tag(number)
     notes = f"Pi 5 · {revision}\n\nPrivate distribution via the appliance updater.\n\n```\n{sums}```"
     existing = subprocess.run(["gh", "release", "view", tag, "-R", PROJECT, "--json",
                                "body,targetCommitish,isDraft"], capture_output=True, text=True)
@@ -152,6 +180,8 @@ def publish(job):
         require(info["targetCommitish"] == revision and info["body"].replace("\r\n", "\n").strip() == notes
                 and not info["isDraft"], "Conflicting GitHub release")
     else:
+        require(VERSION.fullmatch(tag),
+                "Cannot create a legacy release. Build a new revision")
         require(not run("gh", "api", f"repos/{PROJECT}/git/matching-refs/tags/{tag}",
                         "--jq", ".[].ref"), "Tag already exists")
         print(run("gh", "release", "create", tag, "-R", PROJECT, "--target", revision,
@@ -254,7 +284,7 @@ def status():
     with database() as db:
         for channel, release in db.execute("SELECT * FROM channels"):
             revision = (ROOT / str(release) / channel).read_text().split()[4]
-            print(channel, release, revision)
+            print(channel, release_tag(release), revision)
         for row in db.execute("""
             SELECT release, sum(requests*(kind='full')), sum(requests*(kind='resumed')),
                    count(distinct case when kind in ('full','resumed') then device end),
@@ -262,8 +292,8 @@ def status():
             FROM (SELECT release,device,kind,requests FROM events UNION ALL
                   SELECT DISTINCT release,NULL,'',0 FROM channels)
             GROUP BY release ORDER BY release DESC"""):
-            print("Release %d: %d full requests, %d resumed requests, %d distinct recipients, "
-                  "%d verified devices, %d running devices" % row)
+            print("Release %s: %d full requests, %d resumed requests, %d distinct recipients, "
+                  "%d verified devices, %d running devices" % (release_tag(row[0]), *row[1:]))
 
 
 def start(hours):

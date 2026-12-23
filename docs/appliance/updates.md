@@ -24,11 +24,19 @@ sudo umount "$mountpoint"
 unlink "$config"
 ```
 
-An existing trusted administrative session can also install that file as root, mode 0600, at `/storage/.config/appliance-update.conf`. Restart Kodi or reboot. Use Settings → System Updates to see the revision and request a check. Only provisioned images show the entry. To replace a lost device, revoke its label and enroll a fresh label. Revocation blocks subsequent requests. It cannot erase an existing copy of the embedded catalog credential.
+An existing trusted administrative session can also install that file as root, mode 0600, at `/storage/.config/appliance-update.conf`. Restart Kodi or reboot. Only provisioned images show Settings → System Updates. To replace a lost device, revoke its label and enroll a fresh label. Revocation blocks subsequent requests. It cannot erase an existing copy of the embedded catalog credential.
+
+## On the Pi
+
+Open Settings → System Updates and select **Check**. The dialog shows the installed version, last check and last successful update in local time. A short revision identifies builds without a known release number. The Pi records the installation time on the first boot that matches the staged update, even when the service is offline. A fresh flash has no recorded update time.
+
+**Install Now** appears for an applicable signed update. It finishes any download, verifies the archive and restarts the Pi without waiting for the overnight window. Keep the power on throughout installation. Starting playback cancels immediate installation. Back closes the dialog and returns to Settings. If you leave without choosing Install Now, the Pi keeps downloading and installs overnight when idle.
 
 ## Release and observe
 
-The release number is the commit's Unix committer timestamp. Use a newer commit for each version. The GitHub release contains source metadata and checksums. Keep both image files private. The helper rejects test SSH, alternate discovery, offline images and builds that differ from the pushed branch tip. A testing publish updates only that channel. Promotion selects the same signed payload for stable devices. A normal publish updates both.
+GitHub release names and tags start at `0.1.0`. Each new publish increments the patch number from the highest numbered GitHub release. A retry of the same revision or promotion from testing keeps its version. Earlier `appliance-…` releases keep their original tags. The signed manifest carries the display version after the checksum. The commit's Unix committer timestamp remains the internal ID for download paths, receipts and downgrade protection on both old and new Pis. Use a newer commit for each version.
+
+The GitHub release contains source metadata and checksums. Keep both image files private. The helper rejects test SSH, alternate discovery, offline images and builds that differ from the pushed branch tip. A testing publish updates only that channel. Promotion selects the same signed payload for stable devices. A normal publish updates both.
 
 The service runs independently for up to 48 hours. A manual stop leaves the route configured with no listener. During downtime the Pis retry quietly. They check at startup after a minute, then daily with up to five minutes of jitter, retrying unavailable checks after about an hour. Paused or playing media defers work. A failed transfer resumes by byte range. At 03:00–05:00 local time, after 30 minutes idle, Kodi rechecks the signature and SHA-256, moves the verified file into LibreELEC's update directory and requests reboot. Avoid cutting power during installation. A verified cache can install after the server stops.
 
