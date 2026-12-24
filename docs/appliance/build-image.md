@@ -38,7 +38,13 @@ ssh "$builder" 'cd ~/pi-media-appliance && .agents/skills/build-pi-image/scripts
 
 The private job retains the prepared checkout, fork archive, provenance, container setup log and `LibreELEC/image-build.log`. After a failed compilation, address the error and invoke `build.sh resume "$job"`. The launcher retains completed package steps and checks for a running or successful container before retrying. To build changed source, use a new job.
 
-The December Debian run needed identical copies of two upstream archives. The pinned recipes supply their SHA-256 digests. The launcher redirects those two downloads to the mirrors used during recovery and leaves LibreELEC’s checksum enforcement active. [GNU Nano archive](https://ftp.gnu.org/gnu/nano/nano-7.2.tar.xz) · [v4l-utils archive](https://mirror.freedif.org/pub/blfs/conglomeration/v4l-utils/v4l-utils-1.30.1.tar.xz)
+## Download recovery
+
+New jobs share `~/.cache/pi-media-appliance/archives/`. Each file is named by SHA-256. The downloader checks the actual bytes against the current LibreELEC recipe before reuse. It copies files into the job and writes new cache entries atomically. The cache can be removed between jobs to reclaim space. Local Kodi archives, Git, file URLs and unpinned downloads retain the upstream handler.
+
+For pinned HTTP(S) archives the worker tries a configured mirror when available, then the original URL and the distribution mirror. Unavailable sources get up to three rounds with 15 and 60 second delays. A checksum mismatch excludes that source for the rest of the attempt. Recovery happens in the package download step, so compilation continues without a container restart. Compiler, packaging and verification failures stop the job.
+
+Check `LibreELEC/archive-history.log` for results and the numbered log listed in `LibreELEC/image-build.log` for the failing package. Keep logs private. For a new mirror, download to a private temporary file. Read the expected digest from the pinned package recipe, verify with `sha256sum`, then atomically rename the verified file into the cache under that digest. Resume the same job. Never edit checksum stamps or change a pin to accept different bytes. Jobs prepared before this hook retain their original downloader. Run `python3 -B .agents/skills/build-pi-image/scripts/test_archives.py` for offline recovery tests.
 
 ## Successful output
 

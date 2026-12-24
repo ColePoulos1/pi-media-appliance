@@ -118,7 +118,14 @@ def release_tag(number):
     return fields[7] if len(fields) > 7 else f"appliance-{number}"
 
 
-def publish(job):
+def check_version(revision, requested):
+    version = next_version(revision)
+    require(requested is None or requested == version,
+            f"Expected {requested}, GitHub selects {version}")
+    return version
+
+
+def publish(job, requested=None):
     endpoint()
     require((ROOT / "signing.pem").is_file(), "Enroll a device first")
     with database() as db:
@@ -149,7 +156,7 @@ def publish(job):
     require(0 < files[".tar"].stat().st_size <= 1024**3, "Update outside client size limit")
     folder = ROOT / str(number)
     if not folder.exists():
-        version = next_version(revision)
+        version = check_version(revision, requested)
         with tempfile.TemporaryDirectory(dir=ROOT) as tmp:
             stage = Path(tmp) / "release"
             stage.mkdir()
@@ -172,6 +179,9 @@ def publish(job):
         latest = db.execute("SELECT max(release) FROM channels").fetchone()[0]
         require(not latest or number >= latest, "Release timestamp predates an active channel")
     tag = release_tag(number)
+    if requested is not None:
+        require(tag == requested, "Staged version differs from request")
+        check_version(revision, requested)
     notes = f"Pi 5 · {revision}\n\nPrivate distribution via the appliance updater.\n\n```\n{sums}```"
     existing = subprocess.run(["gh", "release", "view", tag, "-R", PROJECT, "--json",
                                "body,targetCommitish,isDraft"], capture_output=True, text=True)
@@ -336,6 +346,7 @@ def main():
             command.add_argument("--channel", choices=("testing", "stable"), default="stable")
         if name == "publish":
             command.add_argument("job", type=Path)
+            command.add_argument("--version")
         if name in ("publish", "promote", "start"):
             command.add_argument("--hours", type=int, choices=range(1, 49), default=48)
     args = parser.parse_args()
@@ -367,7 +378,7 @@ def main():
         status()
     else:
         if args.action == "publish":
-            number = publish(args.job)
+            number = publish(args.job, args.version)
             activate(number, "testing")
             if args.channel == "stable":
                 activate(number, "stable")

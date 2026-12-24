@@ -15,7 +15,7 @@ shift 2
 for tool in docker flock git python3 sha256sum; do command -v "$tool" >/dev/null; done
 docker info >/dev/null
 scripts=$(cd -- "$(dirname -- "$0")" && pwd)
-repo=$(git -C "$scripts" rev-parse --show-toplevel)
+repo=$(git -C "${APPLIANCE_SOURCE_CHECKOUT:-$scripts}" rev-parse --show-toplevel)
 le_pin=6209f5a3b067c45fbf527286dd84ee483294b46a
 case "$job/" in "$repo/"*) echo "Use a private job directory outside the source checkout." >&2; exit 1;; esac
 case "$action" in
@@ -64,7 +64,7 @@ name=pi-media-$(printf '%s' "$job" | sha256sum | cut -c1-16)
 printf '%s\n' "$name" > container-name
 if [[ $action == start ]]; then
   mkdir sources tools
-  cp "$scripts"/{worker.sh,verify.py,stage-test-ssh.sh} tools/
+  cp "$scripts"/{worker.sh,verify.py,stage-test-ssh.sh,archives.py} tools/
   if [[ -n "$public" ]]; then
     awk '{print $1, $2}' "$public" > tools/test-ssh.pub
     ssh-keygen -lf tools/test-ssh.pub >/dev/null
@@ -91,8 +91,9 @@ if [[ $action == start ]]; then
   digest=$(sha256sum "sources/$archive" | cut -d' ' -f1)
   sed -i -e "s|^PKG_SHA256=.*|PKG_SHA256=\"$digest\"|" \
          -e "s|^PKG_URL=.*|PKG_URL=\"http://127.0.0.1:19753/$archive\"|" "$recipe"
-  sed -i 's|^PKG_URL=.*|PKG_URL="https://ftp.gnu.org/gnu/nano/nano-7.2.tar.xz"|' LibreELEC/packages/tools/nano/package.mk
-  sed -i 's|^PKG_URL=.*|PKG_URL="https://mirror.freedif.org/pub/blfs/conglomeration/v4l-utils/v4l-utils-1.30.1.tar.xz"|' LibreELEC/packages/sysutils/v4l-utils/package.mk
+  # Intercept pinned downloads before the upstream stamp-only fast path.
+  sed -i "2r $scripts/archive-hook.sh" LibreELEC/scripts/get_archive
+  grep -q /job-tools/archives.py LibreELEC/scripts/get_archive
   patches=LibreELEC/packages/mediacenter/LibreELEC-settings/patches
   mkdir -p "$patches"
   cp "$repo/docs/appliance/libreelec-settings-network.patch" "$patches/LibreELEC-settings-01-appliance-network.patch"
@@ -125,6 +126,9 @@ fi
   printf '\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends mtools squashfs-tools && rm -rf /var/lib/apt/lists/*\nUSER docker\n'
 } | docker build -t "pi-media-builder:$le_pin" -f - LibreELEC/tools/docker/jammy > container-setup.log 2>&1
 mounts=()
+cache="$HOME/.cache/pi-media-appliance/archives"
+mkdir -p "$cache"
+mounts+=(--volume "$cache:/archive-cache")
 if [[ -n "$key" ]]; then mounts+=(--volume "$key:/run/secrets/appliance-tmdb:ro"); fi
 docker run -d --name "$name" --cpus=2 --cpu-shares=128 --memory=6g --memory-swap=6g \
   --pids-limit=2048 --security-opt=no-new-privileges --cap-drop=ALL --log-driver=local \

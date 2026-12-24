@@ -25,6 +25,8 @@ class TestUpdate(unittest.TestCase):
         with patch.object(release, "run", return_value=history):
             self.assertEqual(release.next_version("new"), "0.1.11")
             self.assertEqual(release.next_version("second"), "0.1.10")
+            with self.assertRaises(SystemExit):
+                release.check_version("new", "0.1.10")
 
     def test_legacy_tag(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(release, "ROOT", Path(tmp)):
@@ -111,8 +113,13 @@ class TestUpdate(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 release.publish(tmp)
             (tmp / "tools/test-ssh.pub").unlink()
-            self.assertEqual(release.publish(tmp), number)
-            self.assertEqual(release.publish(tmp), number)
+            with self.assertRaises(SystemExit):
+                release.publish(tmp, "0.1.1")
+            self.assertFalse(created)
+            self.assertEqual(release.publish(tmp, "0.1.0"), number)
+            with self.assertRaises(SystemExit):
+                release.publish(tmp, "0.1.1")
+            self.assertEqual(release.publish(tmp, "0.1.0"), number)
             self.assertEqual(len(created), 1)
             for channel in ("stable", "testing"):
                 self.assertTrue((release.ROOT / str(number) / channel).read_text().endswith(" 0.1.0\n"))

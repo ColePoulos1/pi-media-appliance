@@ -32,6 +32,21 @@ Open Settings → System Updates and select **Check**. The dialog shows the inst
 
 **Install Now** appears for an applicable signed update. It finishes any download, verifies the archive and restarts the Pi without waiting for the overnight window. Keep the power on throughout installation. Starting playback cancels immediate installation. Back closes the dialog and returns to Settings. If you leave without choosing Install Now, the Pi keeps downloading and installs overnight when idle.
 
+## Unattended releases
+
+Run these commands from the builder repository. Substitute the requested version or omit `--version` to select the next patch. Add `--channel testing` for a trial or `--hours 24` for a shorter window.
+
+```sh
+runner=.agents/skills/release-pi-update/scripts/pipeline.py
+python3 -B "$runner" start --version X.Y.Z
+python3 -B "$runner" status
+journalctl --user -u pi-appliance-release.service -n 40
+```
+
+The runner fetches origin's appliance branch, records the revision and version and uses a detached worktree in `~/pi-builds`. The background unit inherits the launcher's executable search path and checks GitHub, Funnel, enrollment and tools before building. Keep the repository available through publication. The normal online build uses `~/.config/appliance/tmdb-credential`. The runner waits for Docker, verifies the pair, checks the pushed revision and version again, publishes and verifies OTA startup. A single systemd unit prevents concurrent runners. The independent OTA service keeps its own deadline.
+
+The private file `~/pi-builds/release-state.json` records the latest request and phase. The hourly agent is optional. If quota, subscription or connectivity prevents a check, the runner continues. An unresolved failure stays on disk until a later successful check or manual recovery. Never replay missed checks. For an inactive runner check the journal, [archive history](build-image.md#download-recovery), GitHub release and OTA status before intervening. After resolving the cause use `python3 -B "$runner" resume FULL_REVISION` with the recorded revision. Resume reattaches to an existing build or reuses completed work. It checks any existing release against the original artifacts. Stop on conflicting tags, changed tips, verification failures or intentional operator stops. Use the existing start command for an explicitly requested restart of a completed distribution. Run `python3 -B .agents/skills/release-pi-update/scripts/test_pipeline.py` for offline orchestration checks.
+
 ## Release and observe
 
 GitHub release names and tags start at `0.1.0`. Each new publish increments the patch number from the highest numbered GitHub release. A retry of the same revision or promotion from testing keeps its version. Earlier `appliance-…` releases keep their original tags. The signed manifest carries the display version after the checksum. The commit's Unix committer timestamp remains the internal ID for download paths, receipts and downgrade protection on both old and new Pis. Use a newer commit for each version.
