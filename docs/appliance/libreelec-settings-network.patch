@@ -84,6 +84,22 @@ index 0b8d6f4..72c3804 100644
      menu = {
          '3': {
              'name': 32101,
+@@ -767,5 +763,5 @@
+         if listItem.getProperty('Favorite') == '1' and listItem.getProperty('netType') == 'wifi':
+             values[3] = {
+-                'text': oe._(32141),
++                'text': oe._(32420),
+                 'action': 'delete_network',
+                 }
+@@ -784,6 +780,6 @@
+             actions.append(values[key]['action'])
+         select_window = xbmcgui.Dialog()
+-        title = oe._(32012)
+-        result = select_window.select(title, items)
++        # Coldi Settings keeps Kodi's select dialog open behind Connections.
++        result = select_window.contextmenu(items)
+         if result >= 0:
+             getattr(self, actions[result])(listItem)
 @@ -861,64 +857,59 @@ class connman(modules.Module):
  
      @log.log_function()
@@ -196,7 +212,7 @@ index 0b8d6f4..72c3804 100644
          if listItem == None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
          entry = listItem.getProperty('entry')
-@@ -926,7 +917,6 @@ class connman(modules.Module):
+@@ -926,11 +917,11 @@ class connman(modules.Module):
  
      @log.log_function()
      def delete_network(self, listItem=None):
@@ -204,7 +220,13 @@ index 0b8d6f4..72c3804 100644
          if listItem == None:
              listItem = oe.winOeMain.getControl(oe.listObject['netlist']).getSelectedItem()
          service_path = listItem.getProperty('entry')
-@@ -1003,12 +993,23 @@ class connman(modules.Module):
+-        dbus_connman.service_remove(service_path)
++        if xbmcgui.Dialog().yesno(oe._(32420), oe._(32421).format(listItem.getLabel())):
++            dbus_connman.service_remove(service_path)
+
+     @log.log_function()
+     def refresh_network(self, listItem=None):
+@@ -1003,12 +994,23 @@ class connman(modules.Module):
 
 
  class Agent(dbus_connman.Agent):
@@ -228,7 +250,7 @@ index 0b8d6f4..72c3804 100644
          oe.input_request = True
          response = {}
          input_fields = {
-@@ -1019,7 +1020,7 @@ class Agent(dbus_connman.Agent):
+@@ -1019,7 +1021,7 @@ class Agent(dbus_connman.Agent):
          }
          for field, label in input_fields.items():
              if field in fields:
@@ -237,7 +259,7 @@ index 0b8d6f4..72c3804 100644
                  xbmcKeyboard.doModal()
                  if xbmcKeyboard.isConfirmed() and xbmcKeyboard.getText():
                      response[field] = xbmcKeyboard.getText()
-@@ -1031,6 +1032,8 @@ class Agent(dbus_connman.Agent):
+@@ -1031,6 +1033,8 @@ class Agent(dbus_connman.Agent):
                  response['Identity'] = passphrase
              if 'wpspin' in fields:
                  response['wpspin'] = passphrase
@@ -246,7 +268,7 @@ index 0b8d6f4..72c3804 100644
          oe.input_request = False
          return response
 
-@@ -1045,12 +1048,12 @@ class Listener(dbus_connman.Listener):
+@@ -1045,12 +1049,12 @@ class Listener(dbus_connman.Listener):
  
      @log.log_function()
      async def on_property_changed(self, name, value, path):
@@ -261,7 +283,7 @@ index 0b8d6f4..72c3804 100644
              if oe.winOeMain.lastMenu == 1:
                  oe.winOeMain.lastMenu = -1
                  oe.winOeMain.onFocus(oe.winOeMain.guiMenList)
-@@ -1059,7 +1062,7 @@ class Listener(dbus_connman.Listener):
+@@ -1059,7 +1063,7 @@ class Listener(dbus_connman.Listener):
  
      @log.log_function()
      async def on_services_changed(self, services, removed):
@@ -322,6 +344,17 @@ index 7ec357c..1fee315 100644
                      if 'listTyp' in module.menu[men] and 'menuLoader' in module.menu[men]:
                          dictProperties = {
                              'modul': strModule,
+@@ -257,5 +261,9 @@
+                 select_window = xbmcgui.Dialog()
+                 title = selectedItem.getProperty('menuname')
+-                result = select_window.select(title, items1)
++                # The connection editor also runs above the Coldi Settings selector.
++                if self.isChild:
++                    result = select_window.contextmenu(items1)
++                else:
++                    result = select_window.select(title, items1)
+                 if result >= 0:
+                     selectedItem.setProperty('value', items2[result])
 diff --git a/service.py b/service.py
 index 0a8c646..3d1c2d2 100644
 --- a/service.py
@@ -1159,3 +1192,16 @@ diff --git a/resources/skins/Default/1080i/service-LibreELEC-Settings-mainWindow
 -                self.get_folder_size(itempath)
 
      @log.log_function()
+--- a/resources/language/resource.language.en_gb/strings.po
++++ b/resources/language/resource.language.en_gb/strings.po
+@@ -1096,2 +1096,10 @@
+ msgid "Error sending log files. Please try again."
+ msgstr ""
++
++msgctxt "#32420"
++msgid "Forget Network"
++msgstr ""
++
++msgctxt "#32421"
++msgid "Forget {0} and remove its saved Wi-Fi settings?"
++msgstr ""

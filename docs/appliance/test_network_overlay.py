@@ -1,7 +1,8 @@
-"""Exercise the patched ConnMan connect callback without a Wi-Fi radio or a Kodi profile."""
+"""Exercise the patched Connections UI without a Wi-Fi radio or a Kodi profile."""
 import ast
 import asyncio
 from pathlib import Path
+import re
 import sys
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
@@ -56,6 +57,70 @@ def check_connections_menu(lib):
     assert window.addMenuItem.call_count == 3
 
 
+def check_network_actions(lib):
+    # Settings is already using Dialog.select when it launches the network add-on.
+    dialog, transport = Mock(), Mock()
+    dialog.select.side_effect = AssertionError("Settings owns the select dialog")
+    strings = (lib.parent / "language/resource.language.en_gb/strings.po").read_text()
+    labels = {int(key): label for key, label in
+              re.findall(r'msgctxt "#(\d+)"\nmsgid "([^"]+)"', strings)}
+    oe = SimpleNamespace(_=labels.__getitem__)
+    env = dict(oe=oe, xbmcgui=SimpleNamespace(Dialog=lambda: dialog), dbus_connman=transport,
+               log=Mock())
+    methods = {name: load(lib / "modules/connman.py", name, env, "connman")
+               for name in ("open_context_menu", "connect_network", "disconnect_network",
+                            "delete_network")}
+    module = type("connman", (), methods)()
+    module.busy, module.visible, module.agent = False, True, SimpleNamespace()
+    module.menu_connections, module.configure_network = Mock(), Mock()
+    oe.dictModules = {"connman": module}
+    click = load(lib / "oeWindows.py", "onClick", env, "mainWindow")
+    window = Mock(buttons={}, guiLists=[1100, 1200], guiMenList=1000, isChild=False)
+    menu, row = Mock(), Mock()
+    menu.getSelectedItem.return_value.getProperty.return_value = "connman"
+    window.getControl.side_effect = {1000: menu, 1100: row, 1200: row}.__getitem__
+    item = row.getSelectedItem.return_value
+    props = dict(entry="/synthetic/service", modul="connman", action="open_context_menu",
+                 netType="wifi", State="online", Favorite="1")
+    item.getProperty.side_effect = lambda key: props.get(key, "")
+    item.getLabel.return_value = "Test Wi-Fi"
+
+    def choose(index, actions):
+        dialog.contextmenu.return_value = index
+        click(window, 1100 if window.isChild else 1200)
+        dialog.contextmenu.assert_called_once_with(actions)
+        dialog.contextmenu.reset_mock()
+
+    saved = ["Disconnect", "Edit", "Forget Network"]
+    choose(-1, saved)
+    assert not transport.mock_calls
+    choose(0, saved)
+    transport.service_disconnect.assert_called_once_with(props["entry"])
+    props["State"] = "ready"
+    choose(1, saved)
+    module.configure_network.assert_called_once_with(item)
+    dialog.yesno.return_value = False
+    choose(2, saved)
+    dialog.yesno.assert_called_once_with("Forget Network",
+                                         "Forget Test Wi-Fi and remove its saved Wi-Fi settings?")
+    transport.service_remove.assert_not_called()
+    dialog.yesno.return_value = True
+    choose(2, saved)
+    transport.service_remove.assert_called_once_with(props["entry"])
+    props["netType"] = "ethernet"
+    choose(-1, ["Disconnect", "Edit"])
+    props.update(netType="wifi", State="idle")
+    choose(0, ["Connect", "Edit", "Forget Network"])
+    transport.service_connect.assert_called_once_with(props["entry"])
+    props["Favorite"] = "0"
+    choose(-1, ["Connect"])
+
+    window.isChild = True
+    props.update(typ="multivalue", values="dhcp|manual|off", value="manual", action="")
+    choose(1, ["manual", "dhcp", "off"])
+    item.setProperty.assert_called_once_with("value", "dhcp")
+
+
 def exercise(addon):
     lib = addon / "resources/lib"
     defaults = ast.parse((lib / "defaults.py").read_text())
@@ -77,6 +142,7 @@ def exercise(addon):
     importer.assert_called_once_with("connman")
     assert set(env["dictModules"]) == {"connman"}
     check_connections_menu(lib)
+    check_network_actions(lib)
     check_timeout(lib)
 
     class DBusError(Exception):
@@ -175,7 +241,7 @@ def exercise(addon):
     window.agent.retry_passphrase = "first-key"
     keyboard.return_value.getText.return_value = "second-key"
     assert request(window.agent, "/other", {"Passphrase": {}}) == {"Passphrase": "second-key"}
-    print("PASS: connections menu, timeout, duplicate OK, connection states, cancellation, "
+    print("PASS: network actions, editor, timeout, duplicate OK, connection states, cancellation, "
           "failed password and bounded same-service retry")
 
 
