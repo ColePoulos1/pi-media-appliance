@@ -501,6 +501,10 @@ CGUIWindowHome::~CGUIWindowHome(void)
 
 bool CGUIWindowHome::OnAction(const CAction &action)
 {
+  const bool vertical = action.GetID() == ACTION_MOVE_UP || action.GetID() == ACTION_MOVE_DOWN;
+  if (!vertical)
+    m_shelfColumn = 0;
+
   if ((action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU) &&
       GetProperty("ApplianceLoading").asBoolean())
   {
@@ -529,8 +533,8 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       }
     }
   }
-  if (!m_titleView && !m_catalogShow.isObject() && GetProperty("ApplianceSetupComplete").asBoolean() &&
-      (action.GetID() == ACTION_MOVE_UP || action.GetID() == ACTION_MOVE_DOWN))
+  if (vertical && !m_titleView && !m_catalogShow.isObject() &&
+      GetProperty("ApplianceSetupComplete").asBoolean())
   {
     std::vector<int> shelves{SEARCH};
     for (const auto& [control, cards] : m_shelves)
@@ -545,7 +549,17 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       const auto next = index + (action.GetID() == ACTION_MOVE_UP ? -1 : 1);
       if (next >= 0 && next < static_cast<int>(shelves.size()))
       {
-        SET_CONTROL_FOCUS(shelves[next], 0);
+        // Kodi takes a one-based column and clamps it to the last item. Keep the
+        // requested column across short rows while moving vertically.
+        if (index == 0 || next == 0)
+          m_shelfColumn = 0;
+        else if (!m_shelfColumn)
+        {
+          CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), focus);
+          OnMessage(selected);
+          m_shelfColumn = selected.GetParam1() + 1;
+        }
+        SET_CONTROL_FOCUS(shelves[next], m_shelfColumn);
       }
       return true;
     }

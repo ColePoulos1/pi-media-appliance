@@ -111,6 +111,7 @@ private:
   std::string m_seasonCard;
   int m_openSeason{-1};
   int m_originShelf{11};
+  int m_shelfColumn{0};
   int m_trendingError{0};
   std::string m_search;
   int m_titleView{0};

@@ -904,6 +904,22 @@ def home_posters_check(userdata, port):
             assert any(max(frame[y * 1280 + x + 7:y * 1280 + x + 98]) > 180
                        for y in range(230, 254)), f"Blank Local Media slot {index + 1}"
 
+        # Watched has only three cards. Reversing direction restores column
+        # five, while moving left on the shorter row establishes a new column.
+        kodi.call("Input.Down")
+        kodi.wait_until(lambda: kodi.focused(27))
+        assert kodi.label("Container(27).CurrentItem") == "3"
+        kodi.call("Input.Up")
+        kodi.wait_until(lambda: kodi.focused(26))
+        assert kodi.label() == files[4].stem
+        kodi.call("Input.Down")
+        kodi.wait_until(lambda: kodi.focused(27))
+        kodi.call("Input.Left")
+        kodi.wait_until(lambda: kodi.label("Container(27).CurrentItem") == "2")
+        kodi.call("Input.Up")
+        kodi.wait_until(lambda: kodi.focused(26))
+        assert kodi.label() == files[1].stem
+
         kodi.navigate("Right", lambda: kodi.focused(20))
         assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "true"
         assert kodi.label("Container(20).NumItems") == str(len(files))
@@ -2145,8 +2161,8 @@ def catalog_check(userdata, port):
                 kodi.wait_until(lambda: kodi.visible(100 + control))
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(control))
-                assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
                 if control == 24:
+                    assert kodi.label("Container(24).ListItem.Label") == "Shelf 24 page 1"
                     expand_shelf(24, "Popular 7")
                     assert kodi.label("Container(20).NumItems") == "20"
                     # A 20-title catalog spans three visible rows in the compact grid.
@@ -2154,7 +2170,20 @@ def catalog_check(userdata, port):
                     assert not kodi.visible(49)
                     kodi.call("Input.Back")
                     kodi.wait_until(lambda: kodi.focused(24))
+            # Down follows the eighth poster. Move left so Up must override the
+            # previous selection in Popular Movies, then change column again.
             assert kodi.label("Container(25).NumItems") == "9"
+            assert kodi.label("Container(25).ListItem.Label") == "Last show 7"
+            kodi.call("Input.Left")
+            kodi.wait_until(lambda: kodi.label("Container(25).ListItem.Label") == "Last show 6")
+            kodi.call("Input.Up")
+            kodi.wait_until(lambda: kodi.focused(24))
+            assert kodi.label("Container(24).ListItem.Label") == "Popular 6"
+            kodi.call("Input.Right")
+            kodi.wait_until(lambda: kodi.label("Container(24).ListItem.Label") == "Popular 7")
+            kodi.call("Input.Down")
+            kodi.wait_until(lambda: kodi.focused(25))
+            assert kodi.label("Container(25).ListItem.Label") == "Last show 7"
             kodi.navigate("Right", lambda: kodi.label("Container(25).ListItem.Label") == "Last show 8")
             kodi.call("Input.Right")
             assert kodi.focused(25)
@@ -2164,12 +2193,14 @@ def catalog_check(userdata, port):
             assert kodi.label("Container(28).ListItem.Label") == "Catalog Movie"
             kodi.wait_until(lambda: kodi.visible(48))
 
-            # Scroll past an empty genre, open the final shelf and page within it.
+            # Stay in column nine through short rows and an empty genre. The
+            # last shelf has only eight posters, followed by the ellipsis.
             for control in (33, 34, 36, 37, 38, 39, 40):
                 kodi.wait_until(lambda: kodi.visible(100 + control))
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(control))
-                assert kodi.label(f"Container({control}).ListItem.Label") == f"Shelf {control} page 1"
+                expected = "Show 1.7" if control == 40 else f"Shelf {control} page 1"
+                assert kodi.label(f"Container({control}).ListItem.Label") == expected
             assert provider.empty_requested.is_set() and not kodi.visible(135)
             expand_shelf(40, "Show 1.7")
             assert kodi.label("Container(20).ListItem.Label") == "Shelf 40 page 1"
