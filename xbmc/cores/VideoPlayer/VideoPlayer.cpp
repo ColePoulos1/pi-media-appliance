@@ -60,6 +60,7 @@
 #include "utils/Variant.h"
 #include "utils/log.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceTrailerPlayer.h"
 #include "video/Bookmark.h"
 #include "video/VideoInfoTag.h"
 #include "windowing/WinSystem.h"
@@ -687,6 +688,7 @@ bool CVideoPlayer::OpenFile(const CFileItem& file, const CPlayerOptions &options
   m_bAbortRequest = false;
   m_error = false;
   m_bCloseRequest = false;
+  m_renderManager.SetKeepDisplayMode(m_item.HasProperty(KODI::APPLIANCE::TRAILER));
   m_renderManager.PreInit();
 
   Create();
@@ -2655,6 +2657,7 @@ void CVideoPlayer::HandleMessages()
       });
 
       m_item = msg.GetItem();
+      m_renderManager.SetKeepDisplayMode(m_item.HasProperty(KODI::APPLIANCE::TRAILER));
       m_playerOptions = msg.GetOptions();
 
       m_processInfo->SetPlayTimes(0,0,0,0);
@@ -3781,7 +3784,8 @@ bool CVideoPlayer::OpenVideoStream(CDVDStreamInfo& hint, bool reset)
     return false;
 
   // set desired refresh rate
-  if (m_CurrentVideo.id < 0 && m_playerOptions.fullscreen &&
+  if (!m_item.HasProperty(KODI::APPLIANCE::TRAILER) && m_CurrentVideo.id < 0 &&
+      m_playerOptions.fullscreen &&
       CServiceBroker::GetWinSystem()->GetGfxContext().IsFullScreenRoot() && hint.fpsrate != 0 &&
       hint.fpsscale != 0)
   {

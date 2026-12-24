@@ -10,6 +10,7 @@
 
 #include "DVDFactoryInputStream.h"
 #include "utils/log.h"
+#include "video/ApplianceTrailerResolver.h"
 
 #include <map>
 
@@ -81,7 +82,7 @@ bool CInputStreamMultiSource::IsEOF()
 CDVDInputStream::ENextStream CInputStreamMultiSource::NextStream()
 {
   bool eOF = IsEOF();
-  if (m_InputStreams.empty() || eOF)
+  if (m_InputStreams.empty() || eOF || m_item.HasProperty(KODI::APPLIANCE::TRAILER_AUDIO))
     return NEXTSTREAM_NONE;
 
 
@@ -101,13 +102,24 @@ bool CInputStreamMultiSource::Open()
   if (!m_pPlayer || m_filenames.empty())
     return false;
 
+  const bool trailer = m_item.HasProperty(KODI::APPLIANCE::TRAILER_AUDIO);
   for (unsigned int i = 0; i < m_filenames.size(); i++)
   {
     CFileItem fileitem = CFileItem(m_filenames[i], false);
-    fileitem.SetMimeTypeForInternetFile();
+    if (trailer)
+    {
+      // The resolver already selected both streams. Avoid probing expiring URLs with HEAD.
+      fileitem.SetContentLookup(false);
+      if (i != 0)
+        fileitem.SetMimeType("audio/mp4");
+    }
+    else
+      fileitem.SetMimeTypeForInternetFile();
     InputStreamPtr inputstream(CDVDFactoryInputStream::CreateInputStream(m_pPlayer, fileitem));
     if (!inputstream)
     {
+      if (trailer)
+        return false;
       CLog::Log(LOGERROR,
                 "CDVDPlayer::OpenInputStream - unable to create input stream for file [{}]",
                 m_filenames[i]);
@@ -116,6 +128,8 @@ bool CInputStreamMultiSource::Open()
 
     if (!inputstream->Open())
     {
+      if (trailer)
+        return false;
       CLog::Log(LOGERROR, "CDVDPlayer::OpenInputStream - error opening file [{}]", m_filenames[i]);
       continue;
     }

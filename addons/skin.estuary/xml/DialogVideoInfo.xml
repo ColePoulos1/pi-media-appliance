@@ -537,7 +537,7 @@
 							<param name="width" value="228" />
 							<param name="icon_x" value="90" />
 							<param name="onleft" value="6" />
-							<param name="onright" value="16" />
+							<param name="onright" value="11" />
 							<param name="onup" value="140" />
 							<param name="ondown" value="SetFocus(50,0)" />
 							<param name="icon_on" value="icons/filemanager.png" />
@@ -565,6 +565,13 @@
 							<visible>String.IsEqual(Window.Property(ApplianceTitle),true) + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 						</control>
 					</control>
+					<include content="InfoDialogButton">
+						<param name="style" value="ApplianceInfoAction" />
+						<param name="id" value="11" />
+						<param name="icon" value="icons/infodialogs/trailer.png" />
+						<param name="label" value="$LOCALIZE[20410]" />
+						<param name="visible" value="String.IsEqual(Window.Property(ApplianceTrailer),true) | [!String.IsEqual(Window.Property(ApplianceTitle),true) + !String.IsEmpty(ListItem.Trailer) + ![String.StartsWith(Container.FolderPath,plugin://) + String.Contains(Container.FolderPath,trailer)]]" />
+					</include>
 					<include content="InfoDialogButton">
 						<param name="style" value="ApplianceInfoAction" />
 						<param name="id" value="16" />
@@ -601,13 +608,6 @@
 						<param name="icon" value="appliance/refresh.png" />
 						<param name="label" value="$LOCALIZE[42184]" />
 						<param name="visible" value="String.IsEqual(Window.Property(ApplianceCanRefresh),true)" />
-					</include>
-					<include content="InfoDialogButton">
-						<param name="style" value="ApplianceInfoAction" />
-						<param name="id" value="11" />
-						<param name="icon" value="icons/infodialogs/trailer.png" />
-						<param name="label" value="$LOCALIZE[20410]" />
-						<param name="visible" value="!String.IsEmpty(ListItem.Trailer) + ![String.StartsWith(Container.FolderPath,plugin://) + String.Contains(Container.FolderPath,trailer)]" />
 					</include>
 					<include content="InfoDialogButton">
 						<param name="style" value="ApplianceInfoAction" />

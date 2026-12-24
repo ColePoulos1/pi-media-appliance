@@ -148,6 +148,7 @@
 #include "utils/log.h"
 #include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceTrailerPlayer.h"
 #include "video/Bookmark.h"
 #include "video/PlayerController.h"
 #include "video/VideoLibraryQueue.h"
@@ -927,6 +928,14 @@ void CApplication::Render()
 
 bool CApplication::OnAction(const CAction &action)
 {
+  // Back must also cancel a lookup before its delayed progress dialog appears.
+  if (m_trailer && (action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU) &&
+      CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() != WINDOW_FULLSCREEN_VIDEO)
+  {
+    StopPlaying(true);
+    return true;
+  }
+
   // special case for switching between GUI & fullscreen mode.
   if (action.GetID() == ACTION_SHOW_GUI)
   { // Switch to fullscreen mode if we can
@@ -1891,6 +1900,8 @@ void CApplication::FrameMove(bool processEvents, bool processGUI)
 
   appPlayer->FrameMove();
   CheckApplianceTimeouts();
+  if (m_trailer)
+    CheckTrailer();
 
   // this will go away when render systems gets its own thread
   CServiceBroker::GetWinSystem()->DriveRenderLoop();
@@ -2142,6 +2153,8 @@ bool CApplication::Stop(int exitCode)
     CLog::Log(LOGINFO, "Stopping all");
 
     // cancel any jobs from the jobmanager
+    if (m_trailer)
+      FinishTrailer(false, false);
     CancelAppliancePlayback();
     CServiceBroker::GetJobManager()->CancelJobs();
 
@@ -2531,6 +2544,9 @@ struct CApplication::AppliancePlayback
 bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRestart)
 {
   using namespace KODI::APPLIANCE;
+  if (m_trailer)
+    FinishTrailer(false, false);
+  item.ClearProperty(TRAILER);
   item.ClearProperty(SOURCE_TOKEN);
   item.ClearProperty(PREFERRED_AUDIO);
   const Title title = GetTitle(item);
@@ -3027,11 +3043,22 @@ void CApplication::CheckApplianceTimeouts()
   }
 }
 
+namespace
+{
+// A preview is a standalone video even when an unrelated playlist is selected.
+PLAYLIST::Id AnnouncementPlayerId(const CFileItem& item)
+{
+  return item.HasProperty(KODI::APPLIANCE::TRAILER)
+             ? PLAYLIST::TYPE_VIDEO
+             : CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+}
+} // namespace
+
 void CApplication::AnnouncePlaybackAVStart()
 {
   CVariant param;
   param["player"]["speed"] = 1;
-  param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+  param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
   CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnAVStart",
                                                      m_itemCurrentFile, param);
   m_playerEvent.Set();
@@ -3103,7 +3130,7 @@ bool CApplication::PlayFileInternal(CFileItem item, const std::string& player, b
   {
     // the following code block is only applicable when bRestart is false OR to ISO stacks
 
-    if (item.IsVideo())
+    if (item.IsVideo() && !item.HasProperty(KODI::APPLIANCE::TRAILER))
     {
       // open the d/b and retrieve the bookmarks for the current movie
       CVideoDatabase dbs;
@@ -3207,7 +3234,9 @@ bool CApplication::PlayFileInternal(CFileItem item, const std::string& player, b
   // this really aught to be inside !bRestart, but since PlayStack
   // uses that to init playback, we have to keep it outside
   const PLAYLIST::Id playlistId = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
-  if (item.IsAudio() && playlistId == PLAYLIST::TYPE_MUSIC)
+  if (item.HasProperty(KODI::APPLIANCE::TRAILER))
+    options.fullscreen = true;
+  else if (item.IsAudio() && playlistId == PLAYLIST::TYPE_MUSIC)
   { // playing from a playlist by the looks
     // don't switch to fullscreen if we are not playing the first item...
     options.fullscreen = !CServiceBroker::GetPlaylistPlayer().HasPlayedFirstFile() &&
@@ -3365,6 +3394,11 @@ bool CApplication::IsFullScreen()
 
 void CApplication::StopPlaying(bool explicitStop)
 {
+  if (m_trailer)
+  {
+    FinishTrailer(false, explicitStop);
+    return;
+  }
   using namespace KODI::APPLIANCE;
   const auto attempt = m_appliancePlayback;
   const auto appPlayer = GetComponent<CApplicationPlayer>();
@@ -3426,6 +3460,8 @@ void CApplication::StopPlaying(bool explicitStop)
 
 bool CApplication::OnMessage(CGUIMessage& message)
 {
+  if (m_trailer && HandleTrailerMessage(message))
+    return true;
   switch (message.GetMessage())
   {
   case GUI_MSG_APPLIANCE_SOURCE_READY:
@@ -3631,7 +3667,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
 
       CVariant param;
       param["player"]["speed"] = 1;
-      param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+      param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
 
       CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnPlay",
                                                          m_itemCurrentFile, param);
@@ -3781,7 +3817,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
 
     if (!isEpgPlaylistItem)
     {
-      if (!CServiceBroker::GetPlaylistPlayer().PlayNext(1, true))
+      if (!m_trailer && !CServiceBroker::GetPlaylistPlayer().PlayNext(1, true))
         GetComponent<CApplicationPlayer>()->ClosePlayer();
 
       PlaybackCleanup();
@@ -3849,7 +3885,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
 #endif
     CVariant param;
     param["player"]["speed"] = 1;
-    param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+    param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
     CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnAVChange",
                                                        m_itemCurrentFile, param);
     return true;
@@ -3859,7 +3895,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
   {
     CVariant param;
     param["player"]["speed"] = 0;
-    param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+    param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
     CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnPause",
                                                        m_itemCurrentFile, param);
     return true;
@@ -3869,7 +3905,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
   {
     CVariant param;
     param["player"]["speed"] = 1;
-    param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+    param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
     CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnResume",
                                                        m_itemCurrentFile, param);
     return true;
@@ -3882,7 +3918,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
     const int64_t seekOffset = message.GetParam2AsI64();
     JSONRPC::CJSONUtils::MillisecondsToTimeObject(iTime, param["player"]["time"]);
     JSONRPC::CJSONUtils::MillisecondsToTimeObject(seekOffset, param["player"]["seekoffset"]);
-    param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+    param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
     const auto& components = CServiceBroker::GetAppComponents();
     const auto appPlayer = components.GetComponent<CApplicationPlayer>();
     param["player"]["speed"] = static_cast<int>(appPlayer->GetPlaySpeed());
@@ -3898,7 +3934,7 @@ bool CApplication::OnMessage(CGUIMessage& message)
   {
     CVariant param;
     param["player"]["speed"] = message.GetParam1();
-    param["player"]["playerid"] = CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist();
+    param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
     CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnSpeedChanged",
                                                        m_itemCurrentFile, param);
 

@@ -102,7 +102,7 @@ int ApplianceShowId(const CVideoInfoTag& tag)
   return StringUtils::IsNaturalNumber(id) && id.size() <= 9 ? std::stoi(id) : 0;
 }
 
-bool GetGroupEpisodes(CVideoDatabase& database, WatchScope scope, CFileItemList& episodes)
+bool ReadGroupEpisodes(CVideoDatabase& database, WatchScope scope, CFileItemList& episodes)
 {
   CFileItemList shows;
   if (!database.GetTvShowsNav("videodb://tvshows/titles/", shows))
@@ -216,7 +216,7 @@ bool ApplyChange(const CFileItem& item,
 
   std::set<int> files;
   CFileItemList indexed;
-  if (!GetGroupEpisodes(database, scope, indexed))
+  if (!ReadGroupEpisodes(database, scope, indexed))
     return false;
 
   for (const auto& episode : indexed)
@@ -242,7 +242,7 @@ bool ApplyChange(const CFileItem& item,
     if (!SaveCatalogEpisodes(missing, series))
       return false;
     indexed.Clear();
-    if (!GetGroupEpisodes(database, scope, indexed))
+    if (!ReadGroupEpisodes(database, scope, indexed))
       return false;
   }
 
@@ -392,13 +392,18 @@ std::optional<WatchScope> GetWatchScope(const CFileItem& item)
   return {};
 }
 
+bool GetGroupEpisodes(WatchScope scope, CFileItemList& episodes)
+{
+  CVideoDatabase database;
+  return scope.showId > 0 && database.Open() && ReadGroupEpisodes(database, scope, episodes);
+}
+
 WatchProgress GetGroupWatchProgress(WatchScope scope, bool* downloaded)
 {
   if (downloaded)
     *downloaded = false;
-  CVideoDatabase database;
   CFileItemList items;
-  if (scope.showId <= 0 || !database.Open() || !GetGroupEpisodes(database, scope, items))
+  if (!GetGroupEpisodes(scope, items))
     return {};
   EpisodeProgress episodes;
   for (const auto& item : items)

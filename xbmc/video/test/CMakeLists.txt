@@ -1,5 +1,6 @@
 set(SOURCES TestApplianceBackupStorage.cpp
             TestAppliancePlayback.cpp
+            TestApplianceTrailerResolver.cpp
             TestStacks.cpp
             TestVideoInfoScanner.cpp)
 

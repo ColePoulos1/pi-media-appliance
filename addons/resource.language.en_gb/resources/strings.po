@@ -24970,3 +24970,7 @@ msgstr ""
 msgctxt "#42252"
 msgid "Refresh Current Match"
 msgstr ""
+
+msgctxt "#42253"
+msgid "Trailer unavailable"
+msgstr ""

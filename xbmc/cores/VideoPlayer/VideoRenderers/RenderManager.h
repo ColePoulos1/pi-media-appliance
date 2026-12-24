@@ -70,6 +70,7 @@ public:
   void TriggerUpdateResolution(float fps, int width, int height, std::string &stereomode);
   void SetViewMode(int iViewMode);
   void PreInit();
+  void SetKeepDisplayMode(bool keep) { m_keepDisplayMode = keep; }
   void UnInit();
   bool Flush(bool wait, bool saveBuffers);
   bool IsConfigured() const;
@@ -150,6 +151,7 @@ protected:
   CCriticalSection m_presentlock;
   CCriticalSection m_datalock;
   bool m_bTriggerUpdateResolution = false;
+  std::atomic_bool m_keepDisplayMode{false};
   bool m_bRenderGUI = true;
   bool m_renderedOverlay = false;
   bool m_renderDebug = false;

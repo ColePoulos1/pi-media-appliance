@@ -6,6 +6,7 @@
  *  See LICENSES/README.md for more information.
  */
 
+#include "FileItem.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/JSONVariantParser.h"
 #include "video/ApplianceBackup.h"
@@ -41,6 +42,59 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
   return {{Tier::Remote, std::string(40, hashDigit), "video.mkv"}, {}, {report}};
 }
 } // namespace
+
+TEST(TestAppliancePlayback, TrailersPreferOfficialEnglishAndKeepOriginalLanguageFallback)
+{
+  CVariant videos;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"key":"aaaaaaaaaaa","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"bbbbbbbbbbb","name":"Teaser","type":"Teaser","site":"YouTube","iso_639_1":"en","official":true},
+    {"key":"ccccccccccc","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","official":true},
+    {"key":"ddddddddddd","name":"Main Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","official":true},
+    {"key":"ee_ee-eeeee","name":"Theatrical Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","official":true},
+    {"key":"aaaaaaaaaaa","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"fffffffffff","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"ja","official":true},
+    {"key":"ggggggggggg","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"fr","official":true}
+  ])", videos));
+  const std::vector<std::string> expected{"ee_ee-eeeee", "ddddddddddd", "ccccccccccc",
+                                           "bbbbbbbbbbb", "aaaaaaaaaaa", "fffffffffff"};
+  EXPECT_EQ(RankTrailerVideos(videos, "ja", true, -1), expected);
+}
+
+TEST(TestAppliancePlayback, TrailersRejectNonTrailersAndUntrustedIds)
+{
+  CVariant videos;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"key":"aaaaaaaaaaa","name":"Teaser","type":"Teaser","site":"YouTube","iso_639_1":"en"},
+    {"key":"bbbbbbbbbbb","name":"Trailer","type":"Trailer","site":"Vimeo","iso_639_1":"en"},
+    {"key":"ccccccccccc","name":"Trailer Recap","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"ddddddddddd","name":"Clip","type":"Clip","site":"YouTube","iso_639_1":"en","official":true},
+    {"key":"eeeeeeee&=x","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"short","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"}
+  ])", videos));
+  EXPECT_TRUE(RankTrailerVideos(videos, "en", true, -1).empty());
+  const std::atomic_bool cancelled{true};
+  EXPECT_FALSE(QueryTrailers(123, true, -1, cancelled));
+}
+
+TEST(TestAppliancePlayback, SeriesTrailersAvoidLaterSeasons)
+{
+  CVariant videos;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"key":"aaaaaaaaaaa","name":"Season 1 Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"bbbbbbbbbbb","name":"S02 Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"ccccccccccc","name":"Season 10 Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
+    {"key":"ddddddddddd","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","published_at":"2022-03-04T12:00:00Z"},
+    {"key":"eeeeeeeeeee","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","published_at":"2025-04-05T12:00:00Z"}
+  ])", videos));
+  EXPECT_EQ(RankTrailerVideos(videos, "en", false, -1, "2022-04-01"),
+            (std::vector<std::string>{"aaaaaaaaaaa", "ddddddddddd"}));
+  EXPECT_EQ(RankTrailerVideos(videos, "en", false, -1),
+            (std::vector<std::string>{"aaaaaaaaaaa"}));
+  // Unnumbered videos returned by the season-specific endpoint are already scoped.
+  EXPECT_EQ(RankTrailerVideos(videos, "en", false, 2),
+            (std::vector<std::string>{"bbbbbbbbbbb", "ddddddddddd", "eeeeeeeeeee"}));
+}
 
 TEST(TestAppliancePlayback, SlideshowRepeatsOneShufflePerSession)
 {
@@ -953,6 +1007,34 @@ TEST(TestAppliancePlayback, LocalEpisodeGroupsButDoesNotAssignAmbiguousNumbers)
   }
 }
 
+TEST(TestAppliancePlayback, LocalTrailersStayWithTheirMovieShowOrSeason)
+{
+  namespace fs = std::filesystem;
+  const auto root = CSpecialProtocol::TranslatePath("special://temp/local-trailers/");
+  const auto folder = root + "Example/";
+  const auto season = folder + "Season 02/";
+  fs::remove_all(root);
+  fs::create_directories(season);
+  for (const auto& path : {folder + "Feature.mkv", folder + "Feature-Trailer.mp4",
+                           folder + "Other-trailer.mkv", folder + "trailer.mp4",
+                           season + "trailer.mkv", season + "Example.S02E01.mkv"})
+    std::ofstream{path} << "fixture";
+
+  CFileItem movie(folder + "Feature.mkv", false);
+  movie.SetProperty("ApplianceMediaFolder", folder);
+  EXPECT_EQ(LocalTrailerPaths(movie, -1), (std::vector<std::string>{folder + "Feature-Trailer.mp4"}));
+
+  CFileItem show(season + "Example.S02E01.mkv", false);
+  show.SetProperty("ApplianceUnmatchedShow", "example");
+  show.SetProperty("ApplianceMediaFolder", folder);
+  EXPECT_EQ(LocalTrailerPaths(show, -1), (std::vector<std::string>{folder + "trailer.mp4"}));
+  EXPECT_EQ(LocalTrailerPaths(show, 2), (std::vector<std::string>{season + "trailer.mkv"}));
+  EXPECT_TRUE(LocalTrailerPaths(show, 1).empty());
+  show.SetProperty("ApplianceMediaFolder", season);
+  EXPECT_TRUE(LocalTrailerPaths(show, -1).empty());
+  fs::remove_all(root);
+}
+
 TEST(TestAppliancePlayback, FolderRescanReconcilesReplacedAndDeletedCopies)
 {
   namespace fs = std::filesystem;
@@ -978,6 +1060,8 @@ TEST(TestAppliancePlayback, FolderRescanReconcilesReplacedAndDeletedCopies)
   };
 
   replace(123);
+  std::ofstream{folder + "feature-trailer.mp4"} << "fixture";
+  std::ofstream{folder + "Trailer.MKV"} << "fixture";
   std::vector<std::pair<int, int>> updates;
   ASSERT_TRUE(ImportMediaFolder(folder, root, [&](int current, int total)
                                 { updates.emplace_back(current, total); }));
@@ -985,6 +1069,8 @@ TEST(TestAppliancePlayback, FolderRescanReconcilesReplacedAndDeletedCopies)
   EXPECT_EQ(updates.front(), std::make_pair(1, 0));
   EXPECT_EQ(updates.back(), std::make_pair(1, 1));
   EXPECT_EQ(copies(123), 1u);
+  fs::remove(folder + "feature-trailer.mp4");
+  fs::remove(folder + "Trailer.MKV");
   replace(456);
   ASSERT_TRUE(ImportMediaFolder(folder, root));
   EXPECT_EQ(copies(123), 0u);

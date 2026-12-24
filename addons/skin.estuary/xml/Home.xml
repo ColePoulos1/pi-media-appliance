@@ -82,6 +82,7 @@
 					<label>$LOCALIZE[137]</label>
 					<onleft condition="Control.IsVisible(44)">44</onleft>
 					<onright>14</onright>
+					<ondown condition="Control.IsVisible(51) + Integer.IsEqual(Container(20).NumItems,0)">51</ondown>
 					<ondown condition="Control.IsVisible(21) + Integer.IsEqual(Container(20).NumItems,0)">21</ondown>
 					<ondown condition="Control.IsVisible(42) + Integer.IsEqual(Container(20).NumItems,0)">42</ondown>
 					<ondown>20</ondown>
@@ -212,9 +213,9 @@
 						<label>$INFO[Window.Property(ApplianceEmpty)]</label>
 					</control>
 					<control type="grouplist" id="43">
-						<left>500</left>
+						<left>290</left>
 						<top>11</top>
-						<width>1224</width>
+						<width>1434</width>
 						<height>72</height>
 						<orientation>horizontal</orientation>
 						<align>right</align>
@@ -223,6 +224,14 @@
 						<ondown>20</ondown>
 						<onleft>noop</onleft>
 						<onright>noop</onright>
+						<include content="ApplianceBrowseButton">
+							<param name="id" value="51" />
+							<param name="width" value="188" />
+							<param name="textwidth" value="110" />
+							<param name="label" value="$LOCALIZE[20410]" />
+							<param name="icon" value="icons/infodialogs/trailer.png" />
+							<param name="visible" value="String.IsEqual(Window.Property(ApplianceTrailer),true)" />
+						</include>
 						<include content="ApplianceBrowseButton">
 							<param name="id" value="21" />
 							<param name="width" value="282" />
@@ -263,11 +272,12 @@
 						<preloaditems>2</preloaditems>
 						<ondown>noop</ondown>
 						<top>96</top>
-						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
+						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42) + !Control.IsVisible(51)">Conditional</animation>
 						<width>1750</width>
 						<height>832</height>
 						<orientation>vertical</orientation>
 						<onup condition="Control.IsVisible(44)">44</onup>
+						<onup condition="Control.IsVisible(51)">51</onup>
 						<onup condition="Control.IsVisible(21)">21</onup>
 						<onup condition="Control.IsVisible(42)">42</onup>
 						<onup>11</onup>
@@ -286,7 +296,7 @@
 					<control type="scrollbar" id="49">
 						<left>1770</left>
 						<top>96</top>
-						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42)">Conditional</animation>
+						<animation effect="slide" end="0,-80" time="0" condition="!Control.IsVisible(21) + !Control.IsVisible(42) + !Control.IsVisible(51)">Conditional</animation>
 						<width>6</width>
 						<height>832</height>
 					</control>

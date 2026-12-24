@@ -32,6 +32,8 @@
 #include "storage/MediaManager.h"
 #include "utils/FileUtils.h"
 #include "utils/URIUtils.h"
+#include "video/ApplianceTrailerPlayer.h"
+#include "video/ApplianceTrailerResolver.h"
 
 #include <memory>
 
@@ -40,6 +42,11 @@ std::shared_ptr<CDVDInputStream> CDVDFactoryInputStream::CreateInputStream(IVide
   using namespace ADDON;
 
   const std::string& file = fileitem.GetDynPath();
+  if (fileitem.GetProperty(KODI::APPLIANCE::TRAILER).asBoolean() &&
+      fileitem.HasProperty(KODI::APPLIANCE::TRAILER_AUDIO))
+    return CreateInputStream(pPlayer, fileitem,
+                             {file, fileitem.GetProperty(KODI::APPLIANCE::TRAILER_AUDIO).asString()});
+
   if (scanforextaudio)
   {
     // find any available external audio tracks

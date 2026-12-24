@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "ApplianceTrailerButton.h"
 #include "guilib/GUIDialog.h"
 #include "media/MediaType.h"
 
@@ -119,4 +120,5 @@ private:
                                      const MediaType& mediaType,
                                      const std::string& artType);
   bool ChooseVideoVersion();
+  KODI::APPLIANCE::TrailerButton m_trailer;
 };

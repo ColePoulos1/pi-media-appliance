@@ -3,6 +3,8 @@ set(SOURCES ApplianceBackup.cpp
             AppliancePlayback.cpp
             ApplianceState.cpp
             ApplianceTorrent.cpp
+            ApplianceTrailerPlayer.cpp
+            ApplianceTrailerResolver.cpp
             ApplianceWatch.cpp
             Bookmark.cpp
             ContextMenus.cpp
@@ -28,6 +30,8 @@ set(HEADERS ApplianceBackup.h
             AppliancePlayback.h
             ApplianceState.h
             ApplianceTorrent.h
+            ApplianceTrailerPlayer.h
+            ApplianceTrailerResolver.h
             ApplianceWatch.h
             Bookmark.h
             ContextMenus.h

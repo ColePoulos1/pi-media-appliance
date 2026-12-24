@@ -57,6 +57,7 @@
 #include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
 #include "video/ApplianceState.h"
+#include "video/ApplianceTrailerPlayer.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoScanner.h"
 #include "video/VideoInfoTag.h"
@@ -81,6 +82,7 @@ constexpr int APPLIANCE_SETTINGS = 14;
 constexpr int SORT_LOCAL = 44;
 constexpr char LOCAL_SORT[] = "appliance.localsort";
 constexpr int SAVE_SHOW = 50;
+constexpr int PLAY_TRAILER = 51;
 constexpr int MARK_WATCHED = 21;
 constexpr int RESET_WATCHED = 22;
 constexpr int REFRESH_DATA = 42;
@@ -662,6 +664,9 @@ void CGUIWindowHome::OnDeinitWindow(int nextWindowID)
 {
   CancelCatalog();
   CancelShelves();
+  // Keep the header action visible while fullscreen temporarily owns focus.
+  if (nextWindowID != WINDOW_FULLSCREEN_VIDEO || GetFocusedControlID() != PLAY_TRAILER)
+    m_trailer.Bind(*this, nullptr);
   CGUIWindow::OnDeinitWindow(nextWindowID);
 }
 
@@ -1236,6 +1241,17 @@ void CGUIWindowHome::ShowTitles()
     const CVariant& rows = episodes ? m_catalogSeason["episodes"] :
         browsing ? m_catalogShow["seasons"] : m_catalogGrid["results"];
     AddCatalogCards(rows, grid, m_gridKeys, m_titleView, browsing);
+  }
+  if (unmatchedShow && !grid.IsEmpty())
+  {
+    CFileItem target(*grid.Get(0));
+    target.SetProperty("ApplianceUnmatchedShow", m_catalogShow["unmatched"]);
+    m_trailer.Bind(*this, &target);
+  }
+  else
+  {
+    const int season = episodes ? m_catalogSeason["season_number"].asInteger(-1) : -1;
+    m_trailer.Bind(*this, episodes && season < 0 ? nullptr : m_browseFavorite.get(), season);
   }
   if (home)
   {
@@ -2304,6 +2320,8 @@ void CGUIWindowHome::Announce(ANNOUNCEMENT::AnnouncementFlag flag,
 
 bool CGUIWindowHome::OnMessage(CGUIMessage& message)
 {
+  if (m_trailer.OnMessage(*this, message))
+    return true;
   switch ( message.GetMessage() )
   {
   case GUI_MSG_WINDOW_INIT:
@@ -2376,6 +2394,10 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         }
         return true;
       }
+      case PLAY_TRAILER:
+        if (!m_trailer.Candidates().empty())
+          KODI::APPLIANCE::PlayTrailer(m_trailer.Candidates());
+        return true;
       case SAVE_SHOW:
         if (m_browseFavorite)
           CServiceBroker::GetFavouritesService().AddOrRemove(*m_browseFavorite, WINDOW_HOME);
@@ -2674,6 +2696,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       {
         CancelCatalog();
         CancelShelves();
+        m_trailer.Bind(*this, nullptr);
         m_feedExpiry = {};
         m_feeds.clear();
         m_catalogProgress.clear();

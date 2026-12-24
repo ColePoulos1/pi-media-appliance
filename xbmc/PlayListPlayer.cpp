@@ -36,6 +36,7 @@
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 #include "utils/log.h"
+#include "video/ApplianceTrailerPlayer.h"
 #include "video/VideoDatabase.h"
 
 using namespace PLAYLIST;
@@ -107,6 +108,8 @@ bool CPlayListPlayer::OnMessage(CGUIMessage &message)
     break;
   case GUI_MSG_PLAYBACK_STARTED:
     {
+      if (message.GetItem() && message.GetItem()->HasProperty(KODI::APPLIANCE::TRAILER))
+        break;
       m_bPlaybackStarted = true;
     }
     break;

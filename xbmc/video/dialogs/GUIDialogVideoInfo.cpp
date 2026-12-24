@@ -50,6 +50,7 @@
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceTrailerPlayer.h"
 #include "video/ApplianceWatch.h"
 #include "favourites/FavouritesService.h"
 #include "video/VideoDbUrl.h"
@@ -116,10 +117,13 @@ CGUIDialogVideoInfo::~CGUIDialogVideoInfo(void)
 
 bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
 {
+  if (m_trailer.OnMessage(*this, message))
+    return true;
   switch ( message.GetMessage() )
   {
   case GUI_MSG_WINDOW_DEINIT:
     {
+      m_trailer.Bind(*this, nullptr);
       ClearCastList();
 
       if (m_startUserrating != m_movieItem->GetVideoInfoTag()->m_iUserRating)
@@ -307,6 +311,8 @@ void CGUIDialogVideoInfo::OnInitWindow()
   const bool movie = !title.key.empty() && title.episode.empty();
   const bool unmatched = title.key.empty() && m_movieItem->HasProperty("ApplianceMediaFolder");
   const bool local = m_movieItem->GetProperty("ApplianceDownloaded").asBoolean();
+  const bool localMovie = unmatched && !m_movieItem->HasProperty("ApplianceEpisodeCard");
+  m_trailer.Bind(*this, movie || localMovie ? m_movieItem.get() : nullptr);
   SetProperty("ApplianceCanRefresh", unmatched || (movie && (local || !KODI::APPLIANCE::IsLocalOnly())));
   SetProperty("ApplianceTitle", KODI::APPLIANCE::GetWatchScope(*m_movieItem).has_value());
   SetProperty("ApplianceFavoriteLabel",
@@ -492,7 +498,8 @@ void CGUIDialogVideoInfo::SetMovie(const CFileItem *item)
     }
   }
 
-  if (type == MediaTypeMovie)
+  if (type == MediaTypeMovie && KODI::APPLIANCE::GetTitle(*m_movieItem).key.empty() &&
+      !m_movieItem->HasProperty("ApplianceMediaFolder"))
   {
     // local trailers should always override non-local, so check
     // for a local one if the registered trailer is online
@@ -1110,6 +1117,26 @@ void CGUIDialogVideoInfo::OnSetUserrating() const
 
 void CGUIDialogVideoInfo::PlayTrailer()
 {
+  if (GetProperty("ApplianceTitle").asBoolean() || !m_trailer.Candidates().empty())
+  {
+    auto candidates = m_trailer.Candidates();
+    if (candidates.empty())
+      return;
+    const auto movie = std::make_shared<CFileItem>(*m_movieItem);
+    const auto profile =
+        CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId();
+    const int origin = CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow();
+    Close(true);
+    KODI::APPLIANCE::PlayTrailer(std::move(candidates), [movie, profile, origin]
+    {
+      auto& windows = CServiceBroker::GetGUI()->GetWindowManager();
+      if (windows.GetActiveWindow() == origin && !windows.HasModalDialog(true) &&
+          profile == CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId())
+        CGUIDialogVideoInfo::ShowFor(*movie);
+    });
+    return;
+  }
+
   Close(true);
   CGUIMessage msg(GUI_MSG_PLAY_TRAILER, 0, 0, 0, 0, m_movieItem);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);

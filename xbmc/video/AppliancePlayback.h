@@ -272,6 +272,18 @@ void ConfigureProwlarr();
 bool IsHomeCatalogTitle(const CVariant& row, bool anime);
 void IdentifyUniqueAirDates(CVariant& season);
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
+std::vector<std::string> LocalTrailerPaths(const CFileItem& item, int season);
+std::vector<std::string> RankTrailerVideos(const CVariant& results,
+                                           const std::string& originalLanguage,
+                                           bool movie,
+                                           int season,
+                                           const std::string& firstAirDate = {});
+//! Ordered YouTube IDs. Season -1 selects the movie or show overview. An empty
+//! list means no match, nullopt means the lookup failed or was cancelled.
+std::optional<std::vector<std::string>> QueryTrailers(int tmdbId,
+                                                      bool movie,
+                                                      int season,
+                                                      const std::atomic_bool& cancelled);
 CVariant CachedSeries(int showId, int season = -1);
 CVariant QuerySeries(int showId,
                      int season,

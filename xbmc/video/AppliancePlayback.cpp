@@ -10,6 +10,8 @@
 
 #include "ApplianceState.h"
 #include "ApplianceTorrent.h"
+#include "ApplianceTrailerResolver.h"
+#include "ApplianceWatch.h"
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
@@ -147,7 +149,8 @@ HttpReply Request(const std::string& url,
                   const std::string& post,
                   const char* contentType,
                   long timeoutMs,
-                  size_t limit)
+                  size_t limit,
+                  long connectTimeoutMs = 2500)
 {
   if (cancelled || !IsHttp(CURL(url)) || header.find_first_of("\r\n") != std::string::npos)
     return {};
@@ -192,7 +195,7 @@ HttpReply Request(const std::string& url,
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
   if (!post.empty())
     g_curlInterface.easy_setopt(curl.get(), CURLOPT_POSTFIELDS, post.c_str());
-  g_curlInterface.easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, 2500L);
+  g_curlInterface.easy_setopt(curl.get(), CURLOPT_CONNECTTIMEOUT_MS, connectTimeoutMs);
   g_curlInterface.easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, timeoutMs);
   const auto progress = +[](void* state, curl_off_t, curl_off_t, curl_off_t, curl_off_t) -> int
   { return *static_cast<const std::atomic_bool*>(state) ? 1 : 0; };
@@ -921,6 +924,20 @@ std::pair<std::string, std::string> CatalogIdentifier(const std::string& name)
     return {StringUtils::ToLower(match[1].str()), match[2].str()};
   return {};
 }
+
+const std::regex& SeasonFolderPattern()
+{
+  static const std::regex pattern(
+      R"((?:(.*?)[ ._-]+)?(?:s(?:eason)?[ ._-]*([0-9]{1,2})|specials)(?:[ ._-]+complete)?)",
+      std::regex::icase);
+  return pattern;
+}
+
+std::string VideoStem(const std::string& path)
+{
+  const auto name = URIUtils::GetFileName(path);
+  return StringUtils::ToLower(name.substr(0, name.rfind('.')));
+}
 } // namespace
 
 LocalTitle ParseLocalTitle(std::string stem)
@@ -952,12 +969,9 @@ std::optional<LocalEpisode> ParseLocalEpisode(const std::string& path, const std
   auto directory = URIUtils::GetDirectory(path);
   URIUtils::RemoveSlashAtEnd(directory);
   std::string parent = URIUtils::GetFileName(directory);
-  static const std::regex seasonFolder(
-      R"((?:(.*?)[ ._-]+)?(?:s(?:eason)?[ ._-]*([0-9]{1,2})|specials)(?:[ ._-]+complete)?)",
-      std::regex::icase);
   std::smatch match;
   int folderSeason = -1;
-  if (std::regex_match(parent, match, seasonFolder))
+  if (std::regex_match(parent, match, SeasonFolderPattern()))
   {
     folderSeason = match[2].matched ? std::stoi(match[2].str()) : 0;
     if (match[1].matched)
@@ -1635,7 +1649,11 @@ std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder
     entries.pop_back();
     if (!file->m_bIsFolder)
     {
-      files.Add(file);
+      // Sidecars must not become movies, count toward scan progress or disable
+      // the single-feature parent-folder lookup.
+      const auto stem = VideoStem(file->GetPath());
+      if (stem != "trailer" && !StringUtils::EndsWith(stem, "-trailer"))
+        files.Add(file);
       continue;
     }
     const CURL url(file->GetPath());
@@ -2057,6 +2075,263 @@ void IdentifyUniqueAirDates(CVariant& season)
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured)
 {
   return CatalogJson(CatalogRequest(route, cancelled, configured));
+}
+
+std::vector<std::string> LocalTrailerPaths(const CFileItem& item, int season)
+{
+  // Library items point at private anchors. Resolve the real copies first,
+  // then list each distinct directory only once, outside the database query.
+  std::map<std::string, std::set<std::string>> targets;
+  const auto add = [&](const std::string& path, const std::string& folder, bool show)
+  {
+    if (!IsLocalVideo(path, CURL(path)) || !URIUtils::PathHasParent(path, folder))
+      return;
+    auto directory = URIUtils::GetDirectory(path);
+    if (!show)
+    {
+      targets[directory].insert(VideoStem(path) + "-trailer");
+      return;
+    }
+
+    URIUtils::RemoveSlashAtEnd(directory);
+    const auto parent = URIUtils::GetFileName(directory);
+    std::smatch match;
+    const bool seasonFolder = std::regex_match(parent, match, SeasonFolderPattern());
+    if (season >= 0)
+    {
+      if (!seasonFolder || (match[2].matched ? std::stoi(match[2].str()) : 0) != season)
+        return;
+    }
+    else if (seasonFolder)
+    {
+      // A flat "Show Name Season 1" folder has no unambiguous show parent.
+      if (match[1].matched)
+        return;
+      directory = URIUtils::GetDirectory(directory);
+    }
+    URIUtils::AddSlashAtEnd(directory);
+    if (URIUtils::PathHasParent(directory, folder))
+      targets[directory].insert("trailer");
+  };
+  const auto addCopies = [&](const Title& title, bool show)
+  {
+    const auto entry = LoadIndexEntry(title);
+    const auto& copies = entry["local"];
+    for (auto copy = copies.begin_array(); copy != copies.end_array(); ++copy)
+    {
+      const auto& owners = (*copy)["folders"];
+      for (auto owner = owners.begin_array(); owner != owners.end_array(); ++owner)
+        add(LocalPath(*copy), owner->asString(), show);
+    }
+  };
+
+  if (item.HasProperty("ApplianceMediaFolder"))
+    add(item.GetPath(), item.GetProperty("ApplianceMediaFolder").asString(),
+        item.HasProperty("ApplianceUnmatchedShow"));
+  else if (const auto title = GetTitle(item); !title.key.empty() && title.episode.empty())
+    addCopies(title, false);
+  else if (auto scope = GetWatchScope(item); scope && scope->showId > 0)
+  {
+    scope->season = season;
+    CFileItemList episodes;
+    if (GetGroupEpisodes(*scope, episodes))
+    {
+      for (const auto& episode : episodes)
+      {
+        if (const auto anchor = GetTitle(*episode); !anchor.episode.empty())
+          addCopies(anchor, true);
+      }
+    }
+  }
+
+  std::vector<std::string> paths;
+  for (const auto& [directory, stems] : targets)
+  {
+    CFileItemList files;
+    if (!XFILE::CDirectory::GetDirectory(directory, files, LOCAL_VIDEO_EXTENSIONS,
+                                         XFILE::DIR_FLAG_NO_FILE_DIRS | XFILE::DIR_FLAG_NO_FILE_INFO))
+      continue;
+    for (const auto& file : files)
+    {
+      const auto path = URIUtils::GetRealPath(CURL(file->GetPath()).GetWithoutUserDetails());
+      if (!file->m_bIsFolder && URIUtils::PathEquals(URIUtils::GetDirectory(path), directory, true) &&
+          IsLocalVideo(path, CURL(path)) && stems.count(VideoStem(path)))
+        paths.push_back(path);
+    }
+  }
+  std::sort(paths.begin(), paths.end());
+  return paths;
+}
+
+TrailerStreams ResolveTrailer(const std::string& candidate, const std::atomic_bool& cancelled)
+{
+  if (cancelled)
+    return {};
+  if (IsLocalVideo(candidate, CURL(candidate)))
+    return {candidate, {}};
+  static const std::regex videoId("[A-Za-z0-9_-]{11}");
+  if (!std::regex_match(candidate, videoId) || IsLocalOnly())
+    return {};
+
+  // The public web page can offer only server-driven adaptive playback. Request the
+  // mobile player response and use only directly playable, unrestricted formats.
+  const std::string post =
+      R"({"context":{"client":{"clientName":"IOS","clientVersion":"21.02.3"}},"videoId":")" +
+      candidate + R"("})";
+  // Allow for a slow connection while staying inside the player's ten-second attempt.
+  const auto reply = Request("https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+                             cancelled, {}, post, "Content-Type: application/json", 8500,
+                             MAX_RESPONSE, 6500);
+  CVariant response;
+  if (cancelled || reply.status != 200 || !CJSONVariantParser::Parse(reply.body, response))
+    return {};
+  return SelectTrailerStreams(response, candidate);
+}
+
+std::vector<std::string> RankTrailerVideos(const CVariant& results,
+                                           const std::string& originalLanguage,
+                                           bool movie,
+                                           int season,
+                                           const std::string& firstAirDate)
+{
+  // TMDb's series feed can include promotional videos from every season.
+  // Accept an unnumbered series trailer only if published by the premiere.
+  static const std::regex numbered(R"(\b(?:season *|s)0*([0-9]{1,4})\b)");
+  static const std::regex excluded(
+      R"(\b(?:recap|reaction|review|breakdown|explained|interview|featurette|behind the scenes|deleted scene|fan made|episode)\b)");
+  static const std::regex youtubeId("[A-Za-z0-9_-]{11}");
+  std::vector<std::tuple<bool, int, std::string>> ranked;
+  for (auto it = results.begin_array(); it != results.end_array(); ++it)
+  {
+    const auto& video = *it;
+    const auto key = video["key"].asString();
+    const auto language = video["iso_639_1"].asString();
+    const auto type = video["type"].asString();
+    const bool official = video["official"].asBoolean();
+    if (video["site"].asString() != "YouTube" || !std::regex_match(key, youtubeId) ||
+        (type != "Trailer" && !(official && type == "Teaser")) ||
+        (language != "en" && (originalLanguage.empty() || language != originalLanguage)))
+      continue;
+
+    const auto name = video["name"].asString();
+    if (name.empty() || name.size() > 512)
+      continue;
+    const auto words = Words(name);
+    if (std::regex_search(words, excluded))
+      continue;
+    if (!movie)
+    {
+      std::smatch match;
+      if (std::regex_search(words, match, numbered))
+      {
+        if (std::stoi(match[1].str()) != (season < 0 ? 1 : season))
+          continue;
+      }
+      else if (season < 0)
+      {
+        const auto published = video["published_at"].asString().substr(0, 10);
+        if (!ValidAirDate(firstAirDate) || !ValidAirDate(published) || published > firstAirDate)
+          continue;
+      }
+    }
+
+    int priority = 2;
+    if (!official)
+      priority = 4;
+    else if (type == "Teaser")
+      priority = 3;
+    else if (words.find("theatrical") != std::string::npos)
+      priority = 0;
+    else if (words.find("main trailer") != std::string::npos)
+      priority = 1;
+    ranked.emplace_back(language != "en", priority, key);
+  }
+
+  std::sort(ranked.begin(), ranked.end());
+  std::vector<std::string> ids;
+  for (const auto& [foreign, priority, key] : ranked)
+  {
+    if (std::find(ids.begin(), ids.end(), key) == ids.end())
+      ids.push_back(key);
+    if (ids.size() == 8)
+      break;
+  }
+  return ids;
+}
+
+std::optional<std::vector<std::string>> QueryTrailers(int tmdbId,
+                                                      bool movie,
+                                                      int season,
+                                                      const std::atomic_bool& cancelled)
+{
+  if (cancelled || tmdbId <= 0 || season < -1 || (movie && season != -1))
+    return std::nullopt;
+  if (IsLocalOnly())
+    return std::vector<std::string>{};
+
+  // Keep only public video IDs in memory. Never cache resolved playback URLs,
+  // failed requests, or results from a profile that is no longer active.
+  struct Entry
+  {
+    PlaybackClock::time_point expires;
+    std::vector<std::string> ids;
+  };
+  static std::mutex mutex;
+  static std::map<std::tuple<std::string, int, bool, int>, Entry> cache;
+  const auto root = CSpecialProtocol::TranslatePath(ROOT);
+  const auto key = std::make_tuple(root, tmdbId, movie, season);
+  {
+    std::unique_lock lock(mutex);
+    const auto it = cache.find(key);
+    if (it != cache.end() && it->second.expires > PlaybackClock::now())
+      return it->second.ids;
+  }
+
+  const auto series = movie ? CVariant{} : CachedSeries(tmdbId);
+  const auto language = movie
+                            ? LoadIndexEntry({{}, "movie:tmdb:" + std::to_string(tmdbId), {}})
+                                  ["originalLanguage"].asString()
+                            : series["original_language"].asString();
+  const auto path = StringUtils::Format("/{}/{}", movie ? "movie" : "tv", tmdbId);
+  const auto fetch = [&](int number) -> std::optional<std::vector<std::string>>
+  {
+    auto route = path;
+    if (number >= 0)
+      route += "/season/" + std::to_string(number);
+    route += "/videos";
+    if (language.size() == 2 && language != "en" &&
+        language.find_first_not_of("abcdefghijklmnopqrstuvwxyz") == std::string::npos)
+      route += "?include_video_language=en," + language;
+    bool configured;
+    const auto response = QueryCatalog(route, cancelled, configured);
+    // For season videos the response ID belongs to the season, not the show.
+    if (!response["results"].isArray() || (number < 0 && ReadId(response["id"]) != tmdbId))
+      return std::nullopt;
+    return RankTrailerVideos(response["results"], language, movie, number,
+                             series["first_air_date"].asString());
+  };
+
+  const bool overview = !movie && season < 0;
+  auto ids = fetch(overview ? 1 : season);
+  if (overview && (!ids || ids->empty()) && !cancelled)
+  {
+    auto fallback = fetch(-1);
+    if (!ids && fallback && fallback->empty())
+      return std::nullopt;
+    ids = std::move(fallback);
+  }
+  if (!ids || cancelled || root != CSpecialProtocol::TranslatePath(ROOT))
+    return std::nullopt;
+
+  std::unique_lock lock(mutex);
+  if (cache.size() >= 128)
+  {
+    const auto oldest = std::min_element(cache.begin(), cache.end(), [](const auto& a, const auto& b)
+                                         { return a.second.expires < b.second.expires; });
+    cache.erase(oldest);
+  }
+  cache[key] = {PlaybackClock::now() + std::chrono::hours{6}, *ids};
+  return ids;
 }
 
 namespace

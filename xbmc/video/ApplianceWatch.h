@@ -15,6 +15,7 @@
 #include <utility>
 
 class CFileItem;
+class CFileItemList;
 class CVideoInfoTag;
 class CVariant;
 
@@ -56,6 +57,7 @@ struct WatchScope
 
 // A scope for an appliance library item or an unmatched file shown by the appliance.
 std::optional<WatchScope> GetWatchScope(const CFileItem& item);
+bool GetGroupEpisodes(WatchScope scope, CFileItemList& episodes);
 WatchProgress GetGroupWatchProgress(WatchScope scope, bool* downloaded = nullptr);
 bool ChangeWatched(const CFileItem& item, WatchScope scope, bool watched);
 } // namespace KODI::APPLIANCE

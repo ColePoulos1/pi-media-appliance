@@ -33,6 +33,8 @@
 #include "utils/URIUtils.h"
 #include "utils/log.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceTrailerPlayer.h"
+#include "video/ApplianceTrailerResolver.h"
 #include "video/VideoDatabase.h"
 #include "video/VideoInfoTag.h"
 
@@ -80,7 +82,10 @@ void CApplicationPlayerCallback::OnPlayBackStarted(const CFileItem& file)
     itemCurrentFile = std::make_shared<CFileItem>(file);
   const int64_t token = file.GetProperty(KODI::APPLIANCE::SOURCE_TOKEN).asInteger();
   if (token)
+  {
     itemCurrentFile->SetDynPath({});
+    itemCurrentFile->ClearProperty(KODI::APPLIANCE::TRAILER_AUDIO);
+  }
 
   /* When playing video pause any low priority jobs, they will be unpaused  when playback stops.
    * This should speed up player startup for files on internet filesystems (eg. webdav) and
@@ -238,7 +243,7 @@ void CApplicationPlayerCallback::OnPlaybackTerminated(const CFileItem& file,
     return;
   }
 
-  if (token == m_acceptedApplianceSource)
+  if (token == m_acceptedApplianceSource && !file.HasProperty(KODI::APPLIANCE::TRAILER))
   {
     if (std::isfinite(bookmark.timeInSeconds) && bookmark.timeInSeconds > 0)
       m_closedAppliancePosition = CUtil::ConvertSecsToMilliSecs(bookmark.timeInSeconds);
@@ -339,6 +344,8 @@ void CApplicationPlayerCallback::RequestVideoSettings(const CFileItem& fileItem)
 void CApplicationPlayerCallback::StoreVideoSettings(const CFileItem& fileItem,
                                                     const CVideoSettings& settings)
 {
+  if (fileItem.HasProperty(KODI::APPLIANCE::TRAILER))
+    return;
   CVideoDatabase dbs;
   if (dbs.Open())
   {

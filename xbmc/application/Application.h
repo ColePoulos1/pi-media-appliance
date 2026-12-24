@@ -47,6 +47,7 @@ class CWinSystemBase;
 namespace KODI::APPLIANCE
 {
 class PlaybackHistory;
+struct TrailerPlayback;
 }
 
 namespace ADDON
@@ -139,6 +140,7 @@ public:
   void StopPlaying(bool explicitStop = false);
   bool CanTryAnotherApplianceSource() const;
   void TryAnotherApplianceSource();
+  void StartTrailer(std::shared_ptr<KODI::APPLIANCE::TrailerPlayback> trailer);
   void ClearApplianceStops(int profileId, const std::set<std::string>& titles);
   void Restart(bool bSamePosition = true);
   void DelayedPlayerRestart();
@@ -253,6 +255,10 @@ private:
   struct AppliancePlayback;
   bool PlayFileInternal(CFileItem item, const std::string& player, bool bRestart);
   void TryApplianceSource();
+  void TryTrailer();
+  void CheckTrailer();
+  void FinishTrailer(bool unavailable, bool restore);
+  bool HandleTrailerMessage(CGUIMessage& message);
   bool OpenApplianceSource(const std::string& path);
   void CheckApplianceTimeouts();
   void AcceptApplianceSource();
@@ -273,6 +279,7 @@ private:
   int m_ExitCode{EXITCODE_QUIT};
   std::shared_ptr<CFileItem> m_itemCurrentFile; //!< Currently playing file
   std::shared_ptr<AppliancePlayback> m_appliancePlayback;
+  std::shared_ptr<KODI::APPLIANCE::TrailerPlayback> m_trailer;
   std::unique_ptr<KODI::APPLIANCE::PlaybackHistory> m_applianceHistory;
   int64_t m_applianceSerial{0};
   int64_t m_applianceSourceToken{0};

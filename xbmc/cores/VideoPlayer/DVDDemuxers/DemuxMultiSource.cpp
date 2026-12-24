@@ -8,6 +8,8 @@
 
 #include "DemuxMultiSource.h"
 
+#include "video/ApplianceTrailerResolver.h"
+
 #include "DVDDemuxUtils.h"
 #include "DVDFactoryDemuxer.h"
 #include "DVDInputStreams/DVDInputStream.h"
@@ -130,6 +132,8 @@ bool CDemuxMultiSource::Open(const std::shared_ptr<CDVDInputStream>& pInput)
     DemuxPtr demuxer = DemuxPtr(CDVDFactoryDemuxer::CreateDemuxer((*iter)));
     if (!demuxer)
     {
+      if (pInput->GetProperty(KODI::APPLIANCE::TRAILER_AUDIO).isString())
+        return false;
       iter = m_pInput->m_InputStreams.erase(iter);
     }
     else
@@ -176,6 +180,12 @@ DemuxPacket* CDemuxMultiSource::Read()
     else
       readTime = packet->pts;
     m_demuxerQueue.emplace(readTime, currentDemuxer);
+  }
+  else if (m_pInput->GetProperty(KODI::APPLIANCE::TRAILER_AUDIO).isString())
+  {
+    // A finite MP4 demuxer can finish before its file cache reports EOF.
+    // Retire this track and drain the other one before ending playback.
+    return Read();
   }
   else
   {

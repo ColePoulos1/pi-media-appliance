@@ -2007,7 +2007,17 @@ def catalog_check(userdata, port):
             url = urlsplit(self.path)
             params = parse_qs(url.query)
             feed = feeds.get((url.path, params.get("with_genres", [""])[0]))
-            if url.path == "/3/trending/all/day":
+            if url.path.endswith("/videos"):
+                # Synthetic IDs only. This fixture exercises discovery and TV
+                # navigation without opening a connection to a video host.
+                identifier = int(url.path.split("/")[3])
+                response = {"id": identifier, "results": []}
+                if url.path in ("/3/movie/900000010/videos", "/3/tv/900000011/season/1/videos"):
+                    response["results"].append({
+                        "site": "YouTube", "type": "Trailer", "name": "Official Trailer",
+                        "official": True, "iso_639_1": "en", "key": "TestVideo01",
+                    })
+            elif url.path == "/3/trending/all/day":
                 response = {"results": [movie, show, dict(movie, id=3, original_language="fr"),
                                         dict(movie, id=4, original_language=""),
                                         {"media_type": "person", "original_language": "en"}]}
@@ -2252,6 +2262,10 @@ def catalog_check(userdata, port):
             select(12003)
             assert kodi.label("Window.Property(ApplianceTitle)") == "true"
             assert not kodi.visible(14) and not kodi.visible(15)
+            kodi.wait_until(lambda: kodi.visible(11))
+            assert kodi.label("Control.GetLabel(11)").startswith("Trailer"), kodi.label("Control.GetLabel(11)")
+            kodi.call("Input.Right")
+            kodi.wait_until(lambda: kodi.focused(11))
             kodi.navigate("Right", lambda: kodi.focused(16))
             assert kodi.label("Control.GetLabel(16)").startswith("Unsave")
             select(12003)
@@ -2270,7 +2284,11 @@ def catalog_check(userdata, port):
             assert kodi.label("Control.GetLabel(15)") == "Catalog Show"
             assert kodi.label("Window.Property(ApplianceBrowsingShow)") == "true"
             assert kodi.visible(22) and kodi.visible(42)
+            kodi.wait_until(lambda: kodi.visible(51))
+            assert kodi.label("Control.GetLabel(51)").startswith("Trailer"), kodi.label("Control.GetLabel(51)")
             kodi.call("Input.Up")
+            kodi.wait_until(lambda: kodi.focused(51))
+            kodi.call("Input.Right")
             kodi.wait_until(lambda: kodi.focused(21))
             kodi.navigate("Right", lambda: kodi.focused(50))
             assert kodi.label("Control.GetLabel(50)").startswith("Unsave Show")
@@ -2282,7 +2300,9 @@ def catalog_check(userdata, port):
             kodi.request("Input.Select")
             kodi.wait_until(lambda: kodi.label("Container(20).ListItem.Label") == "1. Arrival")
             assert kodi.label("Control.GetLabel(15)") == "Catalog Show - Season 1"
+            kodi.wait_until(lambda: kodi.visible(51))
             kodi.call("Input.Up")
+            kodi.wait_until(lambda: kodi.focused(51))
             kodi.navigate("Right", lambda: kodi.focused(50))
             assert kodi.label("Control.GetLabel(50)").startswith("Save Show")
             select(10000)
@@ -2295,6 +2315,7 @@ def catalog_check(userdata, port):
                 assert "season.jpg" in kodi.label("Container(20).ListItem.Art(poster)")
                 assert f"still{index + 1}.jpg" in kodi.label("Container(20).ListItem.Art(thumb)")
                 select(12003)
+                assert not kodi.visible(11)  # No season trailer in episode details.
                 kodi.navigate("Right", lambda: kodi.focused(16))
                 if index == 0:
                     assert kodi.label("Control.GetLabel(16)").startswith("Unsave Show")
@@ -2539,7 +2560,36 @@ def watch_status_check(userdata, port):
         def connect_media(kind, tmdb_id):
             path = root / "index" / f"{kind}-tmdb-{tmdb_id}.json"
             entry = json.loads(path.read_text(encoding="utf-8"))
-            write_json(path, dict(entry, local=[str(media)]))
+            copy = {"path": str(media), "folders": [str(media.parent) + "/"]}
+            write_json(path, dict(entry, local=[copy]))
+
+        def trailer_check():
+            # The first candidate is broken. A late callback must not interrupt its replacement.
+            media.with_name("Watch Fixture-trailer.mkv").touch()
+            trailer = media.with_name("Watch Fixture-trailer.mp4")
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                            "-i", "color=blue:size=240x136:rate=10", "-t", "5", "-c:v", "mpeg4",
+                            "-g", "10", str(trailer)], check=True)
+            details(24, movie["title"])
+            before = records("Movies")
+            kodi.call("Playlist.Add", playlistid=1, item={"file": str(media)})
+            for ended in (False, True):
+                kodi.wait_until(lambda: kodi.visible(11))
+                focus(11, "Right")
+                kodi.request("Input.Select")
+                player = kodi.start()
+                kodi.wait_until(lambda: kodi.window() == 12005)
+                assert player == 1 and kodi.width(player) == 240
+                if not ended:
+                    kodi.call("Player.PlayPause", playerid=player, play=False)
+                    kodi.request("Input.Back")
+                assert kodi.wait_for("Player.OnStop")["end"] is ended
+                kodi.wait_until(lambda: kodi.window() == 12003)
+                assert not kodi.call("Player.GetActivePlayers")
+                assert records("Movies") == before
+                assert kodi.call("Playlist.GetProperties", playlistid=1, properties=["size"])["size"] == 1
+            kodi.call("Playlist.Clear", playlistid=1)
+            print("Trailer: failed local fallback, paused Back, completion, details, history and queue")
 
         def update(kind, tmdb_id, seconds, hour):
             db_id = records(kind + "s")[tmdb_id][kind.lower() + "id"]
@@ -2556,6 +2606,8 @@ def watch_status_check(userdata, port):
             focus(24)
             details(24, movie["title"])
             connect_media("movie", movie["id"])
+            back(lambda: kodi.focused(24))
+            trailer_check()
             item_action(16, 12003)
             back(lambda: kodi.focused(24))
             focus(25)
