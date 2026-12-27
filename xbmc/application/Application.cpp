@@ -174,6 +174,7 @@
 #include <cmath>
 #include <memory>
 #include <mutex>
+#include <set>
 
 //TODO: XInitThreads
 #ifdef HAVE_X11
@@ -2487,13 +2488,6 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   attempt->preferences.preferredAudio = PreferredAudio(
       attempt->entry, CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
                           "appliance.animelanguage") == "sub");
-  const auto now = PlaybackClock::now();
-  if (const auto* stop = m_applianceHistory->RecentStop(profileId, title.key, now))
-  {
-    attempt->preferences.skipped.insert(stop->file);
-    if (stop->position > 0)
-      attempt->resumeOffset = stop->position;
-  }
   attempt->preferred = LastWorkingFile(title);
   attempt->localFiles = LocalFiles(attempt->entry, title);
   attempt->local = attempt->Rank(attempt->localFiles);
@@ -2509,15 +2503,6 @@ void CApplication::CancelAppliancePlayback()
     auto attempt = std::move(m_appliancePlayback);
     if (attempt->lookup)
       *attempt->lookup = true;
-  }
-}
-
-void CApplication::ClearApplianceStops(int profileId, const std::set<std::string>& titles)
-{
-  if (m_applianceHistory)
-  {
-    for (const auto& title : titles)
-      m_applianceHistory->Started(profileId, title);
   }
 }
 
@@ -2653,6 +2638,8 @@ bool CApplication::OpenApplianceSource(const std::string& path)
   item.SetMimeType(mime.empty() ? "application/octet-stream" : mime);
   item.SetProperty(KODI::APPLIANCE::SOURCE_TOKEN, m_applianceSourceToken);
   item.SetProperty("ApplianceSource", m_appliancePlayback->sourceLabel);
+  item.SetProperty("AppliancePick",
+                   static_cast<uint64_t>(m_appliancePlayback->preferences.skipped.size()) + 1);
   item.SetProperty(PREFERRED_AUDIO, m_appliancePlayback->preferences.preferredAudio);
   return PlayFileInternal(std::move(item), "VideoPlayer", false);
 }
@@ -2811,7 +2798,6 @@ void CApplication::ShowApplianceExhaustion()
   attempt->failedRoutes.clear();
   if (selected == 0)
   {
-    m_applianceHistory->Started(attempt->profileId, attempt->context.key);
     attempt->discovered = false;
     attempt->offer.reset();
     attempt->providerIssue = ProviderIssue::NoIssue;
@@ -2901,7 +2887,6 @@ void CApplication::AcceptApplianceSource()
   attempt->budget.deadline = PlaybackClock::time_point::max();
   m_closedAppliancePosition = 0;
   m_acceptedApplianceSource = m_applianceSourceToken;
-  m_applianceHistory->Started(attempt->profileId, attempt->context.key);
   const auto working = StableFileKey(attempt->opening);
   if (working != attempt->preferred)
   {
@@ -3309,7 +3294,6 @@ void CApplication::StopPlaying(bool explicitStop)
     FinishTrailer(false, explicitStop);
     return;
   }
-  using namespace KODI::APPLIANCE;
   const auto attempt = m_appliancePlayback;
   const auto appPlayer = GetComponent<CApplicationPlayer>();
   // Stop, the OSD and leaving fullscreen all come through here. A stopped
@@ -3323,9 +3307,6 @@ void CApplication::StopPlaying(bool explicitStop)
     playlists.ClearPlaylist(PLAYLIST::TYPE_VIDEO);
   }
 
-  std::optional<PlaybackHistory::Stop> stop;
-  if (explicitStop && attempt && attempt->avStarted && appPlayer->IsPlaying())
-    stop = PlaybackHistory::Stop{PlaybackClock::now(), attempt->opening, appPlayer->GetTime()};
   CancelAppliancePlayback();
   CGUIComponent *gui = CServiceBroker::GetGUI();
 
@@ -3334,15 +3315,7 @@ void CApplication::StopPlaying(bool explicitStop)
     int iWin = gui->GetWindowManager().GetActiveWindow();
     const bool playing = appPlayer->IsPlaying();
     if (attempt)
-    {
-      const auto position = CloseApplianceSource();
-      if (stop)
-      {
-        if (position > 0)
-          stop->position = position;
-        m_applianceHistory->Stopped(attempt->profileId, attempt->context.key, std::move(*stop));
-      }
-    }
+      CloseApplianceSource();
     if (playing)
     {
       if (!attempt)

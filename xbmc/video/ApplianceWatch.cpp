@@ -12,7 +12,6 @@
 #include "GUIUserMessages.h"
 #include "ServiceBroker.h"
 #include "Util.h"
-#include "application/Application.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogOK.h"
 #include "filesystem/SpecialProtocol.h"
@@ -199,21 +198,16 @@ bool ApplyChange(const CFileItem& item,
                  WatchScope scope,
                  bool watched,
                  const CVariant& series,
-                 const std::vector<CVariant>& episodes,
-                 std::set<std::string>& keys)
+                 const std::vector<CVariant>& episodes)
 {
   CVideoDatabase database;
   if (!database.Open())
     return false;
 
   if (scope.showId == 0)
-  {
-    const auto title = GetTitle(item);
-    if (!title.key.empty())
-      keys.insert(title.key);
     return database.SetApplianceWatched(item, watched);
-  }
 
+  std::set<std::string> keys;
   std::set<int> files;
   CFileItemList indexed;
   if (!ReadGroupEpisodes(database, scope, indexed))
@@ -444,11 +438,10 @@ bool ChangeWatched(const CFileItem& item, WatchScope scope, bool watched)
   }
 
   bool changed = false;
-  std::set<std::string> keys;
   if (profiles->GetCurrentProfileId() == profile && profiles->GetCurrentProfile().canWriteDatabases())
   {
     WatchTask apply([&](const std::atomic_bool&)
-                    { changed = ApplyChange(item, scope, watched, series, episodes, keys); });
+                    { changed = ApplyChange(item, scope, watched, series, episodes); });
     CGUIDialogBusy::Wait(&apply, 150, false);
   }
   if (!changed)
@@ -456,7 +449,6 @@ bool ChangeWatched(const CFileItem& item, WatchScope scope, bool watched)
     CGUIDialogOK::ShowAndGetInput(CVariant{watched ? 16103 : 42180}, CVariant{42182});
     return false;
   }
-  g_application.ClearApplianceStops(profile, keys);
   CUtil::DeleteVideoDatabaseDirectoryCache();
   CGUIMessage update(GUI_MSG_NOTIFY_ALL, 0, 0, GUI_MSG_UPDATE);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(update);

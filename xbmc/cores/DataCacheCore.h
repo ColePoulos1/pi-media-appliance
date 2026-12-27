@@ -69,6 +69,9 @@ public:
   int GetAudioBitsPerSample();
 
   // content info
+  void SetInputBytes(int64_t bytes) { m_inputBytes = bytes; }
+  int64_t GetInputBytes() const { return m_inputBytes; }
+
 
   /*!
    * @brief Set the EDL edit list to cache.
@@ -196,6 +199,7 @@ public:
   int64_t GetMaxTime();
 
 protected:
+  std::atomic<int64_t> m_inputBytes{0};
   std::atomic_bool m_hasAVInfoChanges = false;
 
   CCriticalSection m_videoPlayerSection;

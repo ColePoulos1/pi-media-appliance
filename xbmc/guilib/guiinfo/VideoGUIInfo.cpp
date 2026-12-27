@@ -35,6 +35,7 @@
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/log.h"
+#include "video/AppliancePlayback.h"
 #include "video/VideoInfoTag.h"
 #include "video/VideoManagerTypes.h"
 #include "video/VideoThumbLoader.h"
@@ -112,6 +113,9 @@ bool CVideoGUIInfo::GetLabel(std::string& value, const CFileItem *item, int cont
           (url.GetProtocol().empty() && CURL::IsFullPath(item->GetPath())))
         value = "Local - " + URIUtils::GetFileName(url.GetFileName());
     }
+    if (!value.empty())
+      value += KODI::APPLIANCE::SourceDetails(CServiceBroker::GetDataCacheCore().GetInputBytes(),
+                                              item->GetProperty("AppliancePick").asUnsignedInteger());
     return true;
   }
 

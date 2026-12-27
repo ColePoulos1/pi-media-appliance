@@ -55,13 +55,12 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 | First Play | Check the local tier first. If no eligible local file starts, discover or reuse remote candidates, rank them, and resolve one at a time. |
 | File open, link resolution, or playback startup fails | Advance automatically. A temporary provider failure applies to the affected route or provider. A dead route can still have a working alternate for the same file. |
 | Playback fails midstream | Retain the bookmark and try the next eligible source. Cap attempts and time spent retrying, including any fresh search. |
-| Viewer selects **Try Another Source** | Keep the bookmark, skip all known routes to the current file for this attempt, and play the next distinct file. Local alternatives still precede remote ones. |
-| Viewer presses **Stop** or leaves the player | Stop immediately and record the last file and stop time. Stop alone never starts a replacement. |
-| Viewer quickly presses Play again on the same movie or episode | Treat it as a request for another distinct file. Keep the bookmark and apply current playback preferences. Two minutes is a provisional window to validate in real use. |
-| Viewer returns later | Restore the bookmark. Use the last working eligible file first within its tier, subject to any changed settings. An eligible downloaded copy still precedes a previously used remote source. |
-| Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. Show skipped files again for manual selection and clear skips on explicit Retry, retaining the title bookmark, eligibility filters and route cooldowns. Offer [explicit TorBox caching](providers.md#retrieval-and-caching) for eligible misses. Verify and rank the completed file before playing it. |
+| Viewer selects **Try Another Source** | Keep the bookmark, skip all known routes to the current file for this attempt, and play the next distinct file. Local alternatives still precede remote ones. Advance the displayed pick once per request, regardless of automatic failures. |
+| Viewer presses **Stop** or leaves the player | Stop immediately. Preserve normal title bookmarks and never skip a file because playback stopped. |
+| Viewer plays the same title again, even immediately | Start at 1st Pick. Honor the requested start or resume position. Use the last working eligible file first within its tier, subject to any changed settings. An eligible downloaded copy still precedes a previously used remote source. |
+| Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. Show skipped files again for manual selection and reset skips and the pick number on explicit Retry, retaining the title bookmark, eligibility filters and route cooldowns. Offer [explicit TorBox caching](providers.md#retrieval-and-caching) for eligible misses. Verify and rank the completed file before playing it. |
 
-Keep attempt state per viewer and title or episode. Tie player callbacks to the attempt that started them so a stale error or repeated click cannot advance a newer queue. Keep transient failures on a short cooldown and scope ordinary skips to the current session. A brief exit can signal a request for another file without becoming a permanent blacklist or a training label.
+Keep attempt state per viewer and title or episode. Tie player callbacks to the attempt that started them so a stale error or repeated click cannot advance a newer queue. Keep transient failures on a short cooldown and scope viewer skips to the current playback attempt.
 
 ## Acceptance examples
 
@@ -74,6 +73,6 @@ Keep attempt state per viewer and title or episode. Tie player callbacks to the 
 | A 45-minute episode is 1.8 GB inside a 40 GB pack | Score 40 MB/min using the individual file. If only the pack total is known, mark the episode size uncertain. |
 | Dual-audio anime with Prefer Sub and Always Enable Subtitles off | Start with original Japanese or Chinese audio and full English subtitles. Switching subtitles off in the OSD does not change the next episode. |
 | A file is listed by two scrapers and the viewer skips it | Both entries are treated as the same file. The next distinct eligible file plays. |
-| The viewer stops, clicks the same title shortly afterward, and later comes back to continue | Stop leaves playback stopped. The quick reclick advances to another file. The later return honors the bookmark and local-first priority. |
+| The viewer stops, clicks the same title shortly afterward, and later comes back to continue | Stop leaves playback stopped. Both plays use normal local-first priority and honor the requested start or resume position. |
 
 See the [engineering handoff](handoff.md) for test commands and hardware checks.

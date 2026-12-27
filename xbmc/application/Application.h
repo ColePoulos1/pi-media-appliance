@@ -26,7 +26,6 @@
 #include <chrono>
 #include <deque>
 #include <memory>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -141,7 +140,6 @@ public:
   bool CanTryAnotherApplianceSource() const;
   void TryAnotherApplianceSource();
   void StartTrailer(std::shared_ptr<KODI::APPLIANCE::TrailerPlayback> trailer);
-  void ClearApplianceStops(int profileId, const std::set<std::string>& titles);
   void Restart(bool bSamePosition = true);
   void DelayedPlayerRestart();
   void CheckDelayedPlayerRestart();

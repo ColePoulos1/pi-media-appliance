@@ -71,6 +71,34 @@
 
 namespace KODI::APPLIANCE
 {
+std::string SourceDetails(int64_t bytes, uint64_t pick)
+{
+  std::string details;
+  if (bytes > 0)
+    details = bytes < 5'000'000 ? " (<0.01 GB)" : StringUtils::Format(" ({:.2f} GB)", bytes / 1e9);
+  if (pick)
+  {
+    const char* suffix = "th";
+    if (pick % 100 < 11 || pick % 100 > 13)
+    {
+      switch (pick % 10)
+      {
+        case 1:
+          suffix = "st";
+          break;
+        case 2:
+          suffix = "nd";
+          break;
+        case 3:
+          suffix = "rd";
+          break;
+      }
+    }
+    details += StringUtils::Format(" ({}{} Pick)", pick, suffix);
+  }
+  return details;
+}
+
 namespace
 {
 constexpr char ROOT[] = "special://profile/appliance/";
@@ -763,28 +791,6 @@ void RetryBudget::Start(PlaybackClock::time_point now)
 bool RetryBudget::CanTry(PlaybackClock::time_point now) const
 {
   return attempts < MAX_SOURCE_ATTEMPTS && now < deadline;
-}
-
-void PlaybackHistory::Stopped(int profile, const std::string& title, Stop stop)
-{
-  for (auto it = m_stops.begin(); it != m_stops.end();)
-    it = stop.time >= it->second.time + QUICK_REPLAY_WINDOW ? m_stops.erase(it) : std::next(it);
-  m_stops[{profile, title}] = std::move(stop);
-}
-
-void PlaybackHistory::Started(int profile, const std::string& title)
-{
-  m_stops.erase({profile, title});
-}
-
-const PlaybackHistory::Stop* PlaybackHistory::RecentStop(int profile,
-                                                        const std::string& title,
-                                                        PlaybackClock::time_point now)
-{
-  const auto stop = m_stops.find({profile, title});
-  if (stop != m_stops.end() && now < stop->second.time + QUICK_REPLAY_WINDOW)
-    return &stop->second;
-  return nullptr;
 }
 
 void PlaybackHistory::CoolRoute(int profile, const ResolverRoute& route, PlaybackClock::time_point now)

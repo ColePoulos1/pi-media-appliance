@@ -29,6 +29,7 @@
 				<aligny>center</aligny>
 				<width>1000</width>
 				<height>50</height>
+				<font>font14</font>
 				<label>$VAR[OSDHelpTextVar]</label>
 				<shadowcolor>black</shadowcolor>
 			</control>
@@ -44,9 +45,9 @@
 					<orientation>horizontal</orientation>
 					<onup>87</onup>
 					<ondown>Dialog.Close(VideoOSD)</ondown>
-					<onleft>70048</onleft>
+					<onleft>70057</onleft>
 					<onright condition="!String.IsEmpty(Window.Property(ApplianceSource))">70049</onright>
-					<onright condition="String.IsEmpty(Window.Property(ApplianceSource))">804</onright>
+					<onright condition="String.IsEmpty(Window.Property(ApplianceSource))">70046</onright>
 					<control type="radiobutton" id="600">
 						<include content="OSDButton">
 							<param name="texture" value="osd/fullscreen/buttons/previous.png"/>
@@ -143,75 +144,29 @@
 					<ondown>Dialog.Close(VideoOSD)</ondown>
 					<onleft>608</onleft>
 					<onright>600</onright>
-					<control type="button" id="70049">
-						<width>340</width>
-						<height>76</height>
-						<align>center</align>
-						<aligny>center</aligny>
-						<include>ApplianceButton</include>
-						<label>42020</label>
+					<control type="radiobutton" id="70049">
+						<include content="OSDButton">
+							<param name="texture" value="osd/fullscreen/buttons/another-source.png"/>
+						</include>
 						<visible>!String.IsEmpty(Window.Property(ApplianceSource))</visible>
-					</control>
-					<control type="radiobutton" id="804">
-						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/home.png"/>
-						</include>
-						<onclick>PlayerControl(ShowVideoMenu)</onclick>
-						<visible>VideoPlayer.HasMenu</visible>
-					</control>
-					<control type="radiobutton" id="70040">
-						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/channels.png"/>
-						</include>
-						<onclick>Dialog.Close(VideoOSD)</onclick>
-						<onclick>ActivateWindow(PVROSDChannels)</onclick>
-						<visible>VideoPlayer.Content(livetv)</visible>
-					</control>
-					<control type="radiobutton" id="70041">
-						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/guide.png"/>
-						</include>
-						<onclick>Dialog.Close(VideoOSD)</onclick>
-						<onclick>ActivateWindow(pvrchannelguide)</onclick>
-						<visible>VideoPlayer.Content(livetv) + VideoPlayer.HasEPG</visible>
-					</control>
-					<control type="radiobutton" id="70043">
-						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/information.png"/>
-						</include>
-						<onclick>Info</onclick>
-					</control>
-					<control type="radiobutton" id="70045">
-						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/teletext.png"/>
-						</include>
-						<onclick>Dialog.Close(VideoOSD)</onclick>
-						<onclick>ActivateWindow(Teletext)</onclick>
-						<visible>VideoPlayer.HasTeletext</visible>
 					</control>
 					<control type="radiobutton" id="70046">
 						<include content="OSDButton">
 							<param name="texture" value="osd/fullscreen/buttons/settings-subtitle.png"/>
 						</include>
 						<onclick>ActivateWindow(osdsubtitlesettings)</onclick>
-						<visible>!VideoPlayer.Content(LiveTV) | VideoPlayer.HasSubtitles</visible>
 					</control>
-					<control type="radiobutton" id="70047">
+					<control type="radiobutton" id="70056">
 						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/stereoscopic.png"/>
+							<param name="texture" value="osd/fullscreen/buttons/audio.png"/>
 						</include>
-						<visible>VideoPlayer.IsStereoscopic</visible>
-						<onclick>SetProperty(settingslist_content,3d,home)</onclick>
-						<onclick>SetProperty(settingslist_header,$LOCALIZE[36501],home)</onclick>
-						<onclick>ActivateWindow(1101)</onclick>
+						<onclick>ActivateWindow(osdaudiosettings)</onclick>
 					</control>
-					<control type="radiobutton" id="70048">
+					<control type="radiobutton" id="70057">
 						<include content="OSDButton">
-							<param name="texture" value="osd/fullscreen/buttons/settings.png"/>
+							<param name="texture" value="osd/fullscreen/buttons/video.png"/>
 						</include>
-						<onclick>SetProperty(settingslist_content,osd,home)</onclick>
-						<onclick>SetProperty(settingslist_header,$LOCALIZE[5],home)</onclick>
-						<onclick>ActivateWindow(1101)</onclick>
+						<onclick>ActivateWindow(osdvideosettings)</onclick>
 					</control>
 				</control>
 			</control>

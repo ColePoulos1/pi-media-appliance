@@ -28,7 +28,6 @@
 #include "threads/SingleLock.h"
 #include "utils/StringUtils.h"
 #include "video/ViewModeSettings.h"
-#include "video/dialogs/GUIDialogFullScreenInfo.h"
 #include "video/dialogs/GUIDialogSubtitleSettings.h"
 #include "windowing/WinSystem.h"
 
@@ -131,16 +130,8 @@ bool CGUIWindowFullScreen::OnAction(const CAction &action)
     break;
 
   case ACTION_SHOW_INFO:
-    {
-      CGUIDialogFullScreenInfo* pDialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogFullScreenInfo>(WINDOW_DIALOG_FULLSCREEN_INFO);
-      if (pDialog)
-      {
-        CFileItem item(g_application.CurrentFileItem());
-        pDialog->Open();
-        return true;
-      }
-      break;
-    }
+    // Consume the remote shortcut so the global Info overlay stays closed during video.
+    return true;
 
   case ACTION_ASPECT_RATIO:
     { // toggle the aspect ratio mode (only if the info is onscreen)

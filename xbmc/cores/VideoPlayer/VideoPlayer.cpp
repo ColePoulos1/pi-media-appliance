@@ -864,6 +864,7 @@ bool CVideoPlayer::OpenDemuxStream()
   m_processInfo->SetStateRealtime(false);
 
   int64_t len = m_pInputStream->GetLength();
+  CServiceBroker::GetDataCacheCore().SetInputBytes(len);
   int64_t tim = m_pDemuxer->GetStreamLength();
   if (len > 0 && tim > 0)
     m_pInputStream->SetReadRate(static_cast<uint32_t>(len * 1000 / tim));

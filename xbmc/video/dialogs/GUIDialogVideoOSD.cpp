@@ -56,6 +56,9 @@ void CGUIDialogVideoOSD::FrameMove()
 
 bool CGUIDialogVideoOSD::OnAction(const CAction &action)
 {
+  if (action.GetID() == ACTION_SHOW_INFO)
+    return true;
+
   if (action.GetID() == ACTION_SHOW_OSD)
   {
     Close();

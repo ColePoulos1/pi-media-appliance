@@ -563,6 +563,7 @@ def recovery_check(userdata, port, phase):
                     player_id = kodi.replacement(35)
                     position = kodi.position(player_id)
                     assert 14 <= position <= 26, position
+                    assert kodi.label("VideoPlayer.ApplianceSource").endswith("(1st Pick)")
                     assert provider.resolved_routes == [(11, 4), (20, 4)], provider.resolved_routes
                     kodi.request("Input.Back")
                     assert kodi.wait_for("Player.OnStop")["end"] is False
@@ -570,7 +571,7 @@ def recovery_check(userdata, port, phase):
                     print(f"Hard HTTP read failure resumed a distinct file at {position}s.")
                     return
 
-                # Exercise OSD and quick replay on a separate title with its own bookmark.
+                # Exercise explicit picks and immediate replay on a separate title with its own bookmark.
                 provider.mode = "clean"
                 provider.resolved_routes.clear()
                 alternate = library / "episode-tmdb-900000012.s01e02.mkv"
@@ -582,31 +583,35 @@ def recovery_check(userdata, port, phase):
                 index["episode:tmdb:900000012"] = dict(entry, local=[str(local), str(media)])
                 write_json(root / "index.json", index)
                 player_id = kodi.play(alternate)
-                assert kodi.label("VideoPlayer.ApplianceSource") == "Local - local.mkv"
+                assert kodi.label("VideoPlayer.ApplianceSource") == "Local - local.mkv (<0.01 GB) (1st Pick)"
                 assert kodi.width(player_id) == 160
                 kodi.seek(player_id, 14)
                 player_id = kodi.try_another()
+                assert kodi.label("VideoPlayer.ApplianceSource") == "Local - test.mp4 (<0.01 GB) (2nd Pick)"
                 assert kodi.width(player_id) == 240
                 assert abs(kodi.position(player_id) - 14) <= 2
                 assert not provider.resolved_routes
                 player_id = kodi.try_another()
-                assert kodi.label("VideoPlayer.ApplianceSource") == "TorBox - Pilot.Show.S01.1080p.WEB-DL"
+                assert kodi.label("VideoPlayer.ApplianceSource") == (
+                    "TorBox - Pilot.Show.S01.1080p.WEB-DL (<0.01 GB) (3rd Pick)")
                 assert provider.resolved_routes == [(11, 4)], provider.resolved_routes
                 player_id = kodi.try_another()
+                assert kodi.label("VideoPlayer.ApplianceSource").endswith("(4th Pick)")
                 assert provider.resolved_routes == [(11, 4), (20, 4)], provider.resolved_routes
                 kodi.wait_until(lambda: kodi.window() == 12005)
                 kodi.request("Input.Home")
                 assert kodi.wait_for("Player.OnStop")["end"] is False
                 kodi.wait_until(lambda: not kodi.call("Player.GetActivePlayers"))
-                player_id = kodi.play(alternate)
+                player_id = kodi.play(alternate, resume=True)
                 assert kodi.width(player_id) == 160
                 assert abs(kodi.position(player_id) - 14) <= 3
                 kodi.stop(player_id)
-                player_id = kodi.play(alternate)
-                assert kodi.width(player_id) == 240
+                player_id = kodi.play(alternate, resume=True)
+                assert kodi.width(player_id) == 160
+                assert kodi.label("VideoPlayer.ApplianceSource").endswith("(1st Pick)")
                 assert abs(kodi.position(player_id) - 14) <= 3
                 kodi.stop(player_id)
-                print("OSD replaced local and remote sources. Quick Play skipped the stopped file.")
+                print("OSD replaced local and remote sources. Immediate replay kept the stopped file.")
 
                 capped = library / "episode-tmdb-900000013.s01e02.mkv"
                 capped.touch()
@@ -651,8 +656,14 @@ def recovery_check(userdata, port, phase):
                 kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
                 assert "skipped" in kodi.label()
                 kodi.request("Input.Select")
-                player_id = kodi.start()
+                kodi.start()
+                # Retry can announce AV start with no playlist ID. Query the active video player.
+                kodi.wait_until(lambda: kodi.window() == 12005 and kodi.call("Player.GetActivePlayers"))
+                active, = kodi.call("Player.GetActivePlayers")
+                assert active["type"] == "video"
+                player_id = active["playerid"]
                 assert abs(kodi.position(player_id) - 12) <= 3
+                assert kodi.label("VideoPlayer.ApplianceSource").endswith("(1st Pick)")
                 kodi.stop(player_id)
                 print("Retry recovered the only skipped local file and kept its bookmark.")
 
@@ -685,8 +696,11 @@ def recovery_check(userdata, port, phase):
 def check_video_osd(kodi, player):
     kodi.wait_until(lambda: kodi.window() == 12005)
     kodi.call("Player.PlayPause", playerid=player, play=False)
+    kodi.call("Input.ExecuteAction", action="info")
     kodi.call("Input.Up")
     kodi.wait_until(lambda: kodi.window() == 12901 and kodi.focused(602))
+    kodi.call("Input.ExecuteAction", action="info")
+    assert not kodi.call("XBMC.GetInfoBooleans", booleans=["Player.ShowInfo"])["Player.ShowInfo"]
     assert not kodi.visible(70049)
     kodi.call("Input.Up")
     kodi.wait_until(lambda: kodi.focused(87))
@@ -706,23 +720,15 @@ def check_video_osd(kodi, player):
     kodi.wait_until(lambda: kodi.window() == 12005)
 
     kodi.call("Input.Up")
-    kodi.navigate("Left", lambda: kodi.focused(70048))
-    assert not kodi.visible(70044)
-    kodi.call("Input.Select")
-    kodi.wait_until(lambda: kodi.focused(11111))
-    for window, control in ((10124, 11111), (10159, 11106), (10123, 11102)):
-        kodi.navigate("Down", lambda: kodi.focused(control))
+    kodi.navigate("Left", lambda: kodi.focused(70057))
+    assert not kodi.visible(70043) and not kodi.visible(70048)
+    for window, control in ((10123, 70057), (10124, 70056), (10159, 70046)):
+        kodi.navigate("Left", lambda: kodi.focused(control))
         kodi.call("Input.Select")
         kodi.wait_until(lambda: kodi.window() == window)
         assert not kodi.visible(29)  # No standalone Close action in live playback settings.
         kodi.call("Input.Back")
-        kodi.wait_until(lambda: kodi.window() == 11101 and kodi.focused(control))
-    kodi.call("Input.Up")
-    kodi.wait_until(lambda: kodi.focused(11106))
-    kodi.call("Input.Up")
-    kodi.wait_until(lambda: kodi.focused(11111))
-    kodi.call("Input.Back")
-    kodi.wait_until(lambda: kodi.window() == 12901)
+        kodi.wait_until(lambda: kodi.window() == 12901 and kodi.focused(control))
     kodi.call("Input.Down")
     kodi.wait_until(lambda: kodi.window() == 12005)
     kodi.call("Input.Down")
@@ -843,7 +849,7 @@ def library_check(userdata, port, phase):
 
             kodi.wait_until(at_bookmark, timeout=3)
             kodi.seek(player, seek_to)
-            # A title switch saves progress without arming the quick replay window for this title.
+            # A title switch saves progress for the outgoing title.
             kodi.stop(kodi.play(media))
             kodi.wait_until(lambda: abs(bookmark(anchor) - seek_to) <= 2)
 
@@ -2839,7 +2845,7 @@ def watch_status_check(userdata, port):
             assert reset_movie["playcount"] == 0 and not reset_movie["lastplayed"]
             assert len(kodi.call("Favourites.GetFavourites")["favourites"]) == 2
 
-            # Reset a just-stopped title before Kodi's quick-replay window expires.
+            # Reset a just-stopped title and verify the next play starts at the beginning.
             select(12003)
             kodi.request("Input.Select")
             player = kodi.start()

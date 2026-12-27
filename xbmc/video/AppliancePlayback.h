@@ -29,6 +29,8 @@ namespace KODI::APPLIANCE
 inline constexpr char SOURCE_TOKEN[] = "appliance.sourceToken";
 inline constexpr char PREFERRED_AUDIO[] = "appliance.preferredAudio";
 
+std::string SourceDetails(int64_t bytes, uint64_t pick);
+
 struct Title
 {
   std::string path;
@@ -109,7 +111,6 @@ struct ResolverRoute
 using PlaybackClock = std::chrono::steady_clock;
 
 // Provisional pilot limits. The time budget starts with failure or intentional recovery.
-inline constexpr auto QUICK_REPLAY_WINDOW = std::chrono::minutes{2};
 inline constexpr auto ROUTE_COOLDOWN = std::chrono::seconds{5};
 inline constexpr auto RETRY_TIME = std::chrono::seconds{30};
 inline constexpr unsigned int MAX_SOURCE_ATTEMPTS = 16;
@@ -126,21 +127,10 @@ struct RetryBudget
 class PlaybackHistory
 {
 public:
-  struct Stop
-  {
-    PlaybackClock::time_point time;
-    FileIdentity file;
-    int64_t position;
-  };
-
-  void Stopped(int profile, const std::string& title, Stop stop);
-  void Started(int profile, const std::string& title);
-  const Stop* RecentStop(int profile, const std::string& title, PlaybackClock::time_point now);
   void CoolRoute(int profile, const ResolverRoute& route, PlaybackClock::time_point now);
   bool RouteCoolingDown(int profile, const ResolverRoute& route, PlaybackClock::time_point now);
 
 private:
-  std::map<std::pair<int, std::string>, Stop> m_stops;
   std::map<std::pair<int, ResolverRoute>, PlaybackClock::time_point> m_cooldowns;
 };
 

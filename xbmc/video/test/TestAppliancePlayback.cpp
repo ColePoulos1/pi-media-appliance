@@ -43,6 +43,18 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
 }
 } // namespace
 
+TEST(TestAppliancePlayback, SourceDetails)
+{
+  EXPECT_EQ(" (4.25 GB) (1st Pick)", SourceDetails(4'250'000'000, 1));
+  EXPECT_EQ(" (<0.01 GB) (2nd Pick)", SourceDetails(1024, 2));
+  EXPECT_EQ(" (3rd Pick)", SourceDetails(-1, 3));
+  EXPECT_EQ(" (11th Pick)", SourceDetails(0, 11));
+  EXPECT_EQ(" (12th Pick)", SourceDetails(0, 12));
+  EXPECT_EQ(" (13th Pick)", SourceDetails(0, 13));
+  EXPECT_EQ(" (21st Pick)", SourceDetails(0, 21));
+  EXPECT_EQ(" (0.50 GB)", SourceDetails(500'000'000, 0));
+}
+
 TEST(TestAppliancePlayback, TrailersPreferOfficialEnglishAndKeepOriginalLanguageFallback)
 {
   CVariant videos;
@@ -364,28 +376,16 @@ TEST(TestAppliancePlayback, BoundsRecoveryByAttemptsAndMonotonicTime)
   EXPECT_FALSE(budget.CanTry(failed));
 }
 
-TEST(TestAppliancePlayback, ScopesQuickReplayAndCooldown)
+TEST(TestAppliancePlayback, ScopesCooldownByProfileAndRoute)
 {
-  const PlaybackClock::time_point stopped{};
+  const PlaybackClock::time_point failed{};
   PlaybackHistory history;
-  const FileIdentity file{Tier::Local, {}, "synthetic.mkv"};
-  history.Stopped(1, "movie", {stopped, file, 15000});
-  const auto* recent = history.RecentStop(1, "movie", stopped + QUICK_REPLAY_WINDOW - 1ms);
-  ASSERT_NE(recent, nullptr);
-  EXPECT_EQ(recent->file.member, file.member);
-  EXPECT_EQ(recent->position, 15000);
-  EXPECT_EQ(history.RecentStop(1, "movie", stopped + QUICK_REPLAY_WINDOW), nullptr);
-  EXPECT_EQ(history.RecentStop(1, "episode", stopped), nullptr);
-  EXPECT_EQ(history.RecentStop(2, "movie", stopped), nullptr);
-  history.Started(1, "movie");
-  EXPECT_EQ(history.RecentStop(1, "movie", stopped), nullptr);
-
   const ResolverRoute route{"torbox", "11", "4"};
-  history.CoolRoute(1, route, stopped);
-  EXPECT_TRUE(history.RouteCoolingDown(1, route, stopped + ROUTE_COOLDOWN - 1ms));
-  EXPECT_FALSE(history.RouteCoolingDown(1, route, stopped + ROUTE_COOLDOWN));
-  EXPECT_FALSE(history.RouteCoolingDown(2, route, stopped));
-  EXPECT_FALSE(history.RouteCoolingDown(1, {"torbox", "11", "7"}, stopped));
+  history.CoolRoute(1, route, failed);
+  EXPECT_TRUE(history.RouteCoolingDown(1, route, failed + ROUTE_COOLDOWN - 1ms));
+  EXPECT_FALSE(history.RouteCoolingDown(1, route, failed + ROUTE_COOLDOWN));
+  EXPECT_FALSE(history.RouteCoolingDown(2, route, failed));
+  EXPECT_FALSE(history.RouteCoolingDown(1, {"torbox", "11", "7"}, failed));
 }
 
 TEST(TestAppliancePlayback, PrefersLastWorkingFileOnlyAfterEligibility)

@@ -54,6 +54,7 @@ void CDataCacheCore::Reset()
     std::unique_lock<CCriticalSection> lock(m_contentSection);
     m_contentInfo.Reset();
   }
+  m_inputBytes = 0;
   m_timeInfo = {};
 }
 
