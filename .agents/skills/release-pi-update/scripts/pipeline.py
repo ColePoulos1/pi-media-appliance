@@ -165,7 +165,7 @@ def main():
                     previous["phase"].startswith("blocked-"), "Resume the unfinished request")
     release.run("git", "fetch", "origin", "refs/heads/appliance")
     tip = release.run("git", "rev-parse", "FETCH_HEAD")
-    targets = list(release.TARGETS) if args.target == "both" else [args.target]
+    targets = ["pi5", "pi3"] if args.target == "both" else [args.target]
     version, revision, _ = versions.select(tip, args.version, targets)
     if revision != tip:
         release.run("git", "fetch", "origin", revision)

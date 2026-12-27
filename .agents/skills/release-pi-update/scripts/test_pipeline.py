@@ -204,7 +204,7 @@ class GitHub(unittest.TestCase):
             with patch("sys.argv", ["pipeline.py", "start", "--target", "both"]):
                 pipeline.main()
             request = launch.call_args.args[0]
-            self.assertEqual(set(request["targets"]), {"pi3", "pi5"})
+            self.assertEqual(list(request["targets"]), ["pi5", "pi3"])
             self.assertEqual(request["version"], "0.2.0")
             self.tags["0.2.0-pi3"] = "b" * 40
             with patch("sys.argv", ["pipeline.py", "start", "--version", "0.2.0",
