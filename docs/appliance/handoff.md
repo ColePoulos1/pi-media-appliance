@@ -2,6 +2,17 @@
 
 The `appliance` branch is in Pi 5 field testing. The owner has exercised multiple revisions on hardware. A complete run against a named image, TV and audio chain is still open. Start with [the next Pi checks](#pi-5-field-test-and-next-acceptance-run) or use the [desktop fixtures](#desktop-checks) for a focused change.
 
+### Fixed interface and native Connections, 27 December 2026
+
+Revision `89342e4ee09b4f0dc1d6a8b5a11c57a04e7f242c` removes Kodi extension discovery, installation, execution, repository updates, the add-on database and the target Python runtime. Existing Kodi callers use a read-only table for the fixed interface, English, three input layouts and local movie and TV metadata. Sounds and the idle slideshow use native paths. The application keeps its own system updater. The image omits the standalone EEPROM updater. Build and verification tools still use host Python.
+
+- **Desktop** on Ubuntu 24.04 X11 passed `cmake -S /src -B /build` and `ninja -C /build -j7 kodi-x11 kodi-test kodi-send kodi-xrandr`. The [focused tests](#desktop-checks) passed 59 enabled tests. Adding `TestVideoInfoScanner.*:TestURIUtils.*:TestLangCodeExpander.*:TestFileUtils.*:TestMediaSourceSettings.*:TestKeyboardTranslator.*:TestDefaultKeyboardTranslator.*:TestGameClientTopology.*:TestAddonVersion.*` passed all 133 enabled tests, with one disabled. Clean staged installs of components `kodi` and `kodi-bin` contained a single packed texture file, no add-on tree or Python files and no libpython linkage.
+- **Playback** under Xvfb with disposable profiles passed the default loopback case, Home and library first/restart, catalog, SMB folder, remote settings and screensaver scenarios during development. Movie and episode NFO scanning, track selection and resume passed again after removing skin settings persistence. Audio idle activated at 15.3 seconds and stayed active through volume and skip.
+- **Connections** passed the private D-Bus test below, including Wi-Fi power and scan, saved networks, retries, disconnect, forget and cancellation. A temporary Xvfb run with the same synthetic service and a private system bus exercised Setup → Network → Example → Connect, a switch timeout, keyboard submission, the Forget Network confirmation and Back. JSON-RPC introspection returned no `Addons.*` methods.
+- **Pi build checks** applied the image recipe to the pinned LibreELEC archive and replayed all 31 Kodi patches in package, CEC, DRM PRIME and RPi order against the Git archive. Two SIGTERM hunks needed fuzz and were checked in place. The normal package plan went from 259 to 247 tasks. The SSH test plan has 249. Samba cross-configuration passed with `--disable-python`. Reusing the `61ec271ad2a5` Pi 5 Ninja commands with current headers, GCC 13.2, `-O0 -fno-lto -fsyntax-only` and the old Python and web interface defines removed passed 92 changed production units in a sweep, with additional checks of the new network units, native inputs and subsequent UI edits. The image and archive fixtures below passed four and three tests respectively.
+- **Size** from `git ls-tree -rl` totals fell from 82,308,270 bytes at `0f689ec` to 57,575,718 tracked bytes at the implementation revision. Stripped desktop executables measured 60,316,144 bytes for the available 24 December build with Python and 53,058,864 bytes for this build. The desktop baseline predates the parent revision. Neither comparison measures compressed Pi image size or startup time.
+- **Next hardware check** is a fresh Pi 5 image and a named TV. Measure SYSTEM size, boot time and idle CPU. Check CEC navigation, Ethernet, switching between two Wi-Fi networks, wrong and saved passwords, disconnect, confirmed forget, reconnect after reboot, clock defaults, SMB upload and playback. No new image was built or booted in this run.
+
 ### Playback and Home, 26 December 2026
 
 Revision `a0c06be6bb0eec25c82670da76a22192053a7d50` changes the fullscreen transition before queued title retrieval. Fullscreen deinitialization closes modal dialogs, which could cancel the next lookup. Exhaustion now offers previously skipped files and Retry with the existing bookmark. The OSD uses the TorBox torrent name (member filename if missing) or local basename. Home filters movies on generated shelves at seven calendar days after release. Connections offers Connect or Disconnect and confirmed Forget for saved Wi-Fi. The staged image for `61ec271ad2a5` contains the Python LibreELEC Settings service used for Connections, Estuary, local metadata, built-in screensavers, controller definitions, language and sound resources. No benefit from removing add-on infrastructure has been measured.
@@ -67,7 +78,7 @@ build="$HOME/pi-appliance-build"
 cmake -S . -B "$build" -G Ninja -DCORE_PLATFORM_NAME=x11 -DAPP_RENDER_SYSTEM=gl \
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' \
   -DENABLE_LTO=OFF -DENABLE_INTERNAL_FFMPEG=OFF -DENABLE_TESTING=ON
-cmake --build "$build" --target kodi-test kodi-x11 -j5
+cmake --build "$build" --target kodi-test kodi-x11 kodi-send -j5
 (cd "$build" && ./kodi-test --gtest_filter='TestAddonBuilder.*:TestFileFactory.*:TestAirTunesIdentity.*:TestAppliance*.*:TestFile.Read:TestFile.PipeBuffersOnceAndDrainsShortStreams')
 ```
 
@@ -134,6 +145,7 @@ g++ -std=c++17 -Wall -Wextra -Werror -Ixbmc xbmc/network/ApplianceNetwork.cpp \
   -pthread -o "$build/test-network"
 timeout 20 "$build/test-network"
 python3 -B .agents/skills/build-pi-image/scripts/test_verify.py
+python3 -B .agents/skills/build-pi-image/scripts/test_archives.py
 ```
 
 ## Backup and recovery
