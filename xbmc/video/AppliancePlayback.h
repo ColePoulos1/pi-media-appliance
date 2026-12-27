@@ -185,6 +185,7 @@ struct FileCandidate
   std::vector<ResolverRoute> routes;
   std::vector<FileEvidence> evidence;
   std::string localPath{};
+  std::string torrentName{};
 };
 
 struct TitleContext
@@ -269,6 +270,7 @@ bool IsLocalOnly();
 bool IsSetupComplete();
 bool ConfigureTorBox(bool fromSettings = false);
 void ConfigureProwlarr();
+bool ReleasedBy(const std::string& date, const std::string& cutoff);
 bool IsHomeCatalogTitle(const CVariant& row, bool anime);
 void IdentifyUniqueAirDates(CVariant& season);
 CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
@@ -277,7 +279,8 @@ std::vector<std::string> RankTrailerVideos(const CVariant& results,
                                            const std::string& originalLanguage,
                                            bool movie,
                                            int season,
-                                           const std::string& firstAirDate = {});
+                                           const std::string& firstAirDate = {},
+                                           bool seriesFeed = false);
 //! Ordered YouTube IDs. Season -1 selects the movie or show overview. An empty
 //! list means no match, nullopt means the lookup failed or was cancelled.
 std::optional<std::vector<std::string>> QueryTrailers(int tmdbId,

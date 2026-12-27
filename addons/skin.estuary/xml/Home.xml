@@ -159,7 +159,14 @@
 							<width>1724</width>
 							<height>88</height>
 							<label>$INFO[Window.Property(ApplianceTrendingEmpty)]</label>
-							<visible>!String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(28).NumItems,0)</visible>
+							<visible>!String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(28).NumItems,0) + !String.IsEqual(Window.Property(ApplianceRetryFeeds),true)</visible>
+						</control>
+						<control type="button" id="29">
+							<width>650</width>
+							<height>76</height>
+							<include>ApplianceRowButton</include>
+							<label>42256</label>
+							<visible>String.IsEqual(Window.Property(ApplianceRetryFeeds),true)</visible>
 						</control>
 						<include content="ApplianceShelf">
 							<param name="id" value="33" />

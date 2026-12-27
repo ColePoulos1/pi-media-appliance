@@ -2424,6 +2424,7 @@ struct CApplication::AppliancePlayback
   std::optional<KODI::APPLIANCE::PlaybackClock::time_point> openingUntil;
   std::string preferred;
   KODI::APPLIANCE::FileIdentity opening;
+  std::string sourceLabel;
   std::set<KODI::APPLIANCE::FileIdentity> failed;
   std::set<KODI::APPLIANCE::ResolverRoute> failedRoutes;
   std::optional<int64_t> resumeOffset;
@@ -2548,6 +2549,7 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
     FinishTrailer(false, false);
   item.ClearProperty(TRAILER);
   item.ClearProperty(SOURCE_TOKEN);
+  item.ClearProperty("ApplianceSource");
   item.ClearProperty(PREFERRED_AUDIO);
   const Title title = GetTitle(item);
   if (title.key.empty())
@@ -2641,6 +2643,7 @@ void CApplication::TryApplianceSource()
          attempt->CanSearch(PlaybackClock::now()))
   {
     const auto& file = attempt->local[attempt->nextLocal++].file;
+    attempt->sourceLabel = "Local - " + URIUtils::GetFileName(CURL(file.localPath).GetFileName());
     attempt->opening = file.identity;
     m_applianceSourceToken = ++m_applianceSerial;
     ++attempt->budget.attempts;
@@ -2703,6 +2706,10 @@ void CApplication::TryApplianceSource()
     }
     ++attempt->routeResolutions;
     ++attempt->budget.attempts;
+    // Never derive display text from a signed playback URL.
+    attempt->sourceLabel = "TorBox - " + (file.torrentName.empty()
+                                              ? URIUtils::GetFileName(file.identity.member)
+                                              : file.torrentName);
     attempt->opening = file.identity;
     attempt->lookup = lookup;
     attempt->lookupUntil = std::min(attempt->SearchDeadline(), now + RETRY_TIME);
@@ -2744,6 +2751,7 @@ bool CApplication::OpenApplianceSource(const std::string& path)
   const std::string mime = CMime::GetMimeType(URIUtils::GetExtension(path));
   item.SetMimeType(mime.empty() ? "application/octet-stream" : mime);
   item.SetProperty(KODI::APPLIANCE::SOURCE_TOKEN, m_applianceSourceToken);
+  item.SetProperty("ApplianceSource", m_appliancePlayback->sourceLabel);
   item.SetProperty(PREFERRED_AUDIO, m_appliancePlayback->preferences.preferredAudio);
   return PlayFileInternal(std::move(item), "VideoPlayer", false);
 }
@@ -2828,6 +2836,10 @@ void CApplication::ShowApplianceExhaustion()
     CancelAppliancePlayback();
     return;
   }
+  // The automatic search has ended. Make skipped files available to both
+  // manual selection and Retry, retaining the bookmark and route cooldowns.
+  const bool skipped = !attempt->preferences.skipped.empty();
+  attempt->preferences.skipped.clear();
   attempt->ResetQueue();
   dialog->Reset();
   dialog->SetProperty("Retrieving", false);
@@ -2836,7 +2848,7 @@ void CApplication::ShowApplianceExhaustion()
   if (!heading)
     heading = attempt->budget.CanTry(PlaybackClock::now()) ? 42021 : 42022;
   dialog->SetHeading(CVariant{heading});
-  dialog->Add(g_localizeStrings.Get(42023));
+  dialog->Add(g_localizeStrings.Get(skipped ? 42254 : 42023));
   if (attempt->offer)
   {
     const auto& offer = *attempt->offer;
@@ -2898,7 +2910,7 @@ void CApplication::ShowApplianceExhaustion()
   attempt->failedRoutes.clear();
   if (selected == 0)
   {
-    // An intentional retry may rediscover sources while keeping explicit skips.
+    m_applianceHistory->Started(attempt->profileId, attempt->context.key);
     attempt->discovered = false;
     attempt->offer.reset();
     attempt->providerIssue = ProviderIssue::NoIssue;
@@ -3700,8 +3712,14 @@ bool CApplication::OnMessage(CGUIMessage& message)
         return true; // nothing to do
       }
 
-      // ok, grab the next song
       CFileItem file(*playlist[iNext]);
+      // Appliance anchors need title resolution through PlayFile at EOF.
+      if (CServiceBroker::GetPlaylistPlayer().GetCurrentPlaylist() == PLAYLIST::TYPE_VIDEO &&
+          !KODI::APPLIANCE::GetTitle(file).key.empty())
+      {
+        GetComponent<CApplicationPlayer>()->OnNothingToQueueNotify();
+        return true;
+      }
       // handle plugin://
       CURL url(file.GetDynPath());
       if (url.IsProtocol("plugin"))
@@ -3817,10 +3835,21 @@ bool CApplication::OnMessage(CGUIMessage& message)
 
     if (!isEpgPlaylistItem)
     {
-      if (!m_trailer && !CServiceBroker::GetPlaylistPlayer().PlayNext(1, true))
+      // Fullscreen deinit closes modal dialogs. Leave the finished video
+      // before the next title opens its asynchronous retrieval dialog.
+      auto& playlists = CServiceBroker::GetPlaylistPlayer();
+      const auto& videos = playlists.GetPlaylist(PLAYLIST::TYPE_VIDEO);
+      const int next = playlists.GetNextItemIdx(1);
+      const bool resolveNext = !m_trailer && playlists.GetCurrentPlaylist() == PLAYLIST::TYPE_VIDEO &&
+                               next >= 0 && next < videos.size() &&
+                               !KODI::APPLIANCE::GetTitle(*videos[next]).key.empty();
+      if (resolveNext)
+        PlaybackCleanup();
+      if (!m_trailer && !playlists.PlayNext(1, true))
         GetComponent<CApplicationPlayer>()->ClosePlayer();
 
-      PlaybackCleanup();
+      if (!resolveNext)
+        PlaybackCleanup();
     }
 
 #ifdef HAS_PYTHON

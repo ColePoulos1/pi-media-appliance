@@ -91,26 +91,25 @@ def check_network_actions(lib):
         dialog.contextmenu.assert_called_once_with(actions)
         dialog.contextmenu.reset_mock()
 
-    saved = ["Disconnect", "Edit", "Forget Network"]
+    saved = ["Disconnect", "Forget Network"]
     choose(-1, saved)
     assert not transport.mock_calls
     choose(0, saved)
     transport.service_disconnect.assert_called_once_with(props["entry"])
     props["State"] = "ready"
-    choose(1, saved)
-    module.configure_network.assert_called_once_with(item)
+    module.technologie_properties = [("wifi", object())]
     dialog.yesno.return_value = False
-    choose(2, saved)
+    choose(1, saved)
     dialog.yesno.assert_called_once_with("Forget Network",
                                          "Forget Test Wi-Fi and remove its saved Wi-Fi settings?")
     transport.service_remove.assert_not_called()
     dialog.yesno.return_value = True
-    choose(2, saved)
+    choose(1, saved)
     transport.service_remove.assert_called_once_with(props["entry"])
     props["netType"] = "ethernet"
-    choose(-1, ["Disconnect", "Edit"])
+    choose(-1, ["Disconnect"])
     props.update(netType="wifi", State="idle")
-    choose(0, ["Connect", "Edit", "Forget Network"])
+    choose(0, ["Connect", "Forget Network"])
     transport.service_connect.assert_called_once_with(props["entry"])
     props["Favorite"] = "0"
     choose(-1, ["Connect"])
@@ -241,7 +240,7 @@ def exercise(addon):
     window.agent.retry_passphrase = "first-key"
     keyboard.return_value.getText.return_value = "second-key"
     assert request(window.agent, "/other", {"Passphrase": {}}) == {"Passphrase": "second-key"}
-    print("PASS: network actions, editor, timeout, duplicate OK, connection states, cancellation, "
+    print("PASS: network actions, timeout, duplicate OK, connection states, cancellation, "
           "failed password and bounded same-service retry")
 
 

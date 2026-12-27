@@ -25,15 +25,18 @@ Pipe::Pipe(const std::string &name, int nMaxSize)
   m_strPipeName = name;
   m_bOpen = true;
   m_bEof = false;
-  m_nOpenThreshold = PIPE_DEFAULT_MAX_SIZE / 2;
-  m_bReadyForRead = true; // open threshold disabled atm
+  m_nOpenThreshold = 0;
+  m_bReadyForRead = true;
 }
 
 Pipe::~Pipe() = default;
 
 void Pipe::SetOpenThreshold(int threshold)
 {
-  m_nOpenThreshold = threshold;
+  std::unique_lock<CCriticalSection> lock(m_lock);
+  m_nOpenThreshold = std::clamp(threshold, 0, static_cast<int>(m_buffer.getMaxWriteSize()));
+  m_bReadyForRead = m_nOpenThreshold == 0;
+  CheckStatus();
 }
 
 const std::string &Pipe::GetName()
@@ -61,7 +64,9 @@ int  Pipe::RefCount()
 
 void Pipe::SetEof()
 {
+  std::unique_lock<CCriticalSection> lock(m_lock);
   m_bEof = true;
+  CheckStatus();
 }
 
 bool Pipe::IsEof()
@@ -95,8 +100,22 @@ int  Pipe::Read(char *buf, int nMaxSize, int nWaitMillis)
     return -1;
   }
 
-  while (!m_bReadyForRead && !m_bEof)
-    m_readEvent.Wait(100ms);
+  // A writer needs this lock to reach the threshold. Bound the initial
+  // wait so a slow sender with a partial buffer can still start.
+  if (!m_bReadyForRead && !m_bEof)
+  {
+    AddRef();
+    lock.unlock();
+    const auto wait = nWaitMillis < 0 ? 500ms : std::min(500ms, std::chrono::milliseconds(nWaitMillis));
+    const bool ready = m_readEvent.Wait(wait);
+    lock.lock();
+    DecRef();
+    if (!m_bOpen)
+      return -1;
+    if (!ready && nWaitMillis >= 0)
+      nWaitMillis -= static_cast<int>(wait.count());
+    m_bReadyForRead = true;
+  }
 
   int nResult = 0;
   if (!IsEmpty())
@@ -157,7 +176,7 @@ bool Pipe::Write(const char *buf, int nSize, int nWaitMillis)
     return false;
   bool bOk = false;
   int writeSize = m_buffer.getMaxWriteSize();
-  if (writeSize > nSize)
+  if (writeSize >= nSize)
   {
     m_buffer.WriteData(buf, nSize);
     bOk = true;
@@ -205,14 +224,13 @@ void Pipe::CheckStatus()
   else
     m_writeEvent.Set();
 
-  if (m_buffer.getMaxReadSize() == 0)
-    m_readEvent.Reset();
-  else
-  {
-    if (!m_bReadyForRead  && (int)m_buffer.getMaxReadSize() >= m_nOpenThreshold)
-      m_bReadyForRead = true;
+  const auto available = static_cast<int>(m_buffer.getMaxReadSize());
+  if (available >= m_nOpenThreshold)
+    m_bReadyForRead = true;
+  if (available && m_bReadyForRead)
     m_readEvent.Set();
-  }
+  else
+    m_readEvent.Reset();
 }
 
 void Pipe::Close()

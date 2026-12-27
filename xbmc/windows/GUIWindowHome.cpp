@@ -93,6 +93,7 @@ constexpr int TITLE_LIST = 20;
 constexpr int LOCAL_MEDIA = 26;
 constexpr int WATCHED = 27;
 constexpr int TRENDING = 28;
+constexpr int RETRY_FEEDS = 29;
 constexpr int ANIME = 45;
 // Home.xml fits nine 194px posters per row. Inspect one beyond that to
 // distinguish an exactly full shelf from one that needs a section link.
@@ -540,8 +541,12 @@ bool CGUIWindowHome::OnAction(const CAction &action)
   {
     std::vector<int> shelves{SEARCH};
     for (const auto& [control, cards] : m_shelves)
+    {
       if (!cards.IsEmpty())
         shelves.push_back(control);
+      if (control == TRENDING && GetProperty("ApplianceRetryFeeds").asBoolean())
+        shelves.push_back(RETRY_FEEDS);
+    }
     const int focus = GetFocusedControlID();
     const bool header = focus == APPLIANCE_SETTINGS;
     const auto current = std::find(shelves.begin(), shelves.end(), header ? SEARCH : focus);
@@ -605,7 +610,7 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       RestoreBrowseFocus();
       return true;
     }
-    if (m_shelves.count(GetFocusedControlID()))
+    if (GetFocusedControlID() == RETRY_FEEDS || m_shelves.count(GetFocusedControlID()))
     {
       // Returning to the header should also bring the top rows back into view.
       for (const auto& [control, cards] : m_shelves)
@@ -708,6 +713,10 @@ void CGUIWindowHome::ShowHomeFeed()
   {
     CancelShelves();
     m_feeds.clear();
+    m_failedFeeds.clear();
+    m_feedRetries = 0;
+    m_trendingError = 0;
+    SetProperty("ApplianceRetryFeeds", false);
     m_feedExpiry = {};
   }
   else if (!m_shelfRequest &&
@@ -726,6 +735,9 @@ void CGUIWindowHome::CancelShelves()
   {
     *m_shelfRequest = true;
     m_shelfRequest.reset();
+    // An interrupted initial pass may not have visited all feeds yet.
+    if (!m_retryingFeeds)
+      m_failedFeeds.clear();
     m_feedExpiry = {};
   }
 }
@@ -734,12 +746,36 @@ void CGUIWindowHome::RequestNextShelf()
 {
   // One background request at a time, independent of search and details.
   if (m_nextShelf == 0)
-    m_feedFailed = false;
+  {
+    m_retryingFeeds = !m_failedFeeds.empty();
+    SetProperty("ApplianceRetryFeeds", false);
+    if (GetFocusedControlID() == RETRY_FEEDS)
+      SET_CONTROL_FOCUS(SEARCH, 0);
+  }
+  while (m_retryingFeeds && m_nextShelf < FEEDS.size() &&
+         !m_failedFeeds.count(FEEDS[m_nextShelf].control))
+    ++m_nextShelf;
   if (m_nextShelf < FEEDS.size())
+  {
     RequestCatalog(CatalogRequest::Shelf, FEEDS[m_nextShelf].route);
+    if (!m_titleView && !m_catalogShow.isObject() && FEEDS[m_nextShelf].control <= TRENDING)
+      SetProperty("ApplianceTrendingEmpty", g_localizeStrings.Get(42062));
+    return;
+  }
+  const auto now = std::chrono::steady_clock::now();
+  if (m_failedFeeds.empty())
+  {
+    m_feedRetries = 0;
+    m_feedExpiry = now + std::chrono::hours(6);
+  }
   else
-    m_feedExpiry = std::chrono::steady_clock::now() +
-                   (m_feedFailed ? std::chrono::minutes(15) : std::chrono::hours(6));
+  {
+    SetProperty("ApplianceRetryFeeds", true);
+    m_feedExpiry = now + std::chrono::seconds(std::min(900u, 5u << m_feedRetries));
+    m_feedRetries = std::min(8u, m_feedRetries + 1);
+  }
+  if (!m_titleView && !m_catalogShow.isObject())
+    BindCatalogShelf(TRENDING);
 }
 
 void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileItemList& cards,
@@ -1355,6 +1391,7 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
   const bool episodes = m_catalogSeason.isObject() && browsing;
   const bool preview = !browsing && m_titleView == 0;
   const auto* feed = FindFeed(control);
+  const auto cutoff = (CDateTime::GetCurrentDateTime() - CDateTimeSpan(7, 0, 0, 0)).GetAsDBDate();
   std::string episodePoster;
   if (episodes)
   {
@@ -1368,6 +1405,9 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     const int id = row["id"].asInteger();
     const std::string type = episodes ? "episode" : browsing ? "season" :
                              feed && *feed->mediaType ? feed->mediaType : row["media_type"].asString();
+    if (feed && !browsing && type == "movie" &&
+        !KODI::APPLIANCE::ReleasedBy(row["release_date"].asString(), cutoff))
+      continue;
     if (feed && !browsing && !KODI::APPLIANCE::IsHomeCatalogTitle(row, control == ANIME))
       continue;
     const auto key = type + ":tmdb:" + std::to_string(id);
@@ -2370,6 +2410,13 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       case NETWORK_SETTINGS:
         OpenNetworkSettings();
         return true;
+      case RETRY_FEEDS:
+        if (!m_shelfRequest && !m_failedFeeds.empty())
+        {
+          m_nextShelf = 0;
+          RequestNextShelf();
+        }
+        return true;
       case SEARCH:
       {
         std::string query;
@@ -2558,6 +2605,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         if (!result->configured)
         {
           m_pendingShelf = {};
+          m_failedFeeds.clear();
           m_trendingError = 42086;
           m_feedExpiry = std::chrono::steady_clock::now() + std::chrono::minutes(15);
           if (!m_titleView && !m_catalogShow.isObject())
@@ -2585,20 +2633,29 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
             return true;
           }
         }
-        if (valid)
+        // A failed lookahead must not discard a useful first page.
+        if (valid || (!m_feeds.count(control) && m_pendingShelf["results"].isArray()))
           m_feeds[control] = std::move(m_pendingShelf);
+        if (valid)
+          m_failedFeeds.erase(control);
         else
-          m_feedFailed = true;
+          m_failedFeeds.insert(control);
         m_pendingShelf = {};
         ++m_nextShelf;
         if (control == TRENDING)
-          m_trendingError = valid ? 0 : 42087;
+        {
+          m_trendingError = valid ? 0 : 42062;
+          // Three consecutive failures at startup usually mean no network.
+          // Defer the rest instead of waiting for every request to time out.
+          if (!m_retryingFeeds && m_failedFeeds.size() == m_nextShelf)
+          {
+            while (m_nextShelf < FEEDS.size())
+              m_failedFeeds.insert(FEEDS[m_nextShelf++].control);
+          }
+        }
         if (!m_titleView && !m_catalogShow.isObject())
           BindCatalogShelf(control);
-        if (valid || control != TRENDING)
-          RequestNextShelf();
-        else
-          m_feedExpiry = std::chrono::steady_clock::now() + std::chrono::minutes(15);
+        RequestNextShelf();
         return true;
       }
       case CatalogRequest::MovieMenu:
@@ -2703,6 +2760,9 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         m_libraryTitles.clear();
         m_downloadedSeasons.clear();
         m_shelves.clear();
+        m_failedFeeds.clear();
+        m_feedRetries = 0;
+        SetProperty("ApplianceRetryFeeds", false);
         m_trendingError = 0;
         SetProperty("ApplianceQuery", std::string{});
         m_catalogGrid = {};

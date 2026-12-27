@@ -96,7 +96,9 @@ private:
   std::map<std::string, CFileItemPtr> m_libraryTitles;
   std::map<int, std::set<int>> m_downloadedSeasons;
   size_t m_nextShelf{0};
-  bool m_feedFailed{false};
+  std::set<int> m_failedFeeds;
+  unsigned int m_feedRetries{0};
+  bool m_retryingFeeds{false};
   std::chrono::steady_clock::time_point m_feedExpiry{};
   CVariant m_pendingShelf;
   CVariant m_catalogGrid;

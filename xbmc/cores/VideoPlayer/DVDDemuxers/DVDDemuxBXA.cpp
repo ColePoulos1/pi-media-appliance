@@ -122,7 +122,7 @@ DemuxPacket* CDVDDemuxBXA::Read()
 
   if(pPacket->iSize < 1)
   {
-    delete pPacket;
+    CDVDDemuxUtils::FreeDemuxPacket(pPacket);
     pPacket = NULL;
   }
   else
@@ -130,9 +130,12 @@ DemuxPacket* CDVDDemuxBXA::Read()
     int n = (m_header.channels * m_header.bitsPerSample * m_header.sampleRate)>>3;
     if (n > 0)
     {
-      m_bytes += pPacket->iSize;
-      pPacket->dts = (double)m_bytes * DVD_TIME_BASE / n;
+      // Pipe reads vary in size. Timestamp the first sample, so the next
+      // packet always starts exactly one packet duration later.
+      pPacket->dts = static_cast<double>(m_bytes) * DVD_TIME_BASE / n;
       pPacket->pts = pPacket->dts;
+      pPacket->duration = static_cast<double>(pPacket->iSize) * DVD_TIME_BASE / n;
+      m_bytes += pPacket->iSize;
     }
     else
     {

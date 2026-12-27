@@ -362,8 +362,12 @@ void* CAirTunesServer::AudioOutputFunctions::audio_init(void *cls, int bits, int
 {
   XFILE::CPipeFile *pipe=(XFILE::CPipeFile *)cls;
   const CURL pathToUrl(XFILE::PipesManager::GetInstance().GetUniquePipeName());
-  pipe->OpenForWrite(pathToUrl);
-  pipe->SetOpenThreshold(300);
+  if (!pipe->OpenForWrite(pathToUrl))
+    return nullptr;
+
+  // Buffer 250 ms of PCM before the first read to absorb network jitter.
+  const int bytesPerSecond = samplerate * channels * (bits / 8);
+  pipe->SetOpenThreshold(sizeof(Demux_BXA_FmtHeader) + bytesPerSecond / 4);
 
   Demux_BXA_FmtHeader header;
   std::memcpy(header.fourcc, "BXA ", 4);
@@ -373,7 +377,7 @@ void* CAirTunesServer::AudioOutputFunctions::audio_init(void *cls, int bits, int
   header.sampleRate = samplerate;
   header.durationMs = 0;
 
-  if (pipe->Write(&header, sizeof(header)) == 0)
+  if (pipe->Write(&header, sizeof(header)) != sizeof(header))
     return 0;
 
   // Receiver shutdown joins this callback from the app thread. Queue stop before play.

@@ -30,14 +30,14 @@
 				<description>background image</description>
 				<left>0</left>
 				<top>0</top>
-				<width>450</width>
-				<height>780</height>
+				<width>490</width>
+				<height>820</height>
 				<texture border="23" colordiffuse="F20C211E">appliance/row.png</texture>
 			</control>
 			<control type="grouplist" id="996">
 				<description>grouplist for context buttons</description>
-				<left>0</left>
-				<top>0</top>
+				<left>20</left>
+				<top>20</top>
 				<width>450</width>
 				<height max="780">auto</height>
 				<itemgap>8</itemgap>
@@ -45,7 +45,7 @@
 			</control>
 			<include content="UpDownArrows">
 				<param name="container_id" value="996" />
-				<param name="posx" value="201" />
+				<param name="posx" value="221" />
 				<param name="up_posy" value="-40" />
 				<param name="down_posy" value="798" />
 			</include>

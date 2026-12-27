@@ -24974,3 +24974,15 @@ msgstr ""
 msgctxt "#42253"
 msgid "Trailer unavailable"
 msgstr ""
+
+msgctxt "#42254"
+msgid "Retry including skipped sources"
+msgstr ""
+
+msgctxt "#42255"
+msgid "Source"
+msgstr ""
+
+msgctxt "#42256"
+msgid "Couldn’t load all rows. Retry"
+msgstr ""

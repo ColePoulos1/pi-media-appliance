@@ -29,6 +29,18 @@ TEST(TestApplianceTrailerResolver, SelectsAnAudioVideoPairOrACombinedStream)
   const auto select = [&] { return SelectTrailerStreams(response, "aaaaaaaaaaa"); };
   EXPECT_EQ(select().video, "https://test.googlevideo.com/videoplayback?hd");
   EXPECT_EQ(select().audio, "https://test.googlevideo.com/videoplayback?original");
+  response["streamingData"]["adaptiveFormats"][2]["mimeType"] = "audio/webm";
+  EXPECT_EQ(select().audio, "https://test.googlevideo.com/videoplayback?original");
+  for (const auto* length : {"29", "181"})
+  {
+    response["videoDetails"]["lengthSeconds"] = length;
+    EXPECT_TRUE(select().video.empty());
+  }
+  for (const auto* length : {"30", "180"})
+  {
+    response["videoDetails"]["lengthSeconds"] = length;
+    EXPECT_FALSE(select().video.empty());
+  }
   response["streamingData"]["adaptiveFormats"][1]["url"] = "";
   EXPECT_EQ(select().video, "https://test.googlevideo.com/videoplayback?combined");
   EXPECT_TRUE(select().audio.empty());

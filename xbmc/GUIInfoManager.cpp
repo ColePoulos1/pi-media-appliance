@@ -3952,6 +3952,7 @@ const infomap musicplayer[] =    {{ "title",            MUSICPLAYER_TITLE },
 /// -----------------------------------------------------------------------------
 // clang-format off
 const infomap videoplayer[] =    {{ "title",            VIDEOPLAYER_TITLE },
+                                  { "appliancesource",  VIDEOPLAYER_APPLIANCE_SOURCE },
                                   { "genre",            VIDEOPLAYER_GENRE },
                                   { "country",          VIDEOPLAYER_COUNTRY },
                                   { "originaltitle",    VIDEOPLAYER_ORIGINALTITLE },

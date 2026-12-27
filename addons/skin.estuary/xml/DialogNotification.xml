@@ -15,8 +15,6 @@
 				<width>640</width>
 				<height>160</height>
 				<include>ApplianceDialogSurface</include>
-				<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
-				<bordersize>20</bordersize>
 			</control>
 			<control type="image" id="400">
 				<description>avatar</description>

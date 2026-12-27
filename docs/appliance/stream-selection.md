@@ -59,7 +59,7 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 | Viewer presses **Stop** or leaves the player | Stop immediately and record the last file and stop time. Stop alone never starts a replacement. |
 | Viewer quickly presses Play again on the same movie or episode | Treat it as a request for another distinct file. Keep the bookmark and apply current playback preferences. Two minutes is a provisional window to validate in real use. |
 | Viewer returns later | Restore the bookmark. Use the last working eligible file first within its tier, subject to any changed settings. An eligible downloaded copy still precedes a previously used remote source. |
-| Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. Offer [explicit TorBox caching](providers.md#retrieval-and-caching) for eligible misses. Verify and rank the completed file before playing it. |
+| Candidates exhausted | Show a concise reason and offer an intentional retry or manual source choice. End automatic retries. Show skipped files again for manual selection and clear skips on explicit Retry, retaining the title bookmark, eligibility filters and route cooldowns. Offer [explicit TorBox caching](providers.md#retrieval-and-caching) for eligible misses. Verify and rank the completed file before playing it. |
 
 Keep attempt state per viewer and title or episode. Tie player callbacks to the attempt that started them so a stale error or repeated click cannot advance a newer queue. Keep transient failures on a short cooldown and scope ordinary skips to the current session. A brief exit can signal a request for another file without becoming a permanent blacklist or a training label.
 

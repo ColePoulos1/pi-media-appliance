@@ -874,6 +874,8 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
       continue;
     }
     auto& file = merged[position->second];
+    if (file.torrentName.empty())
+      file.torrentName = std::move(candidate.torrentName);
     file.routes.insert(file.routes.end(), std::make_move_iterator(candidate.routes.begin()),
                        std::make_move_iterator(candidate.routes.end()));
     file.evidence.insert(file.evidence.end(), std::make_move_iterator(candidate.evidence.begin()),
@@ -2046,6 +2048,11 @@ bool IsSetupComplete()
   return IsLocalOnly() || LoadProviders()["accountMode"].asString() == "online";
 }
 
+bool ReleasedBy(const std::string& date, const std::string& cutoff)
+{
+  return ValidAirDate(date) && date <= cutoff;
+}
+
 bool IsHomeCatalogTitle(const CVariant& row, bool anime)
 {
   const auto language = NormalizeLanguage(row["original_language"].asString());
@@ -2178,10 +2185,21 @@ TrailerStreams ResolveTrailer(const std::string& candidate, const std::atomic_bo
   const std::string post =
       R"({"context":{"client":{"clientName":"IOS","clientVersion":"21.02.3"}},"videoId":")" +
       candidate + R"("})";
-  // Allow for a slow connection while staying inside the player's ten-second attempt.
-  const auto reply = Request("https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
-                             cancelled, {}, post, "Content-Type: application/json", 8500,
-                             MAX_RESPONSE, 6500);
+  // Retry a transient transport or server failure once within the original
+  // lookup budget. Never retry a policy rejection or rate limit.
+  const auto fetch = [&](long timeout)
+  {
+    return Request("https://www.youtube.com/youtubei/v1/player?prettyPrint=false", cancelled, {},
+                   post, "Content-Type: application/json", timeout, MAX_RESPONSE,
+                   std::min(timeout, 6500L));
+  };
+  const auto start = PlaybackClock::now();
+  auto reply = fetch(8500);
+  const auto elapsed =
+      std::chrono::duration_cast<std::chrono::milliseconds>(PlaybackClock::now() - start).count();
+  if (!cancelled && elapsed < 7000 && !reply.overflow && !reply.retryAfter &&
+      (reply.status == 0 || reply.status >= 500))
+    reply = fetch(8500 - elapsed);
   CVariant response;
   if (cancelled || reply.status != 200 || !CJSONVariantParser::Parse(reply.body, response))
     return {};
@@ -2192,13 +2210,14 @@ std::vector<std::string> RankTrailerVideos(const CVariant& results,
                                            const std::string& originalLanguage,
                                            bool movie,
                                            int season,
-                                           const std::string& firstAirDate)
+                                           const std::string& firstAirDate,
+                                           bool seriesFeed)
 {
   // TMDb's series feed can include promotional videos from every season.
   // Accept an unnumbered series trailer only if published by the premiere.
-  static const std::regex numbered(R"(\b(?:season *|s)0*([0-9]{1,4})\b)");
+  static const std::regex numbered(R"(\b(?:season *|series *|s)0*([0-9]{1,4})\b)");
   static const std::regex excluded(
-      R"(\b(?:recap|reaction|review|breakdown|explained|interview|featurette|behind the scenes|deleted scene|fan made|episode)\b)");
+      R"(\b(?:recap|reaction|review|breakdown|explained|interview|featurette|behind the scenes|deleted scene|fan made|fan trailer|concept|parody|mashup|clip|sneak peek|episode)\b)");
   static const std::regex youtubeId("[A-Za-z0-9_-]{11}");
   std::vector<std::tuple<bool, int, std::string>> ranked;
   for (auto it = results.begin_array(); it != results.end_array(); ++it)
@@ -2227,6 +2246,8 @@ std::vector<std::string> RankTrailerVideos(const CVariant& results,
         if (std::stoi(match[1].str()) != (season < 0 ? 1 : season))
           continue;
       }
+      else if (seriesFeed && season >= 0)
+        continue; // Only an explicit season number can qualify cross-feed.
       else if (season < 0)
       {
         const auto published = video["published_at"].asString().substr(0, 10);
@@ -2235,21 +2256,23 @@ std::vector<std::string> RankTrailerVideos(const CVariant& results,
       }
     }
 
-    int priority = 2;
+    int priority = 3;
     if (!official)
-      priority = 4;
+      priority = 5;
     else if (type == "Teaser")
-      priority = 3;
-    else if (words.find("theatrical") != std::string::npos)
+      priority = 4;
+    else if (words.find("official trailer") != std::string::npos)
       priority = 0;
-    else if (words.find("main trailer") != std::string::npos)
+    else if (words.find("theatrical") != std::string::npos)
       priority = 1;
-    ranked.emplace_back(language != "en", priority, key);
+    else if (words.find("main trailer") != std::string::npos)
+      priority = 2;
+    ranked.emplace_back(!official, priority + (language != "en" ? 1 : 0), key);
   }
 
   std::sort(ranked.begin(), ranked.end());
   std::vector<std::string> ids;
-  for (const auto& [foreign, priority, key] : ranked)
+  for (const auto& [unofficial, priority, key] : ranked)
   {
     if (std::find(ids.begin(), ids.end(), key) == ids.end())
       ids.push_back(key);
@@ -2307,18 +2330,31 @@ std::optional<std::vector<std::string>> QueryTrailers(int tmdbId,
     // For season videos the response ID belongs to the season, not the show.
     if (!response["results"].isArray() || (number < 0 && ReadId(response["id"]) != tmdbId))
       return std::nullopt;
-    return RankTrailerVideos(response["results"], language, movie, number,
-                             series["first_air_date"].asString());
+    return RankTrailerVideos(response["results"], language, movie, number < 0 ? season : number,
+                             series["first_air_date"].asString(), !movie && number < 0);
   };
 
   const bool overview = !movie && season < 0;
   auto ids = fetch(overview ? 1 : season);
-  if (overview && (!ids || ids->empty()) && !cancelled)
+  // TMDb often files a season trailer only under the show. Keep alternatives
+  // even when the first ID exists, since it may no longer be playable.
+  if (!movie && (!ids || ids->size() < 8) && !cancelled)
   {
     auto fallback = fetch(-1);
-    if (!ids && fallback && fallback->empty())
+    if (!ids)
+    {
+      if (!fallback || fallback->empty())
+        return std::nullopt;
+      ids = std::move(fallback);
+    }
+    else if (!fallback && ids->empty())
       return std::nullopt;
-    ids = std::move(fallback);
+    else if (fallback)
+    {
+      for (const auto& id : *fallback)
+        if (ids->size() < 8 && std::find(ids->begin(), ids->end(), id) == ids->end())
+          ids->push_back(id);
+    }
   }
   if (!ids || cancelled || root != CSpecialProtocol::TranslatePath(ROOT))
     return std::nullopt;
@@ -2330,7 +2366,8 @@ std::optional<std::vector<std::string>> QueryTrailers(int tmdbId,
                                          { return a.second.expires < b.second.expires; });
     cache.erase(oldest);
   }
-  cache[key] = {PlaybackClock::now() + std::chrono::hours{6}, *ids};
+  const auto ttl = ids->empty() ? std::chrono::minutes{10} : std::chrono::minutes{360};
+  cache[key] = {PlaybackClock::now() + ttl, *ids};
   return ids;
 }
 
@@ -3073,7 +3110,8 @@ FileCandidate ConfirmedCandidate(const std::string& titleKey,
                             ? ResolverRoute{TORBOX_PROVIDER, std::to_string(torrentId),
                                             std::to_string(ReadId(selected["id"]))}
                             : ResolverRoute{TORBOX_CACHE_ROUTE, hash, member};
-  return {{Tier::Remote, hash, std::move(member)}, {std::move(route)}, std::move(evidence)};
+  return {{Tier::Remote, hash, std::move(member)}, {std::move(route)}, std::move(evidence),
+          {}, torrent["name"].asString()};
 }
 
 bool TorrentReady(const CVariant& torrent)

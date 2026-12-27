@@ -102,6 +102,19 @@ bool CVideoGUIInfo::GetLabel(std::string& value, const CFileItem *item, int cont
     value = item->GetProperty("ApplianceProgress").asString();
     return true;
   }
+  if (info.m_info == VIDEOPLAYER_APPLIANCE_SOURCE)
+  {
+    value = item->GetProperty("ApplianceSource").asString();
+    if (value.empty() && item->IsVideo())
+    {
+      const CURL url(item->GetPath());
+      if (url.IsProtocol("smb") || url.IsProtocol("nfs") ||
+          (url.GetProtocol().empty() && CURL::IsFullPath(item->GetPath())))
+        value = "Local - " + URIUtils::GetFileName(url.GetFileName());
+    }
+    return true;
+  }
+
   // For videoplayer "offset" and "position" info labels check playlist
   if (info.GetData1() && ((info.m_info >= VIDEOPLAYER_OFFSET_POSITION_FIRST &&
       info.m_info <= VIDEOPLAYER_OFFSET_POSITION_LAST) ||

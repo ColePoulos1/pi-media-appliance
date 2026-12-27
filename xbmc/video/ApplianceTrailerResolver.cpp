@@ -36,17 +36,23 @@ TrailerStreams SelectTrailerStreams(const CVariant& response, const std::string&
       response["videoDetails"]["videoId"].asString() != videoId)
     return {};
 
+  const auto& details = response["videoDetails"];
+  const auto seconds = details["lengthSeconds"].asInteger(-1);
+  if (details["isLiveContent"].asBoolean() || (seconds >= 0 && (seconds < 30 || seconds > 180)))
+    return {};
+
   const auto& data = response["streamingData"];
   std::tuple<int, bool, bool> bestVideo{};
-  std::tuple<bool, int> bestAudio{};
+  std::tuple<bool, bool, int> bestAudio{};
   TrailerStreams result;
   const auto& adaptive = data["adaptiveFormats"];
   for (auto it = adaptive.begin_array(); it != adaptive.end_array(); ++it)
   {
-    if (!StringUtils::StartsWith((*it)["mimeType"].asString(), "audio/mp4") ||
-        (*it)["isDrc"].asBoolean())
+    const auto mime = (*it)["mimeType"].asString();
+    const bool aac = StringUtils::StartsWith(mime, "audio/mp4");
+    if ((!aac && !StringUtils::StartsWith(mime, "audio/webm")) || (*it)["isDrc"].asBoolean())
       continue;
-    const auto rank = std::make_tuple((*it)["audioTrack"]["audioIsDefault"].asBoolean(),
+    const auto rank = std::make_tuple((*it)["audioTrack"]["audioIsDefault"].asBoolean(), aac,
                                       static_cast<int>((*it)["bitrate"].asInteger()));
     const auto url = MediaURL(*it);
     if (!url.empty() && (result.audio.empty() || rank > bestAudio))
@@ -68,7 +74,7 @@ TrailerStreams SelectTrailerStreams(const CVariant& response, const std::string&
       const int height = (*it)["height"].asInteger();
       const bool avc = mime.find("avc1") != std::string::npos;
       if (!StringUtils::StartsWith(mime, "video/") || height <= 0 || height > 1080 ||
-          (!avc && mime.find("vp9") == std::string::npos))
+          (!avc && mime.find("vp9") == std::string::npos && mime.find("vp09") == std::string::npos))
         continue;
       const auto rank = std::make_tuple(height, combined, avc);
       const auto url = MediaURL(*it);

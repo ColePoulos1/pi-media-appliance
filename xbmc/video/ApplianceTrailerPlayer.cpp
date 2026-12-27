@@ -94,7 +94,7 @@ void CApplication::TryTrailer()
     PlaybackCleanup();
   }
 
-  if (attempt->next >= attempt->candidates.size() || attempt->next >= 3 ||
+  if (attempt->next >= attempt->candidates.size() || attempt->next >= 8 ||
       PlaybackClock::now() >= attempt->started + 30s)
   {
     FinishTrailer(true, true);

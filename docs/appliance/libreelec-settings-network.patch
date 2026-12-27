@@ -84,14 +84,31 @@ index 0b8d6f4..72c3804 100644
      menu = {
          '3': {
              'name': 32101,
-@@ -767,5 +763,5 @@
+@@ -760,22 +756,9 @@
+                 'action': 'connect_network',
+                 }
+-        if listItem.getProperty('Favorite') == '1':
+-            values[2] = {
+-                'text': oe._(32150),
+-                'action': 'configure_network',
+-                }
          if listItem.getProperty('Favorite') == '1' and listItem.getProperty('netType') == 'wifi':
              values[3] = {
 -                'text': oe._(32141),
 +                'text': oe._(32420),
                  'action': 'delete_network',
                  }
-@@ -784,6 +780,6 @@
+-        if hasattr(self, 'technologie_properties'):
+-            for (path, technologie) in self.technologie_properties:
+-                if path == dbus_connman.PATH_TECH_WIFI:
+-                    values[4] = {
+-                        'text': oe._(32142),
+-                        'action': 'refresh_network',
+-                        }
+-                    break
+         items = []
+         actions = []
+@@ -784,6 +767,6 @@
              actions.append(values[key]['action'])
          select_window = xbmcgui.Dialog()
 -        title = oe._(32012)

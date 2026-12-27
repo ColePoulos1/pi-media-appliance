@@ -47,6 +47,7 @@ TEST(TestAppliancePlayback, TrailersPreferOfficialEnglishAndKeepOriginalLanguage
 {
   CVariant videos;
   ASSERT_TRUE(CJSONVariantParser::Parse(R"([
+    {"key":"hhhhhhhhhhh","name":"Official Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","official":true},
     {"key":"aaaaaaaaaaa","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en"},
     {"key":"bbbbbbbbbbb","name":"Teaser","type":"Teaser","site":"YouTube","iso_639_1":"en","official":true},
     {"key":"ccccccccccc","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"en","official":true},
@@ -56,8 +57,9 @@ TEST(TestAppliancePlayback, TrailersPreferOfficialEnglishAndKeepOriginalLanguage
     {"key":"fffffffffff","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"ja","official":true},
     {"key":"ggggggggggg","name":"Trailer","type":"Trailer","site":"YouTube","iso_639_1":"fr","official":true}
   ])", videos));
-  const std::vector<std::string> expected{"ee_ee-eeeee", "ddddddddddd", "ccccccccccc",
-                                           "bbbbbbbbbbb", "aaaaaaaaaaa", "fffffffffff"};
+  const std::vector<std::string> expected{"hhhhhhhhhhh", "ee_ee-eeeee", "ddddddddddd",
+                                           "ccccccccccc", "bbbbbbbbbbb", "fffffffffff",
+                                           "aaaaaaaaaaa"};
   EXPECT_EQ(RankTrailerVideos(videos, "ja", true, -1), expected);
 }
 
@@ -91,9 +93,20 @@ TEST(TestAppliancePlayback, SeriesTrailersAvoidLaterSeasons)
             (std::vector<std::string>{"aaaaaaaaaaa", "ddddddddddd"}));
   EXPECT_EQ(RankTrailerVideos(videos, "en", false, -1),
             (std::vector<std::string>{"aaaaaaaaaaa"}));
+  EXPECT_EQ(RankTrailerVideos(videos, "en", false, 2, {}, true),
+            (std::vector<std::string>{"bbbbbbbbbbb"}));
   // Unnumbered videos returned by the season-specific endpoint are already scoped.
   EXPECT_EQ(RankTrailerVideos(videos, "en", false, 2),
             (std::vector<std::string>{"bbbbbbbbbbb", "ddddddddddd", "eeeeeeeeeee"}));
+}
+
+TEST(TestAppliancePlayback, HomeMoviesRequireKnownReleaseOnOrBeforeCutoff)
+{
+  EXPECT_TRUE(ReleasedBy("2024-02-29", "2024-02-29"));
+  EXPECT_TRUE(ReleasedBy("2023-12-31", "2024-02-29"));
+  EXPECT_FALSE(ReleasedBy("2024-03-01", "2024-02-29"));
+  EXPECT_FALSE(ReleasedBy("2023-02-29", "2024-02-29"));
+  EXPECT_FALSE(ReleasedBy("", "2024-02-29"));
 }
 
 TEST(TestAppliancePlayback, SlideshowRepeatsOneShufflePerSession)

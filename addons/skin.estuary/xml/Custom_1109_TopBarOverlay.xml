@@ -178,7 +178,19 @@
 			</control>
 			<control type="group">
 				<animation effect="slide" end="90,0" time="0" condition="Skin.HasSetting(touchmode)">conditional</animation>
+				<control type="label">
+					<visible>!String.IsEmpty(VideoPlayer.ApplianceSource)</visible>
+					<left>20</left>
+					<right>400</right>
+					<top>60</top>
+					<height>40</height>
+					<font>font13</font>
+					<scroll>true</scroll>
+					<shadowcolor>text_shadow</shadowcolor>
+					<label>[COLOR button_focus]$LOCALIZE[42255]:[/COLOR] $INFO[VideoPlayer.ApplianceSource]</label>
+				</control>
 				<control type="grouplist">
+					<visible>String.IsEmpty(VideoPlayer.ApplianceSource)</visible>
 					<visible>!String.IsEmpty(Player.Art(tvshow.clearlogo)) | !String.IsEmpty(Player.Art(clearlogo))</visible>
 					<top>10</top>
 					<left>20</left>
@@ -202,8 +214,8 @@
 				</control>
 				<control type="group">
 					<visible>!Window.IsActive(pvrosdchannels) + !Window.IsActive(pvrchannelguide)</visible>
-					<visible>String.IsEmpty(Player.Art(clearlogo))</visible>
-					<visible>String.IsEmpty(Player.Art(tvshow.clearlogo))</visible>
+					<visible>String.IsEmpty(Player.Art(clearlogo)) | !String.IsEmpty(VideoPlayer.ApplianceSource)</visible>
+					<visible>String.IsEmpty(Player.Art(tvshow.clearlogo)) | !String.IsEmpty(VideoPlayer.ApplianceSource)</visible>
 					<animation effect="fade" time="150">VisibleChange</animation>
 					<left>20</left>
 					<right>400</right>
@@ -216,6 +228,7 @@
 					</control>
 					<control type="label">
 						<top>60</top>
+						<animation effect="slide" end="0,40" time="0" condition="!String.IsEmpty(VideoPlayer.ApplianceSource)">conditional</animation>
 						<label>$VAR[OSDSubLabelVar]</label>
 						<shadowcolor>text_shadow</shadowcolor>
 						<height>60</height>

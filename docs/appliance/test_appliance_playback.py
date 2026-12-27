@@ -80,7 +80,8 @@ class Provider(BaseHTTPRequestHandler):
             ambiguous = [dict(confirmed, size=1_800_000_000),
                          {"id": 5, "name": "other/" + confirmed["name"]}]
             torrents = [
-                {"id": torrent_id, "hash": digit * 40, "download_finished": True,
+                {"id": torrent_id, "hash": digit * 40, "name": "Pilot.Show.S01.1080p.WEB-DL",
+                 "download_finished": True,
                  "download_present": True, "files": files}
                 for torrent_id, digit, files in (
                     (20, "a", [dict(confirmed, size=1024)]), (30, "b", ambiguous),
@@ -581,6 +582,7 @@ def recovery_check(userdata, port, phase):
                 index["episode:tmdb:900000012"] = dict(entry, local=[str(local), str(media)])
                 write_json(root / "index.json", index)
                 player_id = kodi.play(alternate)
+                assert kodi.label("VideoPlayer.ApplianceSource") == "Local - local.mkv"
                 assert kodi.width(player_id) == 160
                 kodi.seek(player_id, 14)
                 player_id = kodi.try_another()
@@ -588,6 +590,7 @@ def recovery_check(userdata, port, phase):
                 assert abs(kodi.position(player_id) - 14) <= 2
                 assert not provider.resolved_routes
                 player_id = kodi.try_another()
+                assert kodi.label("VideoPlayer.ApplianceSource") == "TorBox - Pilot.Show.S01.1080p.WEB-DL"
                 assert provider.resolved_routes == [(11, 4)], provider.resolved_routes
                 player_id = kodi.try_another()
                 assert provider.resolved_routes == [(11, 4), (20, 4)], provider.resolved_routes
@@ -642,8 +645,38 @@ def recovery_check(userdata, port, phase):
                 repaired.write_bytes(local.read_bytes())
                 kodi.request("Input.Select")
                 player_id = kodi.start()
+                kodi.wait_until(lambda: kodi.window() == 12005)
+                kodi.seek(player_id, 12)
+                kodi.select_another()
+                kodi.wait_until(lambda: kodi.window() == 12018 and kodi.focused(3))
+                assert "skipped" in kodi.label()
+                kodi.request("Input.Select")
+                player_id = kodi.start()
+                assert abs(kodi.position(player_id) - 12) <= 3
                 kodi.stop(player_id)
-                print("Back ended exhaustion. Intentional Retry opened a repaired local source.")
+                print("Retry recovered the only skipped local file and kept its bookmark.")
+
+                # Hold the next title in retrieval across the fullscreen transition.
+                queued = library / "episode-tmdb-900000015.s01e02.mkv"
+                queued.touch()
+                index["episode:tmdb:900000015"] = entry
+                write_json(root / "index.json", index)
+                provider.discovery_started.clear()
+                provider.release_discovery.clear()
+                for path in (local, queued):
+                    kodi.call("Playlist.Add", playlistid=1, item={"file": str(path)})
+                kodi.request("Player.Open", item={"playlistid": 1, "position": 0})
+                player_id = kodi.start()
+                kodi.seek(player_id, 37)
+                assert kodi.wait_for("Player.OnStop")["end"] is True
+                assert provider.discovery_started.wait(4)
+                kodi.wait_until(lambda: kodi.window() == 12018)
+                provider.release_discovery.set()
+                player_id = kodi.start()
+                kodi.wait_until(lambda: kodi.window() == 12005)
+                assert kodi.call("Player.GetProperties", playerid=1, properties=["position"])["position"] == 1
+                kodi.stop(player_id)
+                print("Queue advanced through delayed title retrieval.")
         finally:
             provider.break_read.set()
             provider.shutdown()
@@ -2018,6 +2051,9 @@ def catalog_check(userdata, port):
                         "official": True, "iso_639_1": "en", "key": "TestVideo01",
                     })
             elif url.path == "/3/trending/all/day":
+                self.server.trending_requests += 1
+                if self.server.trending_requests == 1:
+                    return self.reply(503, b"{}", "application/json")
                 response = {"results": [movie, show, dict(movie, id=3, original_language="fr"),
                                         dict(movie, id=4, original_language=""),
                                         {"media_type": "person", "original_language": "en"}]}
@@ -2050,6 +2086,10 @@ def catalog_check(userdata, port):
                     cards.extend(dict(card, id=900004000 + page * 100 + i, name=f"Show {page}.{i}")
                                  for i in range(1, 20))
                     page_requests[page] += 1
+                if field == "title":
+                    for entry in cards:
+                        entry["release_date"] = "2000-01-01"
+                    cards.insert(0, dict(card, id=98, release_date="2099-01-01"))
                 if feed == 35:
                     cards.clear()
                     self.server.empty_requested.set()
@@ -2117,6 +2157,7 @@ def catalog_check(userdata, port):
         provider.release = Event()
         provider.started = Event()
         provider.empty_requested = Event()
+        provider.trending_requests = 0
         Thread(target=provider.serve_forever, daemon=True).start()
         root = userdata / "appliance"
         write_json(root / "providers.json", {
@@ -2162,7 +2203,9 @@ def catalog_check(userdata, port):
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             provider.release.set()
-            kodi.wait_until(lambda: kodi.label("Container(28).NumItems") == "1")
+            kodi.wait_until(lambda: kodi.visible(29))
+            kodi.wait_until(lambda: kodi.label("Container(28).NumItems") == "1", timeout=12)
+            assert provider.trending_requests == 2 and not kodi.visible(29)
             assert kodi.focused(11)
             assert not kodi.label("Window.Property(ApplianceQuery)")
             assert kodi.label("Control.GetLabel(11)") == "Search"

@@ -7,12 +7,37 @@
  */
 
 #include "filesystem/File.h"
+#include "filesystem/PipesManager.h"
 #include "test/TestUtils.h"
 
 #include <errno.h>
+#include <future>
 #include <string>
 
 #include <gtest/gtest.h>
+
+TEST(TestFile, PipeBuffersOnceAndDrainsShortStreams)
+{
+  using namespace std::chrono_literals;
+  XFILE::Pipe pipe("fixture", 8);
+  pipe.SetOpenThreshold(8);
+  char bytes[8]{};
+  ASSERT_TRUE(pipe.Write("123", 3));
+  auto read = std::async(std::launch::async, [&] { return pipe.Read(bytes, 8, 1000); });
+  EXPECT_EQ(std::future_status::timeout, read.wait_for(30ms));
+  ASSERT_TRUE(pipe.Write("45678", 5, 100));
+  ASSERT_EQ(8, read.get());
+  EXPECT_EQ("12345678", std::string(bytes, 8));
+  ASSERT_TRUE(pipe.Write("xy", 2));
+  EXPECT_EQ(2, pipe.Read(bytes, 8, 0));
+
+  XFILE::Pipe shortStream("short", 8);
+  shortStream.SetOpenThreshold(8);
+  ASSERT_TRUE(shortStream.Write("end", 3));
+  shortStream.SetEof();
+  EXPECT_EQ(3, shortStream.Read(bytes, 8, 0));
+  EXPECT_EQ(0, shortStream.Read(bytes, 8, 0));
+}
 
 TEST(TestFile, Read)
 {
