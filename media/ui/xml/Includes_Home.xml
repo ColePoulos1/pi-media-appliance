@@ -149,7 +149,7 @@
 				<control type="image">
 					<width>28</width>
 					<height>28</height>
-					<texture>appliance/badge.png</texture>
+					<texture colordiffuse="20FFFFFF">appliance/round.png</texture>
 				</control>
 				<control type="image">
 					<left>5</left>
