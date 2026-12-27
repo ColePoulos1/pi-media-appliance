@@ -1,6 +1,13 @@
 # Engineering handoff
 
-The `appliance` branch is in Pi 5 field testing. The owner has exercised multiple revisions on hardware. A complete run against a named image, TV and audio chain is still open. Start with [the next Pi checks](#pi-5-field-test-and-next-acceptance-run) or use the [desktop fixtures](#desktop-checks) for a focused change.
+### Coldi 0.2.0 multi-device baseline, 27 December 2026
+
+Implementation `37f259543cc61ab0813e09f15fcd3b9bb798b240` adds Pi 3B/3B+ and Pi 5 targets, a shared native [hardware profile](../../xbmc/video/ApplianceHardware.h), automatic playback limits and [signed v2 updates](updates.md). No 0.2.0 release or distribution has started. The separate `coldi-0.2.0` branch lets the existing 0.1.2 runner finish at its pinned appliance tip. Integrate the changes into `appliance` after that rollout and before requesting a release. Both devices need a fresh flash and enrollment.
+
+- **Desktop** on Ubuntu 24.04 X11, `ninja -C /build -j5 kodi-test kodi-x11` and the [focused checks](#desktop-checks) passed all 65 enabled tests, including a sparse Kodi file beyond 4 GiB. The GBM DRMUtils translation unit also passed a separate syntax check with the desktop flags and libdrm headers. At 1280×720 under Xvfb with a temporary pi3 system marker, `python3 -B docs/appliance/test_appliance_playback.py "$userdata" --port 20477 --pi3-playback` passed. The ordinary MPEG-4 file played directly. Automatic selection rejected mislabeled MPEG-4 and Hi10P, rechecked a replaced last-working file and resumed another AVC file at 14 seconds within two seconds, keeping the pick number.
+- **Packaging** applied the recipe to the LibreELEC pin below and replayed all 31 Kodi patches in package, CEC, DRM PRIME and RPi order. The Jammy builder resolved `scripts/pkgjson | scripts/genbuildplan.py --show-wants --build image` for both targets, with 249 steps for RPi2.arm and 247 for RPi5.aarch64. Merged GUI limits and HDMI devices were 3 and vc4hdmi on Pi 3, 0 and vc4hdmi0 on Pi 5. The Linux build defines `_FILE_OFFSET_BITS=64`. An Ubuntu 24.04 `arm-linux-gnueabihf-g++ -std=c++17 -D_FILE_OFFSET_BITS=64 -static` probe under `qemu-arm` exercised the profile and read back a sparse file of 4,294,967,370 bytes with eight-byte time_t. Confirm the actual LibreELEC ARM32 time ABI and large-file playback on the board.
+- **Automation** ran `python3 -B` on `.agents/skills/build-pi-image/scripts/test_verify.py` (8 tests), `test_archives.py` (3), `.agents/skills/release-pi-update/scripts/test_pipeline.py` (12) and `test_release.py` (2). All passed. Tests used synthetic image pairs, simulated GitHub and local TLS with disposable keys and the compiled C++ client on both profiles.
+- **Open acceptance** still needs both full [image builds](build-image.md) from one commit and verified pairs. On a named Pi 3B, card, TV and audio chain compare stock LibreELEC with Coldi for boot and storage expansion, 720p and 1080p H.264 acceleration, dropped frames, temperature, CPU, memory, artwork, navigation, source latency, CEC, Wi-Fi, Ethernet, SMB, NFS, TorBox and audio. Measure before tuning. Qualify 3B+ separately. Repeat [Pi 5 checks](#pi-5-field-test-and-next-acceptance-run) including 4K HEVC/HDR. After fresh setup check the installed labels offline and test a subsequent signed testing-channel upgrade, receipts, recovery and data preservation on both boards.
 
 ### Source picks and playback controls, 27 December 2026
 
@@ -72,7 +79,7 @@ For on-demand GitHub releases, enrollment, delivery counts and recovery, see [Di
 ## Upstream pins
 
 - [Kodi 21.3-Omega](https://github.com/xbmc/xbmc/tree/a3a448d26b8d560a65655dab2cd122994dc4e146) at `a3a448d26b8d560a65655dab2cd122994dc4e146`.
-- [LibreELEC 12.2.1](https://github.com/LibreELEC/LibreELEC.tv/tree/6209f5a3b067c45fbf527286dd84ee483294b46a) at `6209f5a3b067c45fbf527286dd84ee483294b46a`, target `PROJECT=RPi DEVICE=RPi5 ARCH=aarch64`.
+- [LibreELEC 12.2.1](https://github.com/LibreELEC/LibreELEC.tv/tree/6209f5a3b067c45fbf527286dd84ee483294b46a) at `6209f5a3b067c45fbf527286dd84ee483294b46a`, targets `PROJECT=RPi DEVICE=RPi2 ARCH=arm` and `PROJECT=RPi DEVICE=RPi5 ARCH=aarch64`.
 - [Fen Light+ 2.5.4](https://github.com/thejason40/FenLightPlus/tree/89415039efee51fb0718278fac8a9aba3e5f0897) is the local-first behavior reference. No license for copying code or artwork was identified.
 
 ## Desktop checks
@@ -85,7 +92,7 @@ cmake -S . -B "$build" -G Ninja -DCORE_PLATFORM_NAME=x11 -DAPP_RENDER_SYSTEM=gl 
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' \
   -DENABLE_LTO=OFF -DENABLE_INTERNAL_FFMPEG=OFF -DENABLE_TESTING=ON
 cmake --build "$build" --target kodi-test kodi-x11 kodi-send -j5
-(cd "$build" && ./kodi-test --gtest_filter='TestAddonBuilder.*:TestFileFactory.*:TestAirTunesIdentity.*:TestAppliance*.*:TestFile.Read:TestFile.PipeBuffersOnceAndDrainsShortStreams')
+(cd "$build" && ./kodi-test --gtest_filter='TestAddonBuilder.*:TestFileFactory.*:TestAirTunesIdentity.*:TestAppliance*.*:TestFile.Read:TestFile.PipeBuffersOnceAndDrainsShortStreams:TestFile.SparseFileBeyond4GiB')
 ```
 
 When the fixed interface or other installed resources change, start with an empty build directory. Incremental builds can leave obsolete resources in place. To check an incremental build with the default Ubuntu install prefix, run `stage=$(mktemp -d)`, `DESTDIR="$stage" cmake --install "$build" --component kodi` and `cp "$build"/system/*.so "$stage/usr/local/share/kodi/system/"`. In the commands below set both `KODI_HOME` and `KODI_BIN_HOME` to `"$stage/usr/local/share/kodi"` and keep launching the executable from `"$build"`.
