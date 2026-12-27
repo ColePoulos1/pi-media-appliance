@@ -1548,8 +1548,7 @@ CMusicInfoScanner::DownloadAlbumInfo(const CAlbum& album,
     returns 503 errors for all calls from that IP address.
     To stay below the rate-limit threshold wait 1s before proceeding
     */
-    if (!info->IsPython())
-      ScannerWait(1000);
+    ScannerWait(1000);
   }
 
   CGUIDialogSelect *pDlg = NULL;
@@ -1693,8 +1692,7 @@ CMusicInfoScanner::DownloadAlbumInfo(const CAlbum& album,
   To stay below the rate-limit threshold wait 1s before proceeding incase next action is
   to scrape another album or artist
   */
-  if (!info->IsPython())
-    ScannerWait(1000);
+  ScannerWait(1000);
 
   albumInfo = scraper.GetAlbum(iSelectedAlbum);
 
@@ -1822,8 +1820,7 @@ CMusicInfoScanner::DownloadArtistInfo(const CArtist& artist,
     the server returns 503 errors for all calls from that IP address. To stay
     below the rate-limit threshold wait 1s before proceeding
     */
-    if (!info->IsPython())
-      ScannerWait(1000);
+    ScannerWait(1000);
   }
 
   int iSelectedArtist = 0;
@@ -1898,8 +1895,7 @@ CMusicInfoScanner::DownloadArtistInfo(const CArtist& artist,
   To stay below the rate-limit threshold wait 1s before proceeding incase next action is
   to scrape another album or artist
   */
-  if (!info->IsPython())
-    ScannerWait(1000);
+  ScannerWait(1000);
 
   scraper.LoadArtistInfo(iSelectedArtist, artist.strArtist);
   while (!scraper.Completed())

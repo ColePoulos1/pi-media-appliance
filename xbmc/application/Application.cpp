@@ -30,14 +30,9 @@
 #include "URL.h"
 #include "Util.h"
 #include "addons/AddonManager.h"
-#include "addons/AddonSystemSettings.h"
-#include "addons/RepositoryUpdater.h"
-#include "addons/Service.h"
 #include "addons/Skin.h"
-#include "addons/VFSEntry.h"
 #include "addons/addoninfo/AddonInfo.h"
 #include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
 #include "application/AppInboundProtocol.h"
 #include "application/AppParams.h"
 #include "application/ApplicationActionListeners.h"
@@ -65,7 +60,6 @@
 #ifdef HAS_FILESYSTEM_NFS
 #include "filesystem/NFSFile.h"
 #endif
-#include "filesystem/PluginDirectory.h"
 #include "filesystem/SpecialProtocol.h"
 #ifdef HAS_UPNP
 #include "filesystem/UPnPDirectory.h"
@@ -87,11 +81,7 @@
 #include "input/keyboard/KeyboardLayoutManager.h"
 #include "interfaces/AnnouncementManager.h"
 #include "interfaces/builtins/Builtins.h"
-#include "interfaces/generic/ScriptInvocationManager.h"
 #include "interfaces/json-rpc/JSONRPC.h"
-#ifdef HAS_PYTHON
-#include "interfaces/python/XBPython.h"
-#endif
 #include "messaging/ApplicationMessenger.h"
 #include "messaging/ThreadMessage.h"
 #include "messaging/helpers/DialogHelper.h"
@@ -371,15 +361,6 @@ bool CApplication::Create()
 
   CServiceBroker::GetLogging().Initialize(CSpecialProtocol::TranslatePath("special://logpath"));
 
-#ifdef TARGET_POSIX //! @todo Win32 has no special://home/ mapping by default, so we
-  //!       must create these here. Ideally this should be using special://home/ and
-  //!      be platform agnostic (i.e. unify the InitDirectories*() functions)
-  if (!CServiceBroker::GetAppParams()->HasPlatformDirectories())
-#endif
-  {
-    CDirectory::Create("special://xbmc/addons");
-  }
-
   // Init our DllLoaders emu env
   init_emu_environ();
 
@@ -555,11 +536,6 @@ bool CApplication::CreateGUI()
     return false;
   }
 
-  // Use the same appliance saver for idle, audio playback and Preview on every display.
-  auto screensaverModeSetting = std::static_pointer_cast<CSettingString>(
-      settings->GetSetting(CSettings::SETTING_SCREENSAVER_MODE));
-  screensaverModeSetting->SetDefault("screensaver.xbmc.builtin.black");
-
   if (sav_res)
     CDisplaySettings::GetInstance().SetCurrentResolution(RES_DESKTOP, true);
 
@@ -695,46 +671,6 @@ bool CApplication::Initialize()
 
     CServiceBroker::GetGUI()->GetWindowManager().CreateWindows();
 
-    skinHandling->m_confirmSkinChange = false;
-
-    std::vector<AddonInfoPtr> incompatibleAddons;
-    event.Reset();
-
-    // Addon migration
-    if (CServiceBroker::GetAddonMgr().GetIncompatibleEnabledAddonInfos(incompatibleAddons))
-    {
-      if (CAddonSystemSettings::GetInstance().GetAddonAutoUpdateMode() == AUTO_UPDATES_ON)
-      {
-        CServiceBroker::GetJobManager()->Submit(
-            [&event, &incompatibleAddons]() {
-              if (CServiceBroker::GetRepositoryUpdater().CheckForUpdates())
-                CServiceBroker::GetRepositoryUpdater().Await();
-
-              incompatibleAddons = CServiceBroker::GetAddonMgr().MigrateAddons();
-              event.Set();
-            },
-            CJob::PRIORITY_DEDICATED);
-        localizedStr = g_localizeStrings.Get(24151);
-        iDots = 1;
-        while (!event.Wait(1000ms))
-        {
-          CServiceBroker::GetRenderSystem()->ShowSplash(std::string(iDots, ' ') + localizedStr +
-                                                        std::string(iDots, '.'));
-          if (iDots == 3)
-            iDots = 1;
-          else
-            ++iDots;
-        }
-        m_incompatibleAddons = incompatibleAddons;
-      }
-      else
-      {
-        // If no update is active disable all incompatible addons during start
-        m_incompatibleAddons =
-            CServiceBroker::GetAddonMgr().DisableIncompatibleAddons(incompatibleAddons);
-      }
-    }
-
     // Start splashscreen and load skin
     CServiceBroker::GetRenderSystem()->ShowSplash("");
     skinHandling->m_confirmSkinChange = true;
@@ -815,7 +751,6 @@ bool CApplication::Initialize()
   if (!profileManager->UsingLoginScreen())
   {
     UpdateLibraries();
-    SetLoggingIn(false);
   }
 
   m_slowTimer.StartZero();
@@ -825,10 +760,6 @@ bool CApplication::Initialize()
   const auto appPlayer = GetComponent<CApplicationPlayer>();
   appListener->RegisterActionListener(&appPlayer->GetSeekHandler());
   appListener->RegisterActionListener(&CPlayerController::GetInstance());
-
-  CServiceBroker::GetRepositoryUpdater().Start();
-  if (!profileManager->UsingLoginScreen())
-    CServiceBroker::GetServiceAddons().Start();
 
   CLog::Log(LOGINFO, "initialize done");
 
@@ -1341,7 +1272,6 @@ bool CApplication::OnAction(const CAction &action)
     }
   }
 
-
   if (action.GetID() == ACTION_SWITCH_PLAYER)
   {
     const CPlayerCoreFactory &playerCoreFactory = m_ServiceManager->GetPlayerCoreFactory();
@@ -1576,7 +1506,6 @@ void CApplication::OnApplicationMessage(ThreadMessage* pMsg)
     SetLanguage(pMsg->strParam);
     break;
 
-
   case TMSG_SWITCHTOFULLSCREEN:
   {
     CGUIComponent* gui = CServiceBroker::GetGUI();
@@ -1642,10 +1571,6 @@ void CApplication::OnApplicationMessage(ThreadMessage* pMsg)
                   __FUNCTION__);
       }
     }
-    break;
-
-  case TMSG_EXECUTE_SCRIPT:
-    CScriptInvocationManager::GetInstance().ExecuteAsync(pMsg->strParam);
     break;
 
   case TMSG_EXECUTE_BUILT_IN:
@@ -1726,7 +1651,6 @@ void CApplication::OnApplicationMessage(ThreadMessage* pMsg)
     {
       if (items.Size() == 0)
       {
-        CServiceBroker::GetSettingsComponent()->GetSettings()->SetString(CSettings::SETTING_SCREENSAVER_MODE, "screensaver.xbmc.builtin.dim");
         GetComponent<CApplicationPowerHandling>()->ActivateScreenSaver();
       }
       else
@@ -1844,7 +1768,7 @@ void CApplication::FrameMove(bool processEvents, bool processGUI)
       appPlayer->GetSeekHandler().FrameMove();
     }
 
-    // Open the door for external calls e.g python exactly here.
+    // Allow external GUI calls here.
     // Window size can be between 2 and 10ms and depends on number of continuous requests
     if (m_WaitingExternalCalls)
     {
@@ -1906,7 +1830,6 @@ void CApplication::FrameMove(bool processEvents, bool processGUI)
   // this will go away when render systems gets its own thread
   CServiceBroker::GetWinSystem()->DriveRenderLoop();
 }
-
 
 void CApplication::ResetCurrentItem()
 {
@@ -1980,11 +1903,6 @@ bool CApplication::Cleanup()
     GetComponent<CApplicationSkinHandling>()->UnloadSkin();
 
     CServiceBroker::UnregisterTextureCache();
-
-    // stop all remaining scripts; must be done after skin has been unloaded,
-    // not before some windows still need it when deinitializing during skin
-    // unloading
-    CScriptInvocationManager::GetInstance().Uninitialize();
 
     const auto appPower = GetComponent<CApplicationPowerHandling>();
     appPower->m_globalScreensaverInhibitor.Release();
@@ -2137,13 +2055,6 @@ bool CApplication::Stop(int exitCode)
     else
       CLog::Log(LOGINFO, "Not saving settings (settings.xml is not present)");
 
-    // kodi may crash or deadlock during exit (shutdown / reboot) due to
-    // either a bug in core or misbehaving addons. so try saving
-    // skin settings early
-    CLog::Log(LOGINFO, "Saving skin settings");
-    if (g_SkinInfo != nullptr)
-      g_SkinInfo->SaveSettings();
-
     m_bStop = true;
     // Add this here to keep the same ordering behaviour for now
     // Needs cleaning up
@@ -2178,9 +2089,6 @@ bool CApplication::Stop(int exitCode)
     }
 #endif
 
-    for (const auto& vfsAddon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-      vfsAddon->DisconnectAll();
-
 #if defined(TARGET_POSIX) && defined(HAS_FILESYSTEM_SMB)
     smb.Deinit();
 #endif
@@ -2189,12 +2097,6 @@ bool CApplication::Stop(int exitCode)
     if (XBMCHelper::GetInstance().IsAlwaysOn() == false)
       XBMCHelper::GetInstance().Stop();
 #endif
-
-    // Stop services before unloading Python
-    CServiceBroker::GetServiceAddons().Stop();
-
-    // Stop any other python scripts that may be looping waiting for monitor.abortRequested()
-    CScriptInvocationManager::GetInstance().StopRunningScripts();
 
     // unregister action listeners
     const auto appListener = GetComponent<CApplicationActionListeners>();
@@ -2253,8 +2155,7 @@ private:
 
 bool CApplication::PlayMedia(CFileItem& item, const std::string& player, PLAYLIST::Id playlistId)
 {
-  // if the item is a plugin we need to resolve the plugin paths
-  if (URIUtils::HasPluginPath(item) && !XFILE::CPluginDirectory::GetResolvedPluginResult(item))
+  if (URIUtils::HasPluginPath(item))
     return false;
 
   if (item.IsSmartPlayList())
@@ -3074,9 +2975,6 @@ void CApplication::AnnouncePlaybackAVStart()
   CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::Player, "OnAVStart",
                                                      m_itemCurrentFile, param);
   m_playerEvent.Set();
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnAVStarted(*m_itemCurrentFile);
-#endif
 }
 
 bool CApplication::PlayFileInternal(CFileItem item, const std::string& player, bool bRestart)
@@ -3594,27 +3492,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
             appVolume->GetVolumeRatio() <= CApplicationVolumeHandling::VOLUME_MINIMUM)
           appVolume->ShowVolumeBar();
 
-        if (!m_incompatibleAddons.empty())
-        {
-          // filter addons that are not dependencies
-          std::vector<std::string> disabledAddonNames;
-          for (const auto& addoninfo : m_incompatibleAddons)
-          {
-            if (!CAddonType::IsDependencyType(addoninfo->MainType()))
-              disabledAddonNames.emplace_back(addoninfo->Name());
-          }
-
-          // migration (incompatible addons) dialog
-          auto addonList = StringUtils::Join(disabledAddonNames, ", ");
-          auto msg = StringUtils::Format(g_localizeStrings.Get(24149), addonList);
-          HELPERS::ShowOKDialogText(CVariant{24148}, CVariant{std::move(msg)});
-          m_incompatibleAddons.clear();
-        }
-
-        // offer enabling addons at kodi startup that are disabled due to
-        // e.g. os package manager installation on linux
-        ConfigureAndEnableAddons();
-
         m_bInitializing = false;
 
         if (message.GetSenderId() == WINDOW_SETTINGS_PROFILES)
@@ -3671,12 +3548,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
       CServiceBroker::GetGUI()->GetInfoManager().SetCurrentItem(*m_itemCurrentFile);
       g_partyModeManager.OnSongChange(true);
 
-#ifdef HAS_PYTHON
-      // informs python script currently running playback has started
-      // (does nothing if python is not loaded)
-      CServiceBroker::GetXBPython().OnPlayBackStarted(*m_itemCurrentFile);
-#endif
-
       CVariant param;
       param["player"]["speed"] = 1;
       param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
@@ -3720,11 +3591,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
         GetComponent<CApplicationPlayer>()->OnNothingToQueueNotify();
         return true;
       }
-      // handle plugin://
-      CURL url(file.GetDynPath());
-      if (url.IsProtocol("plugin"))
-        XFILE::CPluginDirectory::GetPluginResult(url.Get(), file, false);
-
       // Don't queue if next media type is different from current one
       bool bNothingToQueue = false;
 
@@ -3804,9 +3670,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
     m_playerEvent.Set();
     ResetCurrentItem();
     PlaybackCleanup();
-#ifdef HAS_PYTHON
-    CServiceBroker::GetXBPython().OnPlayBackStopped();
-#endif
      return true;
   }
 
@@ -3852,9 +3715,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
         PlaybackCleanup();
     }
 
-#ifdef HAS_PYTHON
-    CServiceBroker::GetXBPython().OnPlayBackEnded();
-#endif
     return true;
   }
 
@@ -3907,11 +3767,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
 
   case GUI_MSG_PLAYBACK_AVCHANGE:
   {
-#ifdef HAS_PYTHON
-    // informs python script currently running playback has started
-    // (does nothing if python is not loaded)
-    CServiceBroker::GetXBPython().OnAVChange();
-#endif
     CVariant param;
     param["player"]["speed"] = 1;
     param["player"]["playerid"] = AnnouncementPlayerId(*m_itemCurrentFile);
@@ -4027,13 +3882,6 @@ bool CApplication::ExecuteXBMCAction(std::string actionStr,
       return true;
     }
     CFileItem item(actionStr, false);
-#ifdef HAS_PYTHON
-    if (item.IsPythonScript())
-    { // a python script
-      CScriptInvocationManager::GetInstance().ExecuteAsync(item.GetPath());
-    }
-    else
-#endif
     if (item.IsAudio() || item.IsVideo() || item.IsGame())
     { // an audio or video file
       PlayFile(item, "");
@@ -4049,89 +3897,14 @@ bool CApplication::ExecuteXBMCAction(std::string actionStr,
   return true;
 }
 
-void CApplication::ConfigureAndEnableAddons()
-{
-  std::vector<std::shared_ptr<IAddon>>
-      disabledAddons; /*!< Installed addons, but not auto-enabled via manifest */
-
-  auto& addonMgr = CServiceBroker::GetAddonMgr();
-
-  if (addonMgr.GetDisabledAddons(disabledAddons) && !disabledAddons.empty())
-  {
-    // this applies to certain platforms only:
-    // look at disabled addons with disabledReason == NONE, usually those are installed via package managers or manually.
-    // also try to enable add-ons with disabledReason == INCOMPATIBLE at startup for all platforms.
-
-    bool isConfigureAddonsAtStartupEnabled =
-        m_ServiceManager->GetPlatform().IsConfigureAddonsAtStartupEnabled();
-
-    for (const auto& addon : disabledAddons)
-    {
-      if (addonMgr.IsAddonDisabledWithReason(addon->ID(), ADDON::AddonDisabledReason::INCOMPATIBLE))
-      {
-        auto addonInfo = addonMgr.GetAddonInfo(addon->ID(), AddonType::UNKNOWN);
-        if (addonInfo && addonMgr.IsCompatible(addonInfo))
-        {
-          CLog::Log(LOGDEBUG, "CApplication::{}: enabling the compatible version of [{}].",
-                    __FUNCTION__, addon->ID());
-          addonMgr.EnableAddon(addon->ID());
-        }
-        continue;
-      }
-
-      if (addonMgr.IsAddonDisabledExcept(addon->ID(), ADDON::AddonDisabledReason::NONE) ||
-          CAddonType::IsDependencyType(addon->MainType()))
-      {
-        continue;
-      }
-
-      if (isConfigureAddonsAtStartupEnabled)
-      {
-        if (HELPERS::ShowYesNoDialogLines(CVariant{24039}, // Disabled add-ons
-                                          CVariant{24059}, // Would you like to enable this add-on?
-                                          CVariant{addon->Name()}) == DialogResponse::CHOICE_YES)
-        {
-          if (addon->CanHaveAddonOrInstanceSettings())
-          {
-            if (CGUIDialogAddonSettings::ShowForAddon(addon))
-            {
-              // only enable if settings dialog hasn't been cancelled
-              addonMgr.EnableAddon(addon->ID());
-            }
-          }
-          else
-          {
-            addonMgr.EnableAddon(addon->ID());
-          }
-        }
-        else
-        {
-          // user chose not to configure/enable so we're not asking anymore
-          addonMgr.UpdateDisabledReason(addon->ID(), ADDON::AddonDisabledReason::USER);
-        }
-      }
-    }
-  }
-}
-
 void CApplication::Process()
 {
-  // dispatch the messages generated by python or other threads to the current window
+  // dispatch the messages generated by other threads to the current window
   CServiceBroker::GetGUI()->GetWindowManager().DispatchThreadMessages();
 
   // process messages which have to be send to the gui
   // (this can only be done after CServiceBroker::GetGUI()->GetWindowManager().Render())
   CServiceBroker::GetAppMessenger()->ProcessWindowMessages();
-
-  // handle any active scripts
-
-  {
-    // Allow processing of script threads to let them shut down properly.
-    CSingleExit ex(CServiceBroker::GetWinSystem()->GetGfxContext());
-    m_frameMoveGuard.unlock();
-    CScriptInvocationManager::GetInstance().Process();
-    m_frameMoveGuard.lock();
-  }
 
   // process messages, even if a movie is playing
   CServiceBroker::GetAppMessenger()->ProcessMessages();
@@ -4249,9 +4022,6 @@ void CApplication::ProcessSlow()
 #ifdef HAS_FILESYSTEM_NFS
   gNfsConnection.CheckIfIdle();
 #endif
-
-  for (const auto& vfsAddon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-    vfsAddon->ClearOutIdle();
 
   CServiceBroker::GetMediaManager().ProcessEvents();
 
@@ -4595,15 +4365,6 @@ bool CApplication::LoadLanguage(bool reload)
   return true;
 }
 
-void CApplication::SetLoggingIn(bool switchingProfiles)
-{
-  // don't save skin settings on unloading when logging into another profile
-  // because in that case we have already loaded the new profile and
-  // would therefore write the previous skin's settings into the new profile
-  // instead of into the previous one
-  GetComponent<CApplicationSkinHandling>()->m_saveSkinOnUnloading = !switchingProfiles;
-}
-
 void CApplication::PrintStartupLog()
 {
   CLog::Log(LOGINFO, "-----------------------------------------------------------------------");
@@ -4704,6 +4465,4 @@ void CApplication::CloseNetworkShares()
   gNfsConnection.Deinit();
 #endif
 
-  for (const auto& vfsAddon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-    vfsAddon->DisconnectAll();
 }

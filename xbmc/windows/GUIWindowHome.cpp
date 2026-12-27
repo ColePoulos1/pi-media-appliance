@@ -8,6 +8,7 @@
 
 #include "GUIWindowHome.h"
 
+#include "ApplianceNetworkSettings.h"
 #include "ApplianceSlideshow.h"
 #include "GUIUserMessages.h"
 #include "PasswordManager.h"
@@ -164,7 +165,6 @@ constexpr int IMPORT_FINISHED = GUI_MSG_USER + 1;
 constexpr int IMPORT_PROGRESS = GUI_MSG_USER + 55;
 constexpr int CATALOG_FINISHED = GUI_MSG_USER + 2;
 constexpr char LOCAL_ONLY[] = "appliance.localonly";
-constexpr char NETWORK_ADDON[] = "service.libreelec.settings";
 
 CFileItemPtr SeasonCard(int show, int season, const std::string& label, const std::string& poster)
 {
@@ -219,16 +219,6 @@ bool ChooseGuiResolution(CGUIDialogSelect& dialog)
   }
   CServiceBroker::GetAppMessenger()->PostMsg(TMSG_RESTARTAPP);
   return true;
-}
-
-bool HasNetworkSettings()
-{
-  return CServiceBroker::GetAddonMgr().IsAddonInstalled(NETWORK_ADDON);
-}
-
-void OpenNetworkSettings()
-{
-  CBuiltins::GetInstance().Execute("RunScript(service.libreelec.settings,network)");
 }
 
 std::optional<std::string> BrowseApplianceFolder(const std::string& action)
@@ -377,7 +367,7 @@ void OpenRemoteSettings()
 
 void OfferRemoteSetup()
 {
-  if (!HasNetworkSettings() || !CServiceBroker::GetNetwork().IsConnected() ||
+  if (!KODI::APPLIANCE::NETWORK::Available() || !CServiceBroker::GetNetwork().IsConnected() ||
       CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
           CSettings::SETTING_SERVICES_WEBSERVER))
     return;
@@ -650,12 +640,12 @@ void CGUIWindowHome::OnInitWindow()
 {
   const bool setupComplete = KODI::APPLIANCE::IsSetupComplete();
   SetProperty("ApplianceSetupComplete", setupComplete);
-  SetProperty("ApplianceNetworkSettings", HasNetworkSettings());
+  SetProperty("ApplianceNetworkSettings", KODI::APPLIANCE::NETWORK::Available());
   CGUIWindow::OnInitWindow();
   if (!setupComplete)
   {
     int step = USE_LOCAL_MEDIA;
-    if (HasNetworkSettings())
+    if (KODI::APPLIANCE::NETWORK::Available())
       step = CServiceBroker::GetNetwork().IsConnected() ? TORBOX_ACCOUNT : NETWORK_SETTINGS;
     SET_CONTROL_FOCUS(step, 0);
   }
@@ -1854,7 +1844,8 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int screensaver = dialog->Add("Screensaver");
     const auto guiLimit = CServiceBroker::GetSettingsComponent()->GetSettings()->GetSetting(GUI_LIMIT);
     const int resolution = guiLimit && guiLimit->IsVisible() ? dialog->Add("GUI Resolution") : -1;
-    const int network = HasNetworkSettings() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
+    const int network =
+        KODI::APPLIANCE::NETWORK::Available() ? dialog->Add(g_localizeStrings.Get(42039)) : -1;
     const int backup = dialog->Add("Backup");
     const int updates = KODI::APPLIANCE::UPDATE::Enabled() ? dialog->Add("System Updates") : -1;
     const int power = dialog->Add(g_localizeStrings.Get(33060));
@@ -1889,7 +1880,7 @@ void CGUIWindowHome::OpenApplianceSettings()
         return;
     }
     else if (selected == network)
-      OpenNetworkSettings();
+      KODI::APPLIANCE::NETWORK::Open();
     else if (selected == backup)
     {
       if (OpenBackupSettings())
@@ -2408,7 +2399,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         }
         return true;
       case NETWORK_SETTINGS:
-        OpenNetworkSettings();
+        KODI::APPLIANCE::NETWORK::Open();
         return true;
       case RETRY_FEEDS:
         if (!m_shelfRequest && !m_failedFeeds.empty())

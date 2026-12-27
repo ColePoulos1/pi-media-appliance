@@ -24,22 +24,13 @@
 #include "Directory.h"
 #include "FileItem.h"
 #include "PlaylistFileDirectory.h"
-#include "ServiceBroker.h"
 #include "SmartPlaylistDirectory.h"
 #include "URL.h"
 #include "XbtDirectory.h"
 #include "ZipDirectory.h"
-#include "addons/AudioDecoder.h"
-#include "addons/ExtsMimeSupportList.h"
-#include "addons/VFSEntry.h"
-#include "addons/addoninfo/AddonInfo.h"
 #include "playlists/PlayListFactory.h"
 #include "playlists/SmartPlayList.h"
-#include "utils/StringUtils.h"
-#include "utils/log.h"
 
-using namespace ADDON;
-using namespace KODI::ADDONS;
 using namespace XFILE;
 using namespace PLAYLIST;
 
@@ -52,90 +43,6 @@ IFileDirectory* CFileDirectoryFactory::Create(const CURL& url, CFileItem* pItem,
 {
   if (url.IsProtocol("stack")) // disqualify stack as we need to work with each of the parts instead
     return NULL;
-
-  /**
-   * Check available binary addons which can contain files with underlaid
-   * folders / files.
-   * Currently in vfs and audiodecoder addons.
-   *
-   * @note The file extensions are absolutely necessary for these in order to
-   * identify the associated add-on.
-   */
-  /**@{*/
-
-  // Get file extensions to find addon related to it.
-  std::string strExtension = URIUtils::GetExtension(url);
-  StringUtils::ToLower(strExtension);
-
-  if (!strExtension.empty() && CServiceBroker::IsAddonInterfaceUp())
-  {
-    /*!
-     * Scan here about audiodecoder addons.
-     *
-     * @note: Do not check audio decoder files that are already open, they cannot
-     * contain any further sub-folders.
-     */
-    if (!StringUtils::EndsWith(strExtension, KODI_ADDON_AUDIODECODER_TRACK_EXT))
-    {
-      auto addonInfos = CServiceBroker::GetExtsMimeSupportList().GetExtensionSupportedAddonInfos(
-          strExtension, CExtsMimeSupportList::FilterSelect::hasTracks);
-      for (const auto& addonInfo : addonInfos)
-      {
-        std::unique_ptr<CAudioDecoder> result = std::make_unique<CAudioDecoder>(addonInfo.second);
-        if (!result->CreateDecoder() || !result->ContainsFiles(url))
-        {
-          CLog::Log(LOGINFO,
-                    "CFileDirectoryFactory::{}: Addon '{}' support extension '{}' but creation "
-                    "failed (seems not supported), trying other addons and Kodi",
-                    __func__, addonInfo.second->ID(), strExtension);
-          continue;
-        }
-        return result.release();
-      }
-    }
-
-    /*!
-     * Scan here about VFS addons.
-     */
-    for (const auto& vfsAddon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-    {
-      if (vfsAddon->HasFileDirectories())
-      {
-        auto exts = StringUtils::Split(vfsAddon->GetExtensions(), "|");
-        if (std::find(exts.begin(), exts.end(), strExtension) != exts.end())
-        {
-          CVFSEntryIFileDirectoryWrapper* wrap = new CVFSEntryIFileDirectoryWrapper(vfsAddon);
-          if (wrap->ContainsFiles(url))
-          {
-            if (wrap->m_items.Size() == 1)
-            {
-              // one STORED file - collapse it down
-              *pItem = *wrap->m_items[0];
-            }
-            else
-            {
-              // compressed or more than one file -> create a dir
-              pItem->SetPath(wrap->m_items.GetPath());
-            }
-
-            // Check for folder, if yes return also wrap.
-            // Needed to fix for e.g. RAR files with only one file inside
-            pItem->m_bIsFolder = URIUtils::HasSlashAtEnd(pItem->GetPath());
-            if (pItem->m_bIsFolder)
-              return wrap;
-          }
-          else
-          {
-            pItem->m_bIsFolder = true;
-          }
-
-          delete wrap;
-          return nullptr;
-        }
-      }
-    }
-  }
-  /**@}*/
 
   if (pItem->IsRSS())
     return new CRSSDirectory();

@@ -9,7 +9,7 @@
 #pragma once
 
 #include "GameClientSubsystem.h"
-#include "addons/binary-addons/AddonDll.h"
+#include "addons/Addon.h"
 #include "addons/kodi-dev-kit/include/kodi/addon-instance/Game.h"
 #include "threads/CriticalSection.h"
 
@@ -113,7 +113,7 @@ public:
  * from 1,200 lines to just over 600. Reducing this further is the challenge.
  * You must now choose whether to accept.
  */
-class CGameClient : public ADDON::CAddonDll, private CGameClientStruct
+class CGameClient : public ADDON::CAddon, private CGameClientStruct
 {
 public:
   explicit CGameClient(const ADDON::AddonInfoPtr& addonInfo);
@@ -132,9 +132,7 @@ public:
   CGameClientProperties& AddonProperties() { return *m_subsystems.AddonProperties; }
   CGameClientStreams& Streams() { return *m_subsystems.Streams; }
 
-  // Implementation of IAddon via CAddonDll
-  std::string LibPath() const override;
-  ADDON::AddonPtr GetRunningInstance() const override;
+  bool Initialized() const { return false; }
 
   // Query properties of the game client
   bool SupportsStandalone() const { return m_bSupportsStandalone; }

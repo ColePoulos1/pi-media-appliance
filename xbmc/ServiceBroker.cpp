@@ -87,33 +87,6 @@ ADDON::CAddonMgr& CServiceBroker::GetAddonMgr()
   return g_application.m_ServiceManager->GetAddonMgr();
 }
 
-ADDON::CBinaryAddonManager& CServiceBroker::GetBinaryAddonManager()
-{
-  return g_application.m_ServiceManager->GetBinaryAddonManager();
-}
-
-ADDON::CBinaryAddonCache& CServiceBroker::GetBinaryAddonCache()
-{
-  return g_application.m_ServiceManager->GetBinaryAddonCache();
-}
-
-ADDONS::CExtsMimeSupportList& CServiceBroker::GetExtsMimeSupportList()
-{
-  return g_application.m_ServiceManager->GetExtsMimeSupportList();
-}
-
-ADDON::CVFSAddonCache& CServiceBroker::GetVFSAddonCache()
-{
-  return g_application.m_ServiceManager->GetVFSAddonCache();
-}
-
-#ifdef HAS_PYTHON
-XBPython& CServiceBroker::GetXBPython()
-{
-  return g_application.m_ServiceManager->GetXBPython();
-}
-#endif
-
 #if defined(HAS_FILESYSTEM_SMB)
 WSDiscovery::IWSDiscovery& CServiceBroker::GetWSDiscovery()
 {
@@ -193,16 +166,6 @@ CFavouritesService& CServiceBroker::GetFavouritesService()
   return g_application.m_ServiceManager->GetFavouritesService();
 }
 
-ADDON::CServiceAddonManager& CServiceBroker::GetServiceAddons()
-{
-  return g_application.m_ServiceManager->GetServiceAddons();
-}
-
-ADDON::CRepositoryUpdater& CServiceBroker::GetRepositoryUpdater()
-{
-  return g_application.m_ServiceManager->GetRepositoryUpdater();
-}
-
 CInputManager& CServiceBroker::GetInputManager()
 {
   return g_application.m_ServiceManager->GetInputManager();
@@ -216,11 +179,6 @@ CFileExtensionProvider& CServiceBroker::GetFileExtensionProvider()
 CNetworkBase& CServiceBroker::GetNetwork()
 {
   return g_application.m_ServiceManager->GetNetwork();
-}
-
-bool CServiceBroker::IsAddonInterfaceUp()
-{
-  return g_application.m_ServiceManager && g_application.m_ServiceManager->init_level > 1;
 }
 
 bool CServiceBroker::IsServiceManagerUp()
@@ -254,11 +212,6 @@ CRenderSystemBase* CServiceBroker::GetRenderSystem()
 CPowerManager& CServiceBroker::GetPowerManager()
 {
   return g_application.m_ServiceManager->GetPowerManager();
-}
-
-CWeatherManager& CServiceBroker::GetWeatherManager()
-{
-  return g_application.m_ServiceManager->GetWeatherManager();
 }
 
 CPlayerCoreFactory& CServiceBroker::GetPlayerCoreFactory()

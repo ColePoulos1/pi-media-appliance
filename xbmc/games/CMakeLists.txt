@@ -1,10 +1,8 @@
 set(SOURCES GameServices.cpp
-            GameSettings.cpp
-            GameUtils.cpp)
+            GameSettings.cpp)
 
 set(HEADERS GameServices.h
             GameSettings.h
-            GameTypes.h
-            GameUtils.h)
+            GameTypes.h)
 
 core_add_library(games)

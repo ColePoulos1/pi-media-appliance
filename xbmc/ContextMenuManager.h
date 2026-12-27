@@ -15,12 +15,6 @@
 #include <utility>
 #include <vector>
 
-namespace ADDON
-{
-struct AddonEvent;
-class CAddonMgr;
-} // namespace ADDON
-
 using ContextMenuView = std::vector<std::shared_ptr<const IContextMenuItem>>;
 
 class CContextMenuManager
@@ -29,7 +23,7 @@ public:
   static const CContextMenuItem MAIN;
   static const CContextMenuItem MANAGE;
 
-  explicit CContextMenuManager(ADDON::CAddonMgr& addonMgr);
+  CContextMenuManager() = default;
   ~CContextMenuManager();
 
   void Init();
@@ -50,37 +44,11 @@ public:
    */
   ContextMenuView GetItems(const CFileItem& fileItem, const CContextMenuItem& root) const;
 
-  /*! \brief Checks whether addon context menu items are available for a file item.
-   \param fileItem the file item
-   \param root the root context menu item
-   \return true if any items are present, false otherwise
-   */
-  bool HasAddonItems(const CFileItem& fileItem, const CContextMenuItem& root) const;
-
-  /*! \brief Gets the addon context menu items available for a file item.
-   \param fileItem the file item
-   \param root the root context menu item
-   \return the items
-   \sa ContextMenuView
-   */
-  ContextMenuView GetAddonItems(const CFileItem& fileItem, const CContextMenuItem& root) const;
-
 private:
   CContextMenuManager(const CContextMenuManager&) = delete;
   CContextMenuManager& operator=(CContextMenuManager const&) = delete;
 
-  bool IsVisible(
-    const CContextMenuItem& menuItem,
-    const CContextMenuItem& root,
-    const CFileItem& fileItem) const;
-
-  void ReloadAddonItems();
-  void OnEvent(const ADDON::AddonEvent& event);
-
-  ADDON::CAddonMgr& m_addonMgr;
-
   mutable CCriticalSection m_criticalSection;
-  std::vector<CContextMenuItem> m_addonItems;
   std::vector<std::shared_ptr<IContextMenuItem>> m_items;
 };
 

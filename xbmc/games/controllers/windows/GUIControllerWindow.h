@@ -8,7 +8,7 @@
 
 #pragma once
 
-#include "addons/RepositoryUpdater.h"
+#include "addons/AddonEvents.h"
 #include "games/GameTypes.h"
 #include "guilib/GUIDialog.h"
 
@@ -18,7 +18,6 @@ namespace KODI
 {
 namespace GAME
 {
-class CControllerInstaller;
 class IControllerList;
 class IFeatureList;
 
@@ -48,12 +47,9 @@ private:
   void UpdateButtons(void);
 
   // Callbacks for events
-  void OnEvent(const ADDON::CRepositoryUpdater::RepositoryUpdated& event);
   void OnEvent(const ADDON::AddonEvent& event);
 
   // Action for the available button
-  void GetMoreControllers(void);
-  void GetAllControllers();
   void ResetController(void);
   void ShowHelp(void);
   void ShowButtonCaptureDialog(void);
@@ -66,7 +62,6 @@ private:
   std::string m_controllerId;
 
   // Controller parameters
-  std::unique_ptr<CControllerInstaller> m_installer;
 };
 } // namespace GAME
 } // namespace KODI

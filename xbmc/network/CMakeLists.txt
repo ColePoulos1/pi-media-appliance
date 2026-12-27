@@ -26,6 +26,11 @@ set(HEADERS DNSNameCache.h
             Zeroconf.h
             ZeroconfBrowser.h)
 
+if(TARGET DBus::DBus)
+  list(APPEND SOURCES ApplianceNetwork.cpp)
+  list(APPEND HEADERS ApplianceNetwork.h)
+endif()
+
 if(ENABLE_OPTICAL)
   list(APPEND SOURCES cddb.cpp)
   list(APPEND HEADERS cddb.h)

@@ -11,7 +11,6 @@
 #include "OSScreenSaverAndroid.h"
 #include "ServiceBroker.h"
 #include "WinEventsAndroid.h"
-#include "addons/interfaces/platform/android/System.h"
 #include "cores/RetroPlayer/process/android/RPProcessInfoAndroid.h"
 #include "cores/RetroPlayer/rendering/VideoRenderers/RPRendererOpenGLES.h"
 #include "cores/VideoPlayer/DVDCodecs/Audio/DVDAudioCodecAndroidMediaCodec.h"
@@ -81,7 +80,6 @@ bool CWinSystemAndroid::InitWindowSystem()
   RETRO::CRPProcessInfoAndroid::RegisterRendererFactory(new RETRO::CRendererFactoryOpenGLES);
   CRendererMediaCodec::Register();
   CRendererMediaCodecSurface::Register();
-  ADDON::Interface_Android::Register();
   DRM::CMediaDrmCryptoSession::Register();
   VIDEOPLAYER::CProcessInfoAndroid::Register();
 

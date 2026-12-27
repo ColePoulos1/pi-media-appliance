@@ -31,64 +31,15 @@ namespace ADDON
 CLanguageResource::CLanguageResource(const AddonInfoPtr& addonInfo)
   : CResource(addonInfo, AddonType::RESOURCE_LANGUAGE)
 {
-  // parse <extension> attributes
-  m_locale =
-      CLocale::FromString(Type(AddonType::RESOURCE_LANGUAGE)->GetValue("@locale").asString());
+  m_locale = CLocale::FromString("en_GB");
+  m_charsetGui = m_charsetSubtitle = "CP1252";
+  m_dvdLanguageMenu = m_dvdLanguageAudio = m_dvdLanguageSubtitle = "en";
+  m_sortTokens = {"The ", "The.", "The_"};
+}
 
-  // parse <charsets>
-  const CAddonExtensions* charsetsElement =
-      Type(AddonType::RESOURCE_LANGUAGE)->GetElement("charsets");
-  if (charsetsElement != nullptr)
-  {
-    m_charsetGui = charsetsElement->GetValue("gui").asString();
-    m_forceUnicodeFont = charsetsElement->GetValue("gui@unicodefont").asBoolean();
-    m_charsetSubtitle = charsetsElement->GetValue("subtitle").asString();
-  }
-
-  // parse <dvd>
-  const CAddonExtensions* dvdElement = Type(AddonType::RESOURCE_LANGUAGE)->GetElement("dvd");
-  if (dvdElement != nullptr)
-  {
-    m_dvdLanguageMenu = dvdElement->GetValue("menu").asString();
-    m_dvdLanguageAudio = dvdElement->GetValue("audio").asString();
-    m_dvdLanguageSubtitle = dvdElement->GetValue("subtitle").asString();
-  }
-  // fall back to the language of the addon if a DVD language is not defined
-  if (m_dvdLanguageMenu.empty())
-    m_dvdLanguageMenu = m_locale.GetLanguageCode();
-  if (m_dvdLanguageAudio.empty())
-    m_dvdLanguageAudio = m_locale.GetLanguageCode();
-  if (m_dvdLanguageSubtitle.empty())
-    m_dvdLanguageSubtitle = m_locale.GetLanguageCode();
-
-  // parse <sorttokens>
-  const CAddonExtensions* sorttokensElement =
-      Type(AddonType::RESOURCE_LANGUAGE)->GetElement("sorttokens");
-  if (sorttokensElement != nullptr)
-  {
-    /* First loop goes around rows e.g.
-     *   <token separators="'">L</token>
-     *   <token>Le</token>
-     *   ...
-     */
-    for (const auto& values : sorttokensElement->GetValues())
-    {
-      /* Second loop goes around the row parts, e.g.
-       *   separators = "'"
-       *   token = Le
-       */
-      std::string token = values.second.GetValue("token").asString();
-      std::string separators = values.second.GetValue("token@separators").asString();
-      if (!token.empty())
-      {
-        if (separators.empty())
-          separators = " ._";
-
-        for (auto separator : separators)
-          m_sortTokens.insert(token + separator);
-      }
-    }
-  }
+std::string CLanguageResource::GetFullPath(const std::string& file) const
+{
+  return URIUtils::AddFileToFolder(Path(), file);
 }
 
 bool CLanguageResource::IsInUse() const

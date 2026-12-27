@@ -1,5 +1,4 @@
-set(SOURCES AddonBuiltins.cpp
-            ApplicationBuiltins.cpp
+set(SOURCES ApplicationBuiltins.cpp
             Builtins.cpp
             CECBuiltins.cpp
             GUIBuiltins.cpp
@@ -13,8 +12,7 @@ set(SOURCES AddonBuiltins.cpp
             SkinBuiltins.cpp
             SystemBuiltins.cpp)
 
-set(HEADERS AddonBuiltins.h
-            AndroidBuiltins.h
+set(HEADERS AndroidBuiltins.h
             ApplicationBuiltins.h
             Builtins.h
             CECBuiltins.h

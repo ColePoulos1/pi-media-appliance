@@ -191,11 +191,6 @@
 #define WINDOW_START                      12998 // first window to load
 #define WINDOW_STARTUP_ANIM               12999 // for startup animations
 
-// WINDOW_ID's from 13000 to 13099 reserved for Python
-
-#define WINDOW_PYTHON_START               13000
-#define WINDOW_PYTHON_END                 13099
-
 // WINDOW_ID's from 14000 to 14099 reserved for Addons
 
 #define WINDOW_ADDON_START                14000

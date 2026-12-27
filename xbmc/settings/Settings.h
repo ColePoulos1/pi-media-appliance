@@ -59,12 +59,8 @@ public:
   static constexpr auto SETTING_FILELISTS_ALLOWFILEDELETION = "filelists.allowfiledeletion";
   static constexpr auto SETTING_FILELISTS_SHOWADDSOURCEBUTTONS = "filelists.showaddsourcebuttons";
   static constexpr auto SETTING_FILELISTS_SHOWHIDDEN = "filelists.showhidden";
-  static constexpr auto SETTING_SCREENSAVER_MODE = "screensaver.mode";
-  static constexpr auto SETTING_SCREENSAVER_SETTINGS = "screensaver.settings";
   static constexpr auto SETTING_SCREENSAVER_PREVIEW = "screensaver.preview";
   static constexpr auto SETTING_SCREENSAVER_TIME = "screensaver.time";
-  static constexpr auto SETTING_SCREENSAVER_DISABLEFORAUDIO = "screensaver.disableforaudio";
-  static constexpr auto SETTING_SCREENSAVER_USEDIMONPAUSE = "screensaver.usedimonpause";
   static constexpr auto SETTING_WINDOW_WIDTH = "window.width";
   static constexpr auto SETTING_WINDOW_HEIGHT = "window.height";
   static constexpr auto SETTING_VIDEOLIBRARY_SHOWUNWATCHEDPLOTS = "videolibrary.showunwatchedplots";
@@ -458,16 +454,6 @@ public:
   static constexpr auto SETTING_CACHEDVD_LAN = "cachedvd.lan";
   static constexpr auto SETTING_CACHEUNKNOWN_INTERNET = "cacheunknown.internet";
   static constexpr auto SETTING_SYSTEM_PLAYLISTSPATH = "system.playlistspath";
-  static constexpr auto SETTING_ADDONS_AUTOUPDATES = "general.addonupdates";
-  static constexpr auto SETTING_ADDONS_NOTIFICATIONS = "general.addonnotifications";
-  static constexpr auto SETTING_ADDONS_SHOW_RUNNING = "addons.showrunning";
-  static constexpr auto SETTING_ADDONS_ALLOW_UNKNOWN_SOURCES = "addons.unknownsources";
-  static constexpr auto SETTING_ADDONS_UPDATEMODE = "addons.updatemode";
-  static constexpr auto SETTING_ADDONS_MANAGE_DEPENDENCIES = "addons.managedependencies";
-  static constexpr auto SETTING_ADDONS_REMOVE_ORPHANED_DEPENDENCIES =
-      "addons.removeorphaneddependencies";
-  static constexpr auto SETTING_GENERAL_ADDONFOREIGNFILTER = "general.addonforeignfilter";
-  static constexpr auto SETTING_GENERAL_ADDONBROKENFILTER = "general.addonbrokenfilter";
   static constexpr auto SETTING_SOURCE_VIDEOS = "source.videos";
   static constexpr auto SETTING_SOURCE_MUSIC = "source.music";
   static constexpr auto SETTING_SOURCE_PICTURES = "source.pictures";

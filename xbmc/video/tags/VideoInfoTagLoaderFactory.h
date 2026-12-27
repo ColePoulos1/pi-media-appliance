@@ -23,8 +23,7 @@ namespace VIDEO
     //! \param type Type of tag loader. In particular used for tvshows
     static IVideoInfoTagLoader* CreateLoader(const CFileItem& item,
                                              const ADDON::ScraperPtr& info,
-                                             bool lookInFolder,
-                                             bool forceRefresh = false);
+                                             bool lookInFolder);
 
   protected:
     // No instancing of this class

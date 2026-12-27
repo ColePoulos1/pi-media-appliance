@@ -24,7 +24,6 @@
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
 #include "filesystem/MultiPathDirectory.h"
-#include "filesystem/PluginDirectory.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
@@ -277,14 +276,8 @@ namespace VIDEO
     if (content == CONTENT_NONE || ignoreFolder)
       return true;
 
-    if (URIUtils::IsPlugin(strDirectory) && !CPluginDirectory::IsMediaLibraryScanningAllowed(TranslateContent(content), strDirectory))
-    {
-      CLog::Log(
-          LOGINFO,
-          "VideoInfoScanner: Plugin '{}' does not support media library scanning for '{}' content",
-          CURL::GetRedacted(strDirectory), TranslateContent(content));
+    if (URIUtils::IsPlugin(strDirectory))
       return true;
-    }
 
     std::string hash, dbHash;
     if (content == CONTENT_MOVIES ||content == CONTENT_MUSICVIDEOS)
@@ -663,34 +656,7 @@ namespace VIDEO
       movieYear = tag->GetYear(); // movieYear is expected to be >= 0
     }
 
-    std::string identifierType;
-    std::string identifier;
     long lResult = -1;
-    if (info2->IsPython() && CUtil::GetFilenameIdentifier(movieTitle, identifierType, identifier))
-    {
-      const std::unordered_map<std::string, std::string> uniqueIDs{{identifierType, identifier}};
-      if (GetDetails(pItem, uniqueIDs, url, info2,
-                     (result == CInfoScanner::COMBINED_NFO || result == CInfoScanner::OVERRIDE_NFO)
-                         ? loader.get()
-                         : nullptr,
-                     pDlgProgress))
-      {
-        if ((lResult = AddVideo(pItem, info2->Content(), false, useLocal)) < 0)
-          return INFO_ERROR;
-
-        if (fetchEpisodes)
-        {
-          INFO_RET ret = RetrieveInfoForEpisodes(pItem, lResult, info2, useLocal, pDlgProgress);
-          if (ret == INFO_ADDED)
-          {
-            m_database.SetPathHash(pItem->GetPath(), pItem->GetProperty("hash").asString());
-            return INFO_ADDED;
-          }
-        }
-        return INFO_ADDED;
-      }
-    }
-
     if (pURL && pURL->HasUrls())
       url = *pURL;
     else if ((retVal = FindVideo(movieTitle, movieYear, info2, url, pDlgProgress)) <= 0)
@@ -698,7 +664,6 @@ namespace VIDEO
 
     CLog::Log(LOGDEBUG, "VideoInfoScanner: Fetching url '{}' using {} scraper (content: '{}')",
               url.GetFirstThumbUrl(), info2->Name(), TranslateContent(info2->Content()));
-    const std::unordered_map<std::string, std::string> uniqueIDs{{identifierType, identifier}};
 
     if (GetDetails(pItem, {}, url, info2,
                    (result == CInfoScanner::COMBINED_NFO || result == CInfoScanner::OVERRIDE_NFO)
@@ -769,26 +734,6 @@ namespace VIDEO
       CVideoInfoTag* tag = pItem->GetVideoInfoTag();
       movieTitle = tag->GetTitle();
       movieYear = tag->GetYear(); // movieYear is expected to be >= 0
-    }
-
-    std::string identifierType;
-    std::string identifier;
-    if (info2->IsPython() && CUtil::GetFilenameIdentifier(movieTitle, identifierType, identifier))
-    {
-      const std::unordered_map<std::string, std::string> uniqueIDs{{identifierType, identifier}};
-      if (GetDetails(pItem, uniqueIDs, url, info2,
-                     (result == CInfoScanner::COMBINED_NFO || result == CInfoScanner::OVERRIDE_NFO)
-                         ? loader.get()
-                         : nullptr,
-                     pDlgProgress))
-      {
-        const int dbId = AddVideo(pItem, info2->Content(), bDirNames, useLocal);
-        if (dbId < 0)
-          return INFO_ERROR;
-        if (!m_ignoreVideoVersions && ProcessVideoVersion(VideoDbContentType::MOVIES, dbId))
-          return INFO_HAVE_ALREADY;
-        return INFO_ADDED;
-      }
     }
 
     if (pURL && pURL->HasUrls())
@@ -864,23 +809,6 @@ namespace VIDEO
       CVideoInfoTag* tag = pItem->GetVideoInfoTag();
       movieTitle = tag->GetTitle();
       movieYear = tag->GetYear(); // movieYear is expected to be >= 0
-    }
-
-    std::string identifierType;
-    std::string identifier;
-    if (info2->IsPython() && CUtil::GetFilenameIdentifier(movieTitle, identifierType, identifier))
-    {
-      const std::unordered_map<std::string, std::string> uniqueIDs{{identifierType, identifier}};
-      if (GetDetails(pItem, uniqueIDs, url, info2,
-                     (result == CInfoScanner::COMBINED_NFO || result == CInfoScanner::OVERRIDE_NFO)
-                         ? loader.get()
-                         : nullptr,
-                     pDlgProgress))
-      {
-        if (AddVideo(pItem, info2->Content(), bDirNames, useLocal) < 0)
-          return INFO_ERROR;
-        return INFO_ADDED;
-      }
     }
 
     if (pURL && pURL->HasUrls())

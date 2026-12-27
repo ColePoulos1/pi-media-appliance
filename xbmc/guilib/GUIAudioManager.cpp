@@ -9,9 +9,7 @@
 #include "GUIAudioManager.h"
 
 #include "ServiceBroker.h"
-#include "addons/AddonManager.h"
 #include "addons/Skin.h"
-#include "addons/addoninfo/AddonType.h"
 #include "cores/AudioEngine/Interfaces/AE.h"
 #include "filesystem/Directory.h"
 #include "input/WindowTranslator.h"
@@ -100,11 +98,6 @@ void CGUIAudioManager::Stop()
     if (windowSound.second.deInitSound)
       windowSound.second.deInitSound->Stop();
   }
-
-  for (const auto& pythonSound : m_pythonSounds)
-  {
-    pythonSound.second->Stop();
-  }
 }
 
 // \brief Play a sound associated with a CAction
@@ -161,45 +154,9 @@ void CGUIAudioManager::PlayWindowSound(int id, WINDOW_SOUND event)
   sound->Play();
 }
 
-// \brief Play a sound given by filename
-void CGUIAudioManager::PlayPythonSound(const std::string& strFileName, bool useCached /*= true*/)
-{
-  std::unique_lock<CCriticalSection> lock(m_cs);
-
-  // it's not possible to play gui sounds when passthrough is active
-  if (!m_bEnabled)
-    return;
-
-  // If we already loaded the sound, just play it
-  const auto itsb = m_pythonSounds.find(strFileName);
-  if (itsb != m_pythonSounds.end())
-  {
-    const auto& sound = itsb->second;
-    if (useCached)
-    {
-      sound->Play();
-      return;
-    }
-    else
-    {
-      m_pythonSounds.erase(itsb);
-    }
-  }
-
-  auto sound = LoadSound(strFileName);
-  if (!sound)
-    return;
-
-  int vol = m_settings->GetInt(CSettings::SETTING_AUDIOOUTPUT_GUISOUNDVOLUME);
-  sound->SetVolume(0.01f * vol);
-  sound->Play();
-  m_pythonSounds.emplace(strFileName, std::move(sound));
-}
-
 void CGUIAudioManager::UnLoad()
 {
   m_windowSoundMap.clear();
-  m_pythonSounds.clear();
   m_actionSoundMap.clear();
   m_soundCache.clear();
 }
@@ -212,14 +169,7 @@ std::string GetSoundSkinPath()
   if (value.empty())
     return "";
 
-  ADDON::AddonPtr addon;
-  if (!CServiceBroker::GetAddonMgr().GetAddon(value, addon, ADDON::AddonType::RESOURCE_UISOUNDS,
-                                              ADDON::OnlyEnabled::CHOICE_YES))
-  {
-    CLog::Log(LOGINFO, "Unknown sounds addon '{}'. Setting default sounds.", value);
-    setting->Reset();
-  }
-  return URIUtils::AddFileToFolder("resource://", setting->GetValue());
+  return "special://xbmc/media/sounds/resources";
 }
 
 
@@ -389,13 +339,5 @@ void CGUIAudioManager::SetVolume(float level)
       windowSound.second.initSound->SetVolume(level);
     if (windowSound.second.deInitSound)
       windowSound.second.deInitSound->SetVolume(level);
-  }
-
-  {
-    for (const auto& pythonSound : m_pythonSounds)
-    {
-      if (pythonSound.second)
-        pythonSound.second->SetVolume(level);
-    }
   }
 }

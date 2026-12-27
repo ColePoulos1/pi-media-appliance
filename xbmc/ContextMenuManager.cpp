@@ -11,12 +11,6 @@
 #include "ContextMenuItem.h"
 #include "FileItem.h"
 #include "ServiceBroker.h"
-#include "addons/Addon.h"
-#include "addons/AddonEvents.h"
-#include "addons/AddonManager.h"
-#include "addons/ContextMenuAddon.h"
-#include "addons/IAddon.h"
-#include "addons/addoninfo/AddonType.h"
 #include "dialogs/GUIDialogContextMenu.h"
 #include "messaging/ApplicationMessenger.h"
 #include "utils/StringUtils.h"
@@ -27,14 +21,10 @@
 #include <iterator>
 #include <mutex>
 
-using namespace ADDON;
 
 const CContextMenuItem CContextMenuManager::MAIN = CContextMenuItem::CreateGroup("", "", "kodi.core.main", "");
 const CContextMenuItem CContextMenuManager::MANAGE = CContextMenuItem::CreateGroup("", "", "kodi.core.manage", "");
 
-
-CContextMenuManager::CContextMenuManager(CAddonMgr& addonMgr)
-  : m_addonMgr(addonMgr) {}
 
 CContextMenuManager::~CContextMenuManager()
 {
@@ -43,13 +33,11 @@ CContextMenuManager::~CContextMenuManager()
 
 void CContextMenuManager::Deinit()
 {
-  m_addonMgr.Events().Unsubscribe(this);
   m_items.clear();
 }
 
 void CContextMenuManager::Init()
 {
-  m_addonMgr.Events().Subscribe(this, &CContextMenuManager::OnEvent);
 
   std::unique_lock<CCriticalSection> lock(m_criticalSection);
   m_items = {
@@ -74,79 +62,6 @@ void CContextMenuManager::Init()
       std::make_shared<CONTEXTMENU::CVideoRemoveResumePoint>(),
   };
 
-  ReloadAddonItems();
-}
-
-void CContextMenuManager::ReloadAddonItems()
-{
-  VECADDONS addons;
-  m_addonMgr.GetAddons(addons, AddonType::CONTEXTMENU_ITEM);
-
-  std::vector<CContextMenuItem> addonItems;
-  for (const auto& addon : addons)
-  {
-    auto items = std::static_pointer_cast<CContextMenuAddon>(addon)->GetItems();
-    for (auto& item : items)
-    {
-      auto it = std::find(addonItems.begin(), addonItems.end(), item);
-      if (it == addonItems.end())
-        addonItems.push_back(item);
-    }
-  }
-
-  std::unique_lock<CCriticalSection> lock(m_criticalSection);
-  m_addonItems = std::move(addonItems);
-
-  CLog::Log(LOGDEBUG, "ContextMenuManager: addon menus reloaded.");
-}
-
-void CContextMenuManager::OnEvent(const ADDON::AddonEvent& event)
-{
-  if (typeid(event) == typeid(AddonEvents::ReInstalled) ||
-      typeid(event) == typeid(AddonEvents::UnInstalled))
-  {
-    ReloadAddonItems();
-  }
-  else if (typeid(event) == typeid(AddonEvents::Enabled))
-  {
-    AddonPtr addon;
-    if (m_addonMgr.GetAddon(event.addonId, addon, AddonType::CONTEXTMENU_ITEM,
-                            OnlyEnabled::CHOICE_YES))
-    {
-      std::unique_lock<CCriticalSection> lock(m_criticalSection);
-      auto items = std::static_pointer_cast<CContextMenuAddon>(addon)->GetItems();
-      for (auto& item : items)
-      {
-        auto it = std::find(m_addonItems.begin(), m_addonItems.end(), item);
-        if (it == m_addonItems.end())
-          m_addonItems.push_back(item);
-      }
-      CLog::Log(LOGDEBUG, "ContextMenuManager: loaded {}.", event.addonId);
-    }
-  }
-  else if (typeid(event) == typeid(AddonEvents::Disabled))
-  {
-    if (m_addonMgr.HasType(event.addonId, AddonType::CONTEXTMENU_ITEM))
-    {
-      ReloadAddonItems();
-    }
-  }
-}
-
-bool CContextMenuManager::IsVisible(
-  const CContextMenuItem& menuItem, const CContextMenuItem& root, const CFileItem& fileItem) const
-{
-  if (menuItem.GetLabel(fileItem).empty() || !root.IsParentOf(menuItem))
-    return false;
-
-  if (menuItem.IsGroup())
-  {
-    std::unique_lock<CCriticalSection> lock(m_criticalSection);
-    return std::any_of(m_addonItems.begin(), m_addonItems.end(),
-        [&](const CContextMenuItem& other){ return menuItem.IsParentOf(other) && other.IsVisible(fileItem); });
-  }
-
-  return menuItem.IsVisible(fileItem);
 }
 
 bool CContextMenuManager::HasItems(const CFileItem& fileItem, const CContextMenuItem& root) const
@@ -177,39 +92,6 @@ ContextMenuView CContextMenuManager::GetItems(const CFileItem& fileItem,
   return result;
 }
 
-bool CContextMenuManager::HasAddonItems(const CFileItem& fileItem,
-                                        const CContextMenuItem& root) const
-{
-  std::unique_lock<CCriticalSection> lock(m_criticalSection);
-  return std::any_of(m_addonItems.cbegin(), m_addonItems.cend(),
-                     [this, root, &fileItem](const CContextMenuItem& menu) {
-                       return IsVisible(menu, root, fileItem);
-                     });
-}
-
-ContextMenuView CContextMenuManager::GetAddonItems(const CFileItem& fileItem,
-                                                   const CContextMenuItem& root) const
-{
-  ContextMenuView result;
-  {
-    std::unique_lock<CCriticalSection> lock(m_criticalSection);
-    for (const auto& menu : m_addonItems)
-      if (IsVisible(menu, root, fileItem))
-        result.emplace_back(new CContextMenuItem(menu));
-  }
-
-  if (&root == &CContextMenuManager::MANAGE)
-  {
-    std::sort(result.begin(), result.end(),
-        [&](const ContextMenuView::value_type& lhs, const ContextMenuView::value_type& rhs)
-        {
-          return lhs->GetLabel(fileItem) < rhs->GetLabel(fileItem);
-        }
-    );
-  }
-  return result;
-}
-
 bool CONTEXTMENU::HasAnyMenuItemsFor(const std::shared_ptr<CFileItem>& fileItem,
                                      const CContextMenuItem& root)
 {
@@ -220,8 +102,7 @@ bool CONTEXTMENU::HasAnyMenuItemsFor(const std::shared_ptr<CFileItem>& fileItem,
     return true;
 
   const CContextMenuManager& contextMenuManager = CServiceBroker::GetContextMenuManager();
-  return (contextMenuManager.HasItems(*fileItem, root) ||
-          contextMenuManager.HasAddonItems(*fileItem, root));
+  return contextMenuManager.HasItems(*fileItem, root);
 }
 
 bool CONTEXTMENU::ShowFor(const std::shared_ptr<CFileItem>& fileItem, const CContextMenuItem& root)
@@ -232,8 +113,6 @@ bool CONTEXTMENU::ShowFor(const std::shared_ptr<CFileItem>& fileItem, const CCon
   const CContextMenuManager &contextMenuManager = CServiceBroker::GetContextMenuManager();
 
   auto menuItems = contextMenuManager.GetItems(*fileItem, root);
-  for (auto&& item : contextMenuManager.GetAddonItems(*fileItem, root))
-    menuItems.emplace_back(std::move(item));
 
   CContextButtons buttons;
   // compute fileitem property-based contextmenu items

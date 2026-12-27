@@ -15,11 +15,9 @@
 #include "addons/AddonManager.h"
 #include "addons/IAddon.h"
 #include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
 #include "cores/RetroPlayer/guibridge/GUIGameRenderManager.h"
 #include "cores/RetroPlayer/guibridge/GUIGameSettingsHandle.h"
 #include "games/addons/GameClient.h"
-#include "games/controllers/dialogs/ControllerInstaller.h"
 #include "games/controllers/dialogs/GUIDialogIgnoreInput.h"
 #include "guilib/GUIButtonControl.h"
 #include "guilib/GUIControl.h"
@@ -34,8 +32,7 @@ using namespace KODI;
 using namespace GAME;
 
 CGUIControllerWindow::CGUIControllerWindow(void)
-  : CGUIDialog(WINDOW_DIALOG_GAME_CONTROLLERS, "DialogGameControllers.xml"),
-    m_installer(new CControllerInstaller)
+  : CGUIDialog(WINDOW_DIALOG_GAME_CONTROLLERS, "DialogGameControllers.xml")
 {
   // initialize CGUIWindow
   m_loadType = KEEP_IN_MEMORY;
@@ -100,16 +97,6 @@ bool CGUIControllerWindow::OnMessage(CGUIMessage& message)
       if (controlId == CONTROL_CLOSE_BUTTON)
       {
         Close();
-        bHandled = true;
-      }
-      else if (controlId == CONTROL_GET_MORE)
-      {
-        GetMoreControllers();
-        bHandled = true;
-      }
-      else if (controlId == CONTROL_GET_ALL)
-      {
-        GetAllControllers();
         bHandled = true;
       }
       else if (controlId == CONTROL_RESET_BUTTON)
@@ -197,11 +184,6 @@ bool CGUIControllerWindow::OnMessage(CGUIMessage& message)
   return bHandled;
 }
 
-void CGUIControllerWindow::OnEvent(const ADDON::CRepositoryUpdater::RepositoryUpdated& event)
-{
-  UpdateButtons();
-}
-
 void CGUIControllerWindow::OnEvent(const ADDON::AddonEvent& event)
 {
   using namespace ADDON;
@@ -267,13 +249,11 @@ void CGUIControllerWindow::OnInitWindow(void)
   UpdateButtons();
 
   // subscribe to events
-  CServiceBroker::GetRepositoryUpdater().Events().Subscribe(this, &CGUIControllerWindow::OnEvent);
   CServiceBroker::GetAddonMgr().Events().Subscribe(this, &CGUIControllerWindow::OnEvent);
 }
 
 void CGUIControllerWindow::OnDeinitWindow(int nextWindowID)
 {
-  CServiceBroker::GetRepositoryUpdater().Events().Unsubscribe(this);
   CServiceBroker::GetAddonMgr().Events().Unsubscribe(this);
 
   if (m_controllerList)
@@ -319,45 +299,10 @@ void CGUIControllerWindow::OnFeatureSelected(unsigned int buttonIndex)
     m_featureList->OnSelect(buttonIndex);
 }
 
-void CGUIControllerWindow::UpdateButtons(void)
+void CGUIControllerWindow::UpdateButtons()
 {
-  using namespace ADDON;
-
-  VECADDONS addons;
-  if (m_gameClient)
-  {
-    SET_CONTROL_HIDDEN(CONTROL_GET_MORE);
-    SET_CONTROL_HIDDEN(CONTROL_GET_ALL);
-  }
-  else
-  {
-    const bool bEnable = CServiceBroker::GetAddonMgr().GetInstallableAddons(
-                             addons, ADDON::AddonType::GAME_CONTROLLER) &&
-                         !addons.empty();
-    CONTROL_ENABLE_ON_CONDITION(CONTROL_GET_MORE, bEnable);
-    CONTROL_ENABLE_ON_CONDITION(CONTROL_GET_ALL, bEnable);
-  }
-}
-
-void CGUIControllerWindow::GetMoreControllers(void)
-{
-  std::string strAddonId;
-  if (CGUIWindowAddonBrowser::SelectAddonID(ADDON::AddonType::GAME_CONTROLLER, strAddonId, false,
-                                            true, false, true, false) < 0)
-  {
-    // "Controller profiles"
-    // "All available controller profiles are installed."
-    MESSAGING::HELPERS::ShowOKDialogText(CVariant{35050}, CVariant{35062});
-    return;
-  }
-}
-
-void CGUIControllerWindow::GetAllControllers()
-{
-  if (m_installer->IsRunning())
-    return;
-
-  m_installer->Create(false);
+  SET_CONTROL_HIDDEN(CONTROL_GET_MORE);
+  SET_CONTROL_HIDDEN(CONTROL_GET_ALL);
 }
 
 void CGUIControllerWindow::ResetController(void)

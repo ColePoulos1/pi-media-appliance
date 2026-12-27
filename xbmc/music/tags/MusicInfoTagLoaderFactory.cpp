@@ -13,15 +13,10 @@
 #include "MusicInfoTagLoaderDatabase.h"
 #include "MusicInfoTagLoaderFFmpeg.h"
 #include "MusicInfoTagLoaderShn.h"
-#include "ServiceBroker.h"
 #include "TagLoaderTagLib.h"
-#include "addons/AudioDecoder.h"
-#include "addons/ExtsMimeSupportList.h"
-#include "addons/addoninfo/AddonType.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 
-using namespace KODI::ADDONS;
 using namespace MUSIC_INFO;
 
 CMusicInfoTagLoaderFactory::CMusicInfoTagLoaderFactory() = default;
@@ -43,20 +38,6 @@ IMusicInfoTagLoader* CMusicInfoTagLoaderFactory::CreateLoader(const CFileItem& i
 
   if (strExtension.empty())
     return NULL;
-
-  const auto addonInfos = CServiceBroker::GetExtsMimeSupportList().GetExtensionSupportedAddonInfos(
-      "." + strExtension, CExtsMimeSupportList::FilterSelect::hasTags);
-  for (const auto& addonInfo : addonInfos)
-  {
-    if (addonInfo.first == ADDON::AddonType::AUDIODECODER)
-    {
-      std::unique_ptr<CAudioDecoder> result = std::make_unique<CAudioDecoder>(addonInfo.second);
-      if (!result->CreateDecoder() && result->SupportsFile(item.GetPath()))
-        continue;
-
-      return result.release();
-    }
-  }
 
   if (strExtension == "aac" || strExtension == "ape" || strExtension == "mac" ||
       strExtension == "mp3" || strExtension == "wma" || strExtension == "flac" ||

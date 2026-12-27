@@ -3,14 +3,6 @@
   <section id="interface">
     <category id="screensaver">
       <visible>false</visible>
-      <group id="1">
-        <setting id="screensaver.mode">
-          <default></default>
-        </setting>
-        <setting id="screensaver.usedimonpause">
-          <default>false</default>
-        </setting>
-      </group>
     </category>
     <category id="masterlock">
       <visible>false</visible>

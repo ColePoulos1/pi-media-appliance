@@ -33,7 +33,6 @@
 #include "dialogs/GUIDialogYesNo.h"
 #include "games/GameServices.h"
 #include "games/GameSettings.h"
-#include "games/GameUtils.h"
 #include "games/addons/GameClient.h"
 #include "games/addons/input/GameClientInput.h"
 #include "games/tags/GameInfoTag.h"
@@ -76,16 +75,8 @@ bool CRetroPlayer::OpenFile(const CFileItem& file, const CPlayerOptions& options
 
   std::string savestatePath;
 
-  // When playing a game, set the game client that we'll use to open the game.
-  // This will prompt the user to select a savestate if there are any.
-  // If there are no savestates, or the user wants to create a new savestate
-  // it will prompt the user to select a game client
-  if (!GAME::CGameUtils::FillInGameClient(fileCopy, savestatePath))
-  {
-    CLog::Log(LOGINFO,
-              "RetroPlayer[PLAYER]: No compatible game client selected, aborting playback");
+  if (!fileCopy.HasGameInfoTag() || fileCopy.GetGameInfoTag()->GetGameClient().empty())
     return false;
-  }
 
   // Check if we should open in standalone mode
   const bool bStandalone = fileCopy.GetPath().empty();

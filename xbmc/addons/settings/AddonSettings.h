@@ -57,8 +57,6 @@ public:
       const std::string& settingId,
       CSettingsManager* settingsManager = nullptr) const override;
 
-  // implementation of ISettingCallback
-  void OnSettingAction(const std::shared_ptr<const CSetting>& setting) override;
 
   const std::string& GetAddonId() const { return m_addonId; }
 

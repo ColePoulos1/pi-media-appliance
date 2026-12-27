@@ -162,12 +162,6 @@ bool CPVRGUIActionListener::OnAction(const CAction& action)
       if (CServiceBroker::GetGUI()->GetWindowManager().IsWindowActive(WINDOW_FULLSCREEN_VIDEO) ||
           CServiceBroker::GetGUI()->GetWindowManager().IsWindowActive(WINDOW_VISUALISATION))
       {
-        // do not consume action if a python modal is the top most dialog
-        // as a python modal can't return that it consumed the action.
-        if (CServiceBroker::GetGUI()->GetWindowManager().IsPythonWindow(
-                CServiceBroker::GetGUI()->GetWindowManager().GetTopmostModalDialog()))
-          return false;
-
         char cCharacter;
         if (action.GetID() == ACTION_CHANNEL_NUMBER_SEP)
         {

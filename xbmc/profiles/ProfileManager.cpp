@@ -18,7 +18,6 @@
 #include "ServiceBroker.h"
 #include "Util.h"
 #include "addons/AddonManager.h" //! @todo Remove me
-#include "addons/Service.h" //! @todo Remove me
 #include "addons/Skin.h"
 #include "application/Application.h" //! @todo Remove me
 #include "application/ApplicationComponents.h"
@@ -56,7 +55,6 @@
 #include "utils/XMLUtils.h"
 #include "utils/log.h"
 #include "video/VideoLibraryQueue.h" //! @todo Remove me
-#include "weather/WeatherManager.h" //! @todo Remove me
 
 #include <algorithm>
 #include <memory>
@@ -254,13 +252,10 @@ void CProfileManager::Clear()
 void CProfileManager::PrepareLoadProfile(unsigned int profileIndex)
 {
   CContextMenuManager &contextMenuManager = CServiceBroker::GetContextMenuManager();
-  ADDON::CServiceAddonManager &serviceAddons = CServiceBroker::GetServiceAddons();
   PVR::CPVRManager &pvrManager = CServiceBroker::GetPVRManager();
   CNetworkBase &networkManager = CServiceBroker::GetNetwork();
 
   contextMenuManager.Deinit();
-
-  serviceAddons.Stop();
 
   // stop PVR related services
   pvrManager.Stop();
@@ -293,11 +288,6 @@ bool CProfileManager::LoadProfile(unsigned int index)
   // check if the profile is already active
   if (m_currentProfile == index)
     return true;
-
-  // save any settings of the currently used skin but only if the (master)
-  // profile hasn't just been loaded as a temporary profile for login
-  if (g_SkinInfo != nullptr && !m_previousProfileLoadedForLogin)
-    g_SkinInfo->SaveSettings();
 
   // @todo: why is m_settings not used here?
   const std::shared_ptr<CSettings> settings = CServiceBroker::GetSettingsComponent()->GetSettings();
@@ -370,11 +360,8 @@ bool CProfileManager::LoadProfile(unsigned int index)
 void CProfileManager::FinalizeLoadProfile()
 {
   CContextMenuManager &contextMenuManager = CServiceBroker::GetContextMenuManager();
-  ADDON::CServiceAddonManager &serviceAddons = CServiceBroker::GetServiceAddons();
   PVR::CPVRManager &pvrManager = CServiceBroker::GetPVRManager();
   CNetworkBase &networkManager = CServiceBroker::GetNetwork();
-  ADDON::CAddonMgr &addonManager = CServiceBroker::GetAddonMgr();
-  CWeatherManager &weatherManager = CServiceBroker::GetWeatherManager();
   CFavouritesService &favouritesManager = CServiceBroker::GetFavouritesService();
   PLAYLIST::CPlayListPlayer &playlistManager = CServiceBroker::GetPlaylistPlayer();
   CStereoscopicsManager &stereoscopicsManager = CServiceBroker::GetGUI()->GetStereoscopicsManager();
@@ -388,20 +375,12 @@ void CProfileManager::FinalizeLoadProfile()
 
   networkManager.NetworkMessage(CNetworkBase::SERVICES_UP, 1);
 
-  // reload the add-ons, or we will first load all add-ons from the master account without checking disabled status
-  addonManager.ReInit();
-
-  // let CApplication know that we are logging into a new profile
-  g_application.SetLoggingIn(true);
-
   if (!g_application.LoadLanguage(true))
   {
     CLog::Log(LOGFATAL, "Unable to load language for profile \"{}\"",
               GetCurrentProfile().getName());
     return;
   }
-
-  weatherManager.Refresh();
 
   JSONRPC::CJSONRPC::Initialize();
 
@@ -417,7 +396,6 @@ void CProfileManager::FinalizeLoadProfile()
   // Start these operations only when a profile is loaded, not on the login screen
   if (!m_profileLoadedForLogin || (m_profileLoadedForLogin && m_lastUsedProfile == 0))
   {
-    serviceAddons.Start();
     g_application.UpdateLibraries();
   }
 
@@ -527,7 +505,6 @@ void CProfileManager::CreateProfileFolders()
     CDirectory::Create(
         URIUtils::AddFileToFolder(GetThumbnailsFolder(), StringUtils::Format("{:x}", hex)));
 
-  CDirectory::Create("special://profile/addon_data");
   CDirectory::Create("special://profile/keymaps");
 }
 

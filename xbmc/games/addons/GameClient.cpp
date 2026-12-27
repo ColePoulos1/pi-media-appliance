@@ -16,7 +16,6 @@
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "addons/AddonManager.h"
-#include "addons/BinaryAddonCache.h"
 #include "addons/addoninfo/AddonInfo.h"
 #include "addons/addoninfo/AddonType.h"
 #include "filesystem/Directory.h"
@@ -81,7 +80,7 @@ std::string NormalizeExtension(const std::string& strExtension)
 // --- CGameClient -------------------------------------------------------------
 
 CGameClient::CGameClient(const ADDON::AddonInfoPtr& addonInfo)
-  : CAddonDll(addonInfo, ADDON::AddonType::GAMEDLL),
+  : CAddon(addonInfo, ADDON::AddonType::GAMEDLL),
     m_subsystems(CGameClientSubsystem::CreateSubsystems(*this, *m_ifc.game, m_critSection)),
     m_bIsPlaying(false)
 {
@@ -113,23 +112,6 @@ CGameClient::~CGameClient(void)
   CGameClientSubsystem::DestroySubsystems(m_subsystems);
 }
 
-std::string CGameClient::LibPath() const
-{
-  // If the game client requires a proxy, load its DLL instead
-  if (m_ifc.game->props->proxy_dll_count > 0)
-    return GetDllPath(m_ifc.game->props->proxy_dll_paths[0]);
-
-  return CAddonDll::LibPath();
-}
-
-ADDON::AddonPtr CGameClient::GetRunningInstance() const
-{
-  using namespace ADDON;
-
-  CBinaryAddonCache& addonCache = CServiceBroker::GetBinaryAddonCache();
-  return addonCache.GetAddonInstance(ID(), Type());
-}
-
 bool CGameClient::SupportsPath() const
 {
   return !m_extensions.empty() || m_bSupportsAllExtensions;
@@ -146,50 +128,14 @@ bool CGameClient::IsExtensionValid(const std::string& strExtension) const
   return m_extensions.find(NormalizeExtension(strExtension)) != m_extensions.end();
 }
 
-bool CGameClient::Initialize(void)
+bool CGameClient::Initialize()
 {
-  using namespace XFILE;
-
-  // Ensure user profile directory exists for add-on
-  if (!CDirectory::Exists(Profile()))
-    CDirectory::Create(Profile());
-
-  // Ensure directory exists for savestates
-  const CGameServices& gameServices = CServiceBroker::GetGameServices();
-  std::string savestatesDir = URIUtils::AddFileToFolder(gameServices.GetSavestatesFolder(), ID());
-  if (!CDirectory::Exists(savestatesDir))
-    CDirectory::Create(savestatesDir);
-
-  if (!AddonProperties().InitializeProperties())
-    return false;
-
-  m_ifc.game->toKodi->kodiInstance = this;
-  m_ifc.game->toKodi->CloseGame = cb_close_game;
-  m_ifc.game->toKodi->OpenStream = cb_open_stream;
-  m_ifc.game->toKodi->GetStreamBuffer = cb_get_stream_buffer;
-  m_ifc.game->toKodi->AddStreamData = cb_add_stream_data;
-  m_ifc.game->toKodi->ReleaseStreamBuffer = cb_release_stream_buffer;
-  m_ifc.game->toKodi->CloseStream = cb_close_stream;
-  m_ifc.game->toKodi->HwGetProcAddress = cb_hw_get_proc_address;
-  m_ifc.game->toKodi->InputEvent = cb_input_event;
-
-  memset(m_ifc.game->toAddon, 0, sizeof(KodiToAddonFuncTable_Game));
-
-  if (CreateInstance(&m_ifc) == ADDON_STATUS_OK)
-  {
-    Input().Initialize();
-    LogAddonProperties();
-    return true;
-  }
-
+  // The appliance has no executable game clients.
   return false;
 }
 
 void CGameClient::Unload()
 {
-  Input().Deinitialize();
-
-  DestroyInstance(&m_ifc);
 }
 
 bool CGameClient::OpenFile(const CFileItem& file,

@@ -10,11 +10,7 @@
 
 #include "MediaSource.h"
 #include "ServiceBroker.h"
-#include "URL.h"
 #include "Util.h"
-#include "addons/addoninfo/AddonInfo.h"
-#include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationSkinHandling.h"
 #include "dialogs/GUIDialogColorPicker.h"
@@ -31,8 +27,6 @@
 #include "storage/MediaManager.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
-
-using namespace ADDON;
 
 /*! \brief Reload current skin.
  *  \param params The parameters.
@@ -69,31 +63,6 @@ static int ToggleSetting(const std::vector<std::string>& params)
   int setting = CSkinSettings::GetInstance().TranslateBool(params[0]);
   CSkinSettings::GetInstance().SetBool(setting, !CSkinSettings::GetInstance().GetBool(setting));
   CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
-
-  return 0;
-}
-
-/*! \brief Set an add-on type skin setting.
- *  \param params The parameters.
- *  \details params[0] = Skin setting to store result in.
- *           params[1,...] = Add-on types to allow selecting.
- */
-static int SetAddon(const std::vector<std::string>& params)
-{
-  int string = CSkinSettings::GetInstance().TranslateString(params[0]);
-  std::vector<ADDON::AddonType> types;
-  for (unsigned int i = 1 ; i < params.size() ; i++)
-  {
-    ADDON::AddonType type = CAddonInfo::TranslateType(params[i]);
-    if (type != AddonType::UNKNOWN)
-      types.push_back(type);
-  }
-  std::string result;
-  if (!types.empty() && CGUIWindowAddonBrowser::SelectAddonID(types, result, true) == 1)
-  {
-    CSkinSettings::GetInstance().SetString(string, result);
-    CServiceBroker::GetSettingsComponent()->GetSettings()->Save();
-  }
 
   return 0;
 }
@@ -219,9 +188,8 @@ static int SetPath(const std::vector<std::string>& params)
 /*! \brief Set a skin file setting.
  *  \param params The parameters.
  *  \details params[0] = Name of skin setting.
- *           params[1] = File mask or add-on type (optional).
- *           params[2] = Extra URL to allow selection from or
- *                       content type if mask is an addon-on type (optional).
+ *           params[1] = File mask (optional).
+ *           params[2] = Starting folder (optional).
  */
 static int SetFile(const std::vector<std::string>& params)
 {
@@ -230,52 +198,23 @@ static int SetFile(const std::vector<std::string>& params)
   VECSOURCES localShares;
   CServiceBroker::GetMediaManager().GetLocalDrives(localShares);
 
-  // Note. can only browse one addon type from here
-  // if browsing for addons, required param[1] is addontype string, with optional param[2]
-  // as contenttype string see IAddon.h & ADDON::TranslateXX
   std::string strMask = (params.size() > 1) ? params[1] : "";
   StringUtils::ToLower(strMask);
-  ADDON::AddonType type;
-  if ((type = CAddonInfo::TranslateType(strMask)) != AddonType::UNKNOWN)
+  if (params.size() > 2)
   {
-    CURL url;
-    url.SetProtocol("addons");
-    url.SetHostName("enabled");
-    url.SetFileName(strMask+"/");
-    localShares.clear();
-    std::string content = (params.size() > 2) ? params[2] : "";
-    StringUtils::ToLower(content);
-    url.SetPassword(content);
-    std::string strMask;
-    if (type == AddonType::SCRIPT)
-      strMask = ".py";
-    std::string replace;
-    if (CGUIDialogFileBrowser::ShowAndGetFile(url.Get(), strMask, CAddonInfo::TranslateType(type, true), replace, true, true, true))
+    value = params[2];
+    URIUtils::AddSlashAtEnd(value);
+    bool bIsSource;
+    if (CUtil::GetMatchingSource(value,localShares,bIsSource) < 0) // path is outside shares - add it as a separate one
     {
-      if (StringUtils::StartsWithNoCase(replace, "addons://"))
-        CSkinSettings::GetInstance().SetString(string, URIUtils::GetFileName(replace));
-      else
-        CSkinSettings::GetInstance().SetString(string, replace);
+      CMediaSource share;
+      share.strName = g_localizeStrings.Get(13278);
+      share.strPath = value;
+      localShares.push_back(share);
     }
   }
-  else
-  {
-    if (params.size() > 2)
-    {
-      value = params[2];
-      URIUtils::AddSlashAtEnd(value);
-      bool bIsSource;
-      if (CUtil::GetMatchingSource(value,localShares,bIsSource) < 0) // path is outside shares - add it as a separate one
-      {
-        CMediaSource share;
-        share.strName = g_localizeStrings.Get(13278);
-        share.strPath = value;
-        localShares.push_back(share);
-      }
-    }
-    if (CGUIDialogFileBrowser::ShowAndGetFile(localShares, strMask, g_localizeStrings.Get(1033), value))
-      CSkinSettings::GetInstance().SetString(string, value);
-  }
+  if (CGUIDialogFileBrowser::ShowAndGetFile(localShares, strMask, g_localizeStrings.Get(1033), value))
+    CSkinSettings::GetInstance().SetString(string, value);
 
   return 0;
 }
@@ -537,16 +476,6 @@ static int SkinTimerStop(const std::vector<std::string>& params)
 ///     false\, strings all set to empty.)
 ///   }
 ///   \table_row2_l{
-///     <b>`Skin.SetAddon(string\,type)`</b>
-///     ,
-///     Pops up a select dialog and allows the user to select an add-on of the
-///     given type to be used elsewhere in the skin via the info tag
-///     `Skin.String(string)`. The most common types are xbmc.addon.video\,
-///     xbmc.addon.audio\, xbmc.addon.image and xbmc.addon.executable.
-///     @param[in] string[0]             Skin setting to store result in.
-///     @param[in] type[1\,...]           Add-on types to allow selecting.
-///   }
-///   \table_row2_l{
 ///     <b>`Skin.SelectBool(header\, label1|setting1\, label2|setting2\, ...)`</b>
 ///     \anchor Skin_SelectBool,
 ///     Pops up select dialog to select between multiple skin setting options.
@@ -573,9 +502,8 @@ static int SkinTimerStop(const std::vector<std::string>& params)
 ///     \" minus quotes. If the folderpath parameter is set the file browser will
 ///     start in that folder.
 ///     @param[in] string                Name of skin setting.
-///     @param[in] mask                  File mask or add-on type (optional).
-///     @param[in] folderpath            Extra URL to allow selection from or.
-///                                      content type if mask is an addon-on type (optional).
+///     @param[in] mask                  File mask (optional).
+///     @param[in] folderpath            Starting folder (optional).
 ///   }
 ///   \table_row2_l{
 ///     <b>`Skin.SetImage(string[\,url])`</b>
@@ -682,7 +610,6 @@ CBuiltins::CommandMap CSkinBuiltins::GetOperations() const
           {"unloadskin", {"Unload Kodi's skin", 0, UnloadSkin}},
           {"skin.reset", {"Resets a skin setting to default", 1, SkinReset}},
           {"skin.resetsettings", {"Resets all skin settings", 0, SkinResetAll}},
-          {"skin.setaddon", {"Prompts and set an addon", 2, SetAddon}},
           {"skin.selectbool", {"Prompts and set a skin setting", 2, SelectBool}},
           {"skin.setbool", {"Sets a skin setting on", 1, SetBool}},
           {"skin.setfile", {"Prompts and sets a file", 1, SetFile}},

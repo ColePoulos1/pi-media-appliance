@@ -28,23 +28,14 @@ struct StringSettingOption;
 namespace ADDON
 {
 
-class CSkinSettingUpdateHandler;
-
 class CSkinSetting
 {
 public:
   virtual ~CSkinSetting() = default;
 
-  bool Serialize(TiXmlElement* parent) const;
-
   virtual std::string GetType() const = 0;
 
-  virtual bool Deserialize(const TiXmlElement* element);
-
   std::string name;
-
-protected:
-  virtual bool SerializeSetting(TiXmlElement* element) const = 0;
 };
 
 typedef std::shared_ptr<CSkinSetting> CSkinSettingPtr;
@@ -56,12 +47,7 @@ public:
 
   std::string GetType() const override { return "string"; }
 
-  bool Deserialize(const TiXmlElement* element) override;
-
   std::string value;
-
-protected:
-  bool SerializeSetting(TiXmlElement* element) const override;
 };
 
 typedef std::shared_ptr<CSkinSettingString> CSkinSettingStringPtr;
@@ -73,12 +59,7 @@ public:
 
   std::string GetType() const override { return "bool"; }
 
-  bool Deserialize(const TiXmlElement* element) override;
-
   bool value = false;
-
-protected:
-  bool SerializeSetting(TiXmlElement* element) const override;
 };
 
 typedef std::shared_ptr<CSkinSettingBool> CSkinSettingBoolPtr;
@@ -232,11 +213,6 @@ public:
   void Reset(const std::string &setting);
   void Reset();
 
-  static std::set<CSkinSettingPtr> ParseSettings(const TiXmlElement* rootElement);
-
-  void OnPreInstall() override;
-  void OnPostInstall(bool update, bool modal) override;
-
   // skin timer methods
 
   /*! \brief Checks if the timer with name `timer` is running
@@ -264,14 +240,6 @@ public:
 protected:
   bool LoadStartupWindows(const AddonInfoPtr& addonInfo);
 
-  static CSkinSettingPtr ParseSetting(const TiXmlElement* element);
-
-  bool SettingsLoaded(AddonInstanceId id = ADDON_SETTINGS_ID) const override;
-  bool SettingsFromXML(const CXBMCTinyXML& doc,
-                       bool loadDefaults,
-                       AddonInstanceId id = ADDON_SETTINGS_ID) override;
-  bool SettingsToXML(CXBMCTinyXML& doc, AddonInstanceId id = ADDON_SETTINGS_ID) const override;
-
   RESOLUTION_INFO m_defaultRes;
   std::vector<RESOLUTION_INFO> m_resolutions;
 
@@ -289,7 +257,6 @@ private:
   std::map<int, CSkinSettingStringPtr> m_strings;
   std::map<int, CSkinSettingBoolPtr> m_bools;
   std::map<std::string, CSkinSettingPtr> m_settings;
-  std::unique_ptr<CSkinSettingUpdateHandler> m_settingsUpdateHandler;
 };
 
 } /*namespace ADDON*/

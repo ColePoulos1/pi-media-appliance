@@ -59,30 +59,6 @@ if ! [ -z "${CODE_SIGN_IDENTITY_FOR_ITEMS}" ]; then
       codesign -s "${CODE_SIGN_IDENTITY_FOR_ITEMS}" -fvvv -i "${FRAMEWORKBUNDLEID}" "${FRAMEWORK_PATH}/${DYLIB_BASENAME}"
       codesign -s "${CODE_SIGN_IDENTITY_FOR_ITEMS}" -fvvv -i "${FRAMEWORKBUNDLEID}" "${FRAMEWORK_PATH}"
     done
-
-    if [ "$MACOS" ]; then
-      # Sign and repackage python eggs for osx
-      EGGS=$(find "${CONTENTS_PATH}" -iname "*.egg" -type f)
-      echo "Signing Eggs"
-      for i in $EGGS; do
-        echo $i
-        mkdir del
-        unzip -q $i -d del
-        for binext in $LIST_BINARY_EXTENSIONS
-        do
-          # Check if at least 1 file with the extension exists to sign, otherwise do nothing
-          FINDOUTPUT=$(find ./del/ -iname "*.$binext" -type f)
-          if [ `echo $FINDOUTPUT | wc -l` != 0 ]; then
-            for singlefile in $FINDOUTPUT; do
-              codesign -s "${CODE_SIGN_IDENTITY_FOR_ITEMS}" -fvvv -i "${BUNDLEID}" "${singlefile}"
-            done
-          fi
-        done
-        rm $i
-        cd del && zip -qr $i ./* && cd ..
-        rm -r ./del/
-      done
-    fi
   fi
 elif [ ! "$MACOS" ]; then
   # Do fake sign - needed for iOS >=5.1 and tvOS >=10.2 jailbroken devices

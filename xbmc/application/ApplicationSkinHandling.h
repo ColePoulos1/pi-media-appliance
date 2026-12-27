@@ -44,7 +44,6 @@ protected:
  */
   void ProcessSkin() const;
 
-  bool m_saveSkinOnUnloading = true;
   bool m_confirmSkinChange = true;
   bool m_ignoreSkinSettingChanges = false;
   IMsgTargetCallback* m_msgCb;

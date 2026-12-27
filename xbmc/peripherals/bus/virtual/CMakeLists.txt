@@ -1,8 +1,6 @@
-set(SOURCES PeripheralBusAddon.cpp
-            PeripheralBusApplication.cpp)
+set(SOURCES PeripheralBusApplication.cpp)
 
-set(HEADERS PeripheralBusAddon.h
-            PeripheralBusApplication.h)
+set(HEADERS PeripheralBusApplication.h)
 
 if(TARGET CEC::CEC)
   list(APPEND SOURCES PeripheralBusCEC.cpp)

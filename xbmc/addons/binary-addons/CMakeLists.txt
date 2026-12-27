@@ -1,12 +1,5 @@
-set(SOURCES BinaryAddonManager.cpp
-            AddonDll.cpp
-            AddonInstanceHandler.cpp
-            BinaryAddonBase.cpp)
+set(SOURCES AddonInstanceHandler.cpp)
 
-set(HEADERS BinaryAddonManager.h
-            AddonDll.h
-            AddonInstanceHandler.h
-            BinaryAddonBase.h
-            DllAddon.h)
+set(HEADERS AddonInstanceHandler.h)
 
 core_add_library(addons_binary-addons)

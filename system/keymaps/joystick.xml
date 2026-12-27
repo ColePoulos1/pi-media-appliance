@@ -206,7 +206,6 @@
     <joystick profile="game.controller.default">
       <a>Pause</a>
       <b>Stop</b>
-      <x>Addon.Default.OpenSettings(xbmc.player.musicviz)</x>
       <y>ActivateWindow(VisualisationPresetList)</y>
       <start>Info</start>
       <rightthumb>ActivateWindow(MusicOSD)</rightthumb>
@@ -324,16 +323,6 @@
       <b>Close</b>
     </joystick>
   </ContextMenu>
-  <AddonInformation>
-    <joystick profile="game.controller.default">
-      <b>Close</b>
-    </joystick>
-  </AddonInformation>
-  <AddonSettings>
-    <joystick profile="game.controller.default">
-      <b>Close</b>
-    </joystick>
-  </AddonSettings>
   <TextViewer>
     <joystick profile="game.controller.default">
       <b>Close</b>

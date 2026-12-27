@@ -18,9 +18,6 @@
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "Util.h"
-#include "addons/AddonManager.h"
-#include "addons/PluginSource.h"
-#include "addons/addoninfo/AddonType.h"
 #include "application/Application.h"
 #include "messaging/ApplicationMessenger.h"
 #if defined(TARGET_ANDROID)
@@ -33,7 +30,6 @@
 #include "dialogs/GUIDialogSmartPlaylistEditor.h"
 #include "filesystem/FileDirectoryFactory.h"
 #include "filesystem/MultiPathDirectory.h"
-#include "filesystem/PluginDirectory.h"
 #include "filesystem/SmartPlaylistDirectory.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIEditControl.h"
@@ -42,7 +38,6 @@
 #include "guilib/LocalizeStrings.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
-#include "interfaces/generic/ScriptInvocationManager.h"
 #include "messaging/helpers/DialogOKHelper.h"
 #include "network/Network.h"
 #include "playlists/PlayList.h"
@@ -74,9 +69,6 @@
 #define PROPERTY_SORT_ORDER         "sort.order"
 #define PROPERTY_SORT_ASCENDING     "sort.ascending"
 
-#define PLUGIN_REFRESH_DELAY 200
-
-using namespace ADDON;
 using namespace KODI::MESSAGING;
 using namespace std::chrono_literals;
 
@@ -562,14 +554,6 @@ bool CGUIMediaWindow::OnMessage(CGUIMessage& message)
         if (message.GetParam1() != message.GetParam2() || replacing)
           m_startDirectory = returning ? dir : GetRootPath();
       }
-      if (message.GetParam2() == PLUGIN_REFRESH_DELAY)
-      {
-        Refresh();
-        SetInitialVisibility();
-        RestoreControlStates();
-        SetInitialVisibility();
-        return true;
-      }
     }
     break;
   }
@@ -727,9 +711,6 @@ bool CGUIMediaWindow::GetDirectory(const std::string &strDirectory, CFileItemLis
 
   CLog::Log(LOGDEBUG, "CGUIMediaWindow::GetDirectory ({})", CURL::GetRedacted(strDirectory));
   CLog::Log(LOGDEBUG, "  ParentPath = [{}]", CURL::GetRedacted(strParentPath));
-
-  if (pathToUrl.IsProtocol("plugin") && !pathToUrl.GetHostName().empty())
-    CServiceBroker::GetAddonMgr().UpdateLastUsed(pathToUrl.GetHostName());
 
   // see if we can load a previously cached folder
   CFileItemList cachedItems(strDirectory);
@@ -1051,22 +1032,8 @@ bool CGUIMediaWindow::OnClick(int iItem, const std::string &player)
     delete pFileDirectory;
   }
 
-  if (pItem->IsScript())
-  {
-    // execute the script
-    CURL url(pItem->GetPath());
-    AddonPtr addon;
-    if (CServiceBroker::GetAddonMgr().GetAddon(url.GetHostName(), addon, AddonType::SCRIPT,
-                                               OnlyEnabled::CHOICE_YES))
-    {
-      if (!CScriptInvocationManager::GetInstance().Stop(addon->LibPath()))
-      {
-        CServiceBroker::GetAddonMgr().UpdateLastUsed(addon->ID());
-        CScriptInvocationManager::GetInstance().ExecuteAsync(addon->LibPath(), addon);
-      }
-      return true;
-    }
-  }
+  if (pItem->IsScript() || pItem->IsPlugin())
+    return false;
 
   if (pItem->m_bIsFolder)
   {
@@ -1123,11 +1090,6 @@ bool CGUIMediaWindow::OnClick(int iItem, const std::string &player)
 
     return true;
   }
-  else if (pItem->IsPlugin() && !pItem->GetProperty("isplayable").asBoolean())
-  {
-    bool resume = pItem->GetStartOffset() == STARTOFFSET_RESUME;
-    return XFILE::CPluginDirectory::RunScriptWithParams(pItem->GetPath(), resume);
-  }
 #if defined(TARGET_ANDROID)
   else if (pItem->IsAndroidApp())
   {
@@ -1148,23 +1110,7 @@ bool CGUIMediaWindow::OnClick(int iItem, const std::string &player)
       return true;
     }
 
-    bool autoplay = m_guiState.get() && m_guiState->AutoPlayNextItem();
-
-    if (m_vecItems->IsPlugin())
-    {
-      CURL url(m_vecItems->GetPath());
-      AddonPtr addon;
-      if (CServiceBroker::GetAddonMgr().GetAddon(url.GetHostName(), addon, OnlyEnabled::CHOICE_YES))
-      {
-        const auto plugin = std::dynamic_pointer_cast<CPluginSource>(addon);
-        if (plugin && plugin->Provides(CPluginSource::AUDIO))
-        {
-          CFileItemList items;
-          std::unique_ptr<CGUIViewState> state(CGUIViewState::GetViewState(GetID(), items));
-          autoplay = state.get() && state->AutoPlayNextItem();
-        }
-      }
-    }
+    const bool autoplay = m_guiState && m_guiState->AutoPlayNextItem();
 
     if (autoplay && !g_partyModeManager.IsEnabled())
     {
@@ -1681,19 +1627,7 @@ void CGUIMediaWindow::OnInitWindow()
   // the start directory may change during Refresh
   bool updateStartDirectory = URIUtils::PathEquals(m_vecItems->GetPath(), m_startDirectory, true);
 
-  // we have python scripts hooked in everywhere :(
-  // those scripts may open windows and we can't open a window
-  // while opening this one.
-  // for plugin sources delay call to Refresh
-  if (!URIUtils::IsPlugin(m_vecItems->GetPath()))
-  {
-    Refresh();
-  }
-  else
-  {
-    CGUIMessage msg(GUI_MSG_WINDOW_INIT, 0, 0, WINDOW_INVALID, PLUGIN_REFRESH_DELAY);
-    CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg, GetID());
-  }
+  Refresh();
 
   if (updateStartDirectory)
   {
@@ -1778,12 +1712,6 @@ bool CGUIMediaWindow::OnPopupMenu(int itemIdx)
   GetContextButtons(itemIdx, buttons);
   auto windowMenuRange = std::make_pair(buttonsSize, buttons.size());
 
-  //Add addon menus
-  auto addonMenu = CServiceBroker::GetContextMenuManager().GetAddonItems(*item, CContextMenuManager::MAIN);
-  auto addonMenuRange = std::make_pair(buttons.size(), buttons.size() + addonMenu.size());
-  for (const auto& menu : addonMenu)
-    buttons.emplace_back(~buttons.size(), menu->GetLabel(*item));
-
   if (buttons.empty())
     return true;
 
@@ -1809,7 +1737,7 @@ bool CGUIMediaWindow::OnPopupMenu(int itemIdx)
   if (InRange(idx, globalMenuRange))
     return CONTEXTMENU::LoopFrom(*globalMenu[idx - globalMenuRange.first], item);
 
-  return CONTEXTMENU::LoopFrom(*addonMenu[idx - addonMenuRange.first], item);
+  return false;
 }
 
 const CGUIViewState *CGUIMediaWindow::GetViewState() const

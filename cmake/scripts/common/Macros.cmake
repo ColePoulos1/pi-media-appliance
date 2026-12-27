@@ -120,15 +120,6 @@ function(core_add_test_library name)
   endforeach()
 endfunction()
 
-# Add addon dev kit headers to main application
-# Arguments:
-#   name name of the header part to add
-function(core_add_devkit_header name)
-  if(NOT ENABLE_STATIC_LIBS)
-    core_add_library(addons_kodi-dev-kit_include_${name})
-  endif()
-endfunction()
-
 # Add an dl-loaded shared library
 # Arguments:
 #   name name of the library to add
@@ -758,27 +749,12 @@ macro(core_find_versions)
   set(ADDON_REPOS ${APP_ADDON_REPOS})
   set(JSONRPC_VERSION ${APP_JSONRPC_VERSION})
 
-  # Set defines used in addon.xml.in and read from versions.h to set add-on
-  # version parts automatically
-  # This part is nearly identical to "AddonHelpers.cmake", except location of versions.h
-  file(STRINGS ${CORE_SOURCE_DIR}/xbmc/addons/kodi-dev-kit/include/kodi/versions.h BIN_ADDON_PARTS)
-  foreach(loop_var ${BIN_ADDON_PARTS})
-    string(FIND "${loop_var}" "#define ADDON_" matchres)
-    if("${matchres}" EQUAL 0)
-      string(REGEX MATCHALL "[A-Z0-9._]+|[A-Z0-9._]+$" loop_var "${loop_var}")
-      list(GET loop_var 0 include_name)
-      list(GET loop_var 1 include_version)
-      string(REGEX REPLACE ".*\"(.*)\"" "\\1" ${include_name} ${include_version})
-    endif()
-  endforeach(loop_var)
-
   # unset variables not used anywhere else
   unset(version_list)
   unset(APP_APP_NAME)
   unset(APP_COMPANY_NAME)
   unset(APP_APP_PACKAGE)
   unset(APP_JSONRPC_VERSION)
-  unset(BIN_ADDON_PARTS)
 
   # bail if we can't parse version.txt
   if(NOT DEFINED APP_VERSION_MAJOR OR NOT DEFINED APP_VERSION_MINOR)
@@ -787,46 +763,4 @@ macro(core_find_versions)
   if(NOT DEFINED JSONRPC_VERSION)
     message(FATAL_ERROR "Could not determine json-rpc version! Make sure that ${CORE_SOURCE_DIR}/xbmc/interfaces/json-rpc/schema/version.txt exists")
   endif()
-endmacro()
-
-# add-on xml's
-# find all folders containing addon.xml.in and used to define
-# ADDON_XML_OUTPUTS, ADDON_XML_DEPENDS and ADDON_INSTALL_DATA
-macro(find_addon_xml_in_files)
-  set(filter ${ARGV0})
-
-  if(filter AND VERBOSE)
-    message(STATUS "find_addon_xml_in_files: filtering ${filter}")
-  endif()
-
-  file(GLOB ADDON_XML_IN_FILE ${CMAKE_SOURCE_DIR}/addons/*/addon.xml.in)
-  foreach(loop_var ${ADDON_XML_IN_FILE})
-    list(GET loop_var 0 xml_name)
-
-    string(REPLACE "/addon.xml.in" "" xml_name ${xml_name})
-    string(REPLACE "${CORE_SOURCE_DIR}/" "" xml_name ${xml_name})
-
-    list(APPEND ADDON_XML_DEPENDS "${CORE_SOURCE_DIR}/${xml_name}/addon.xml.in")
-    if(filter AND NOT xml_name MATCHES ${filter})
-      list(APPEND ADDON_XML_OUTPUTS "${CMAKE_BINARY_DIR}/${xml_name}/addon.xml")
-    endif()
-
-    # Read content of add-on folder to have on install
-    file(GLOB ADDON_FILES "${CORE_SOURCE_DIR}/${xml_name}/*")
-    foreach(loop_var ${ADDON_FILES})
-      if(loop_var MATCHES "addon.xml.in")
-        string(REPLACE "addon.xml.in" "addon.xml" loop_var ${loop_var})
-
-        list(GET loop_var 0 file_name)
-        string(REPLACE "${CORE_SOURCE_DIR}/" "" file_name ${file_name})
-        list(APPEND ADDON_INSTALL_DATA "${file_name}")
-
-        unset(file_name)
-      endif()
-    endforeach()
-    unset(xml_name)
-  endforeach()
-
-  # Append also versions.h to depends
-  list(APPEND ADDON_XML_DEPENDS "${CORE_SOURCE_DIR}/xbmc/addons/kodi-dev-kit/include/kodi/versions.h")
 endmacro()

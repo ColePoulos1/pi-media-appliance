@@ -32,7 +32,6 @@
 #include "settings/lib/SettingDefinitions.h"
 #include "settings/lib/SettingsManager.h"
 #include "utils/log.h"
-#include "weather/WeatherManager.h"
 
 #include <list>
 #include <memory>
@@ -236,7 +235,6 @@ void CPowerManager::OnWake()
 
   CServiceBroker::GetActiveAE()->Resume();
   g_application.UpdateLibraries();
-  CServiceBroker::GetWeatherManager().Refresh();
   CServiceBroker::GetPVRManager().OnWake();
   RestorePlayerState();
 

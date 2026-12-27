@@ -10,7 +10,6 @@
 
 #include "AndroidJoystickTranslator.h"
 #include "input/joysticks/JoystickTypes.h"
-#include "peripherals/addons/PeripheralAddonTranslator.h"
 #include "peripherals/devices/PeripheralJoystick.h"
 #include "utils/StringUtils.h"
 #include "utils/log.h"

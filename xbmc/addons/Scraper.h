@@ -107,7 +107,6 @@ public:
 
   bool IsInUse() const override;
   bool IsNoop();
-  bool IsPython() const { return m_isPython; }
 
   // scraper media functions
   CScraperUrl NfoUrl(const std::string &sNfoContent);
@@ -151,14 +150,6 @@ private:
   std::string SearchStringEncoding() const
     { return m_parser.GetSearchStringEncoding(); }
 
-  /*! \brief Get the scraper settings for a particular path in the form of a JSON string
-   Loads the default and user settings (if not already loaded) and returns the user settings in the
-   form of an JSON string. It is used in Python scrapers.
-   \return a string containing the JSON settings
-   \sa SetPathSettings
-   */
-  std::string GetPathSettingsAsJSON();
-
   bool Load();
   std::vector<std::string> Run(const std::string& function,
                                const CScraperUrl& url,
@@ -174,7 +165,6 @@ private:
                          const std::vector<std::string>* extras);
 
   bool m_fLoaded = false;
-  bool m_isPython = false;
   bool m_requiressettings = false;
   CDateTimeSpan m_persistence;
   CONTENT_TYPE m_pathContent = CONTENT_NONE;

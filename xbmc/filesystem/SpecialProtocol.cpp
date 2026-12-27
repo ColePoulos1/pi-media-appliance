@@ -53,16 +53,6 @@ void CSpecialProtocol::SetXBMCBinPath(const std::string &dir)
   SetPath("xbmcbin", dir);
 }
 
-void CSpecialProtocol::SetXBMCBinAddonPath(const std::string &dir)
-{
-  SetPath("xbmcbinaddons", dir);
-}
-
-void CSpecialProtocol::SetXBMCAltBinAddonPath(const std::string &dir)
-{
-  SetPath("xbmcaltbinaddons", dir);
-}
-
 void CSpecialProtocol::SetXBMCFrameworksPath(const std::string &dir)
 {
   SetPath("frameworks", dir);
@@ -177,8 +167,6 @@ std::string CSpecialProtocol::TranslatePath(const CURL &url)
   // from here on, we have our "real" special paths
   else if (RootDir == "xbmc" ||
            RootDir == "xbmcbin" ||
-           RootDir == "xbmcbinaddons" ||
-           RootDir == "xbmcaltbinaddons" ||
            RootDir == "home" ||
            RootDir == "envhome" ||
            RootDir == "userhome" ||
@@ -273,7 +261,6 @@ void CSpecialProtocol::LogPaths()
 {
   CLog::Log(LOGINFO, "special://xbmc/ is mapped to: {}", GetPath("xbmc"));
   CLog::Log(LOGINFO, "special://xbmcbin/ is mapped to: {}", GetPath("xbmcbin"));
-  CLog::Log(LOGINFO, "special://xbmcbinaddons/ is mapped to: {}", GetPath("xbmcbinaddons"));
   CLog::Log(LOGINFO, "special://masterprofile/ is mapped to: {}", GetPath("masterprofile"));
 #if defined(TARGET_POSIX)
   CLog::Log(LOGINFO, "special://envhome/ is mapped to: {}", GetPath("envhome"));

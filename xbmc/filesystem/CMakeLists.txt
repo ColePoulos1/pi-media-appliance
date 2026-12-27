@@ -1,5 +1,4 @@
-set(SOURCES AddonsDirectory.cpp
-            AudioBookFileDirectory.cpp
+set(SOURCES AudioBookFileDirectory.cpp
             CacheStrategy.cpp
             CircularCache.cpp
             CurlFile.cpp
@@ -37,8 +36,6 @@ set(SOURCES AddonsDirectory.cpp
             PipesManager.cpp
             PlaylistDirectory.cpp
             PlaylistFileDirectory.cpp
-            PluginDirectory.cpp
-            PluginFile.cpp
             PVRDirectory.cpp
             ResourceDirectory.cpp
             ResourceFile.cpp
@@ -61,8 +58,7 @@ set(SOURCES AddonsDirectory.cpp
             ZipFile.cpp
             ZipManager.cpp)
 
-set(HEADERS AddonsDirectory.h
-            CacheStrategy.h
+set(HEADERS CacheStrategy.h
             CircularCache.h
             CurlFile.h
             DAVCommon.h
@@ -103,8 +99,6 @@ set(HEADERS AddonsDirectory.h
             PipesManager.h
             PlaylistDirectory.h
             PlaylistFileDirectory.h
-            PluginDirectory.h
-            PluginFile.h
             RSSDirectory.h
             ResourceDirectory.h
             ResourceFile.h

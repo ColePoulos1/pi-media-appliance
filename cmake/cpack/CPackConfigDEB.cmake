@@ -143,6 +143,8 @@ else()
 endif()
 
 # Generate man pages
+configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi-send.1
+               ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-send.1 COPYONLY)
 configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi.bin.1
                ${CPACK_PACKAGE_DIRECTORY}/deb/kodi.1 COPYONLY)
 configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi.bin.1
@@ -150,21 +152,16 @@ configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi.bin.1
 configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi-standalone.1
                ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-standalone.1 COPYONLY)
 if(ENABLE_EVENTCLIENTS)
-  configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi-ps3remote.1
-                 ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-ps3remote.1 COPYONLY)
-  configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi-send.1
-                 ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-send.1 COPYONLY)
   configure_file(${CMAKE_SOURCE_DIR}/docs/manpages/kodi-wiiremote.1
                  ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-wiiremote.1 COPYONLY)
 endif()
 
 if(GZIP_CMD)
+  execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-send.1)
   execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi.1)
   execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi.bin.1)
   execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-standalone.1)
   if(ENABLE_EVENTCLIENTS)
-    execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-ps3remote.1)
-    execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-send.1)
     execute_process(COMMAND ${GZIP_CMD} -f -9 -n ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-wiiremote.1)
   endif()
 else()
@@ -172,17 +169,12 @@ else()
 endif()
 
 install(FILES ${CPACK_PACKAGE_DIRECTORY}/deb/kodi.1.gz
+              ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-send.1.gz
               ${CPACK_PACKAGE_DIRECTORY}/deb/kodi.bin.1.gz
               ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-standalone.1.gz
         DESTINATION share/man/man1
         COMPONENT kodi)
 if(ENABLE_EVENTCLIENTS)
-install(FILES ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-ps3remote.1.gz
-        DESTINATION share/man/man1
-        COMPONENT kodi-eventclients-ps3)
-install(FILES ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-send.1.gz
-        DESTINATION share/man/man1
-        COMPONENT kodi-eventclients-kodi-send)
 install(FILES ${CPACK_PACKAGE_DIRECTORY}/deb/kodi-wiiremote.1.gz
         DESTINATION share/man/man1
         COMPONENT kodi-eventclients-wiiremote)

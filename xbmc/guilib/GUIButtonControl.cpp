@@ -8,7 +8,8 @@
 
 #include "GUIButtonControl.h"
 
-#include "GUIFontManager.h"
+#include "GUIMessage.h"
+
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
 #include "input/mouse/MouseEvent.h"
@@ -359,24 +360,6 @@ std::string CGUIButtonControl::GetLabel2() const
 {
   std::string strLabel(m_info2.GetLabel(m_parentID));
   return strLabel;
-}
-
-void CGUIButtonControl::PythonSetLabel(const std::string& strFont,
-                                       const std::string& strText,
-                                       UTILS::COLOR::Color textColor,
-                                       UTILS::COLOR::Color shadowColor,
-                                       UTILS::COLOR::Color focusedColor)
-{
-  m_label.GetLabelInfo().font = g_fontManager.GetFont(strFont);
-  m_label.GetLabelInfo().textColor = textColor;
-  m_label.GetLabelInfo().focusedColor = focusedColor;
-  m_label.GetLabelInfo().shadowColor = shadowColor;
-  SetLabel(strText);
-}
-
-void CGUIButtonControl::PythonSetDisabledColor(UTILS::COLOR::Color disabledColor)
-{
-  m_label.GetLabelInfo().disabledColor = disabledColor;
 }
 
 void CGUIButtonControl::OnClick()

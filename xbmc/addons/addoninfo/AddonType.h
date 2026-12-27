@@ -72,7 +72,6 @@ enum class AddonType
 };
 
 class CAddonInfoBuilder;
-class CAddonDatabaseSerializer;
 
 class CAddonType : public CAddonExtensions
 {
@@ -111,8 +110,6 @@ public:
 
 private:
   friend class CAddonInfoBuilder;
-  friend class CAddonInfoBuilderFromDB;
-  friend class CAddonDatabaseSerializer;
 
   void SetProvides(const std::string& content);
 

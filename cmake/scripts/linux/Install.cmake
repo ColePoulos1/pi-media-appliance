@@ -25,10 +25,6 @@ configure_file(${CMAKE_SOURCE_DIR}/tools/Linux/kodi.sh.in
 configure_file(${CMAKE_SOURCE_DIR}/tools/Linux/kodi-standalone.sh.in
                ${CORE_BUILD_DIR}/scripts/${APP_NAME_LC}-standalone @ONLY)
 
-# Configure cmake files
-configure_file(${CMAKE_SOURCE_DIR}/cmake/KodiConfig.cmake.in
-               ${CORE_BUILD_DIR}/scripts/${APP_NAME}Config.cmake @ONLY)
-
 # Configure gbm session entry
 configure_file(${CMAKE_SOURCE_DIR}/tools/Linux/kodi-gbm-session.desktop.in
                ${CORE_BUILD_DIR}/${APP_NAME_LC}-gbm-session.desktop @ONLY)
@@ -71,7 +67,7 @@ foreach(library ${LIBRARY_FILES})
 endforeach()
 
 # Install add-ons, fonts, icons, keyboard maps, keymaps, etc
-# (addons, media, system, userdata folders in share/kodi/)
+# (media, system, userdata folders in share/kodi/)
 foreach(file ${install_data})
   get_filename_component(dir ${file} DIRECTORY)
   install(FILES ${CMAKE_BINARY_DIR}/${file}
@@ -165,68 +161,9 @@ if(INTERNAL_TEXTUREPACKER_INSTALLABLE)
           COMPONENT kodi-tools-texturepacker)
 endif()
 
-# Install kodi-addon-dev headers
-include(${CMAKE_SOURCE_DIR}/xbmc/addons/AddonBindings.cmake)
-install(DIRECTORY ${CORE_ADDON_BINDINGS_DIRS}/
-        DESTINATION ${includedir}/${APP_NAME_LC}
-        COMPONENT kodi-addon-dev
-        REGEX ".txt" EXCLUDE)
-
-install(FILES ${CORE_ADDON_BINDINGS_FILES}
-        DESTINATION ${includedir}/${APP_NAME_LC}
-        COMPONENT kodi-addon-dev)
-
-# Install kodi-addon-dev add-on bindings
-install(FILES ${CMAKE_SOURCE_DIR}/cmake/scripts/common/AddonHelpers.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/AddOptions.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/ArchSetup.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/CheckCommits.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/CheckTargetPlatform.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/GenerateCompileInfo.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/GeneratorSetup.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/HandleDepends.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/Macros.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/PrepareEnv.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/common/ProjectMacros.cmake
-              ${CMAKE_SOURCE_DIR}/cmake/scripts/linux/PathSetup.cmake
-        DESTINATION ${datarootdir}/${APP_NAME_LC}/cmake
-        COMPONENT kodi-addon-dev)
-# ${APP_NAME}Config.cmake contains architecture-specific paths so it
-# should be installed in ${libdir}/${APP_NAME_LC}/${dir}
-install(FILES ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/scripts/${APP_NAME}Config.cmake
-        DESTINATION ${libdir}/${APP_NAME_LC}/cmake
-        COMPONENT kodi-addon-dev)
+install(TARGETS kodi-send DESTINATION ${bindir} COMPONENT kodi-bin)
 
 if(ENABLE_EVENTCLIENTS)
-  find_package(PythonInterpreter REQUIRED)
-  execute_process(COMMAND ${PYTHON_EXECUTABLE} -c "from sysconfig import get_path; print(get_path('platlib', scheme='posix_prefix', vars={'platbase':'${CMAKE_INSTALL_PREFIX}'}))"
-                  OUTPUT_VARIABLE PYTHON_LIB_PATH OUTPUT_STRIP_TRAILING_WHITESPACE)
-  # Install kodi-eventclients-common BT python files
-  install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/bt/__init__.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/bt/bt.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/bt/hid.py
-          DESTINATION ${PYTHON_LIB_PATH}/${APP_NAME_LC}/bt
-          COMPONENT kodi-eventclients-common)
-
-  # Install kodi-eventclients-common PS3 python files
-  install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/ps3/__init__.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/ps3/keymaps.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/ps3/sixaxis.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/ps3/sixpair.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/ps3/sixwatch.py
-          DESTINATION ${PYTHON_LIB_PATH}/${APP_NAME_LC}/ps3
-          COMPONENT kodi-eventclients-common)
-
-  # Install kodi-eventclients-common python files
-  file(WRITE ${CMAKE_BINARY_DIR}/packages/deb/defs.py ICON_PATH="/usr/share/pixmaps/${APP_NAME_LC}/")
-  install(PROGRAMS ${CMAKE_BINARY_DIR}/packages/deb/defs.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/__init__.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/Clients/PS3BDRemote/ps3_remote.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/xbmcclient.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/lib/python/zeroconf.py
-          DESTINATION ${PYTHON_LIB_PATH}/${APP_NAME_LC}
-          COMPONENT kodi-eventclients-common)
-
   # Install kodi-eventclients-common icons
   install(FILES ${CMAKE_SOURCE_DIR}/tools/EventClients/icons/bluetooth.png
                 ${CMAKE_SOURCE_DIR}/tools/EventClients/icons/phone.png
@@ -259,22 +196,6 @@ if(ENABLE_EVENTCLIENTS)
           DESTINATION ${docdir}/${APP_NAME_LC}-eventclients-dev/examples/java
           COMPONENT kodi-eventclients-dev)
 
-  # Install kodi-eventclients-dev python examples
-  install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/EventClients/examples/python/example_mouse.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/examples/python/example_button1.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/examples/python/example_notification.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/examples/python/example_action.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/examples/python/example_button2.py
-                   ${CMAKE_SOURCE_DIR}/tools/EventClients/examples/python/example_simple.py
-          DESTINATION ${docdir}/${APP_NAME_LC}-eventclients-dev/examples/python
-          COMPONENT kodi-eventclients-dev)
-
-  # Install kodi-eventclients-ps3
-  install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/EventClients/Clients/PS3BDRemote/ps3_remote.py
-          RENAME ${APP_NAME_LC}-ps3remote
-          DESTINATION ${bindir}
-          COMPONENT kodi-eventclients-ps3)
-
   if(TARGET Bluetooth::Bluetooth AND CWIID_FOUND AND GLU_FOUND)
     # Install kodi-eventclients-wiiremote
     install(PROGRAMS ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/WiiRemote/${APP_NAME_LC}-wiiremote
@@ -282,11 +203,6 @@ if(ENABLE_EVENTCLIENTS)
             COMPONENT kodi-eventclients-wiiremote)
   endif()
 
-  # Install kodi-eventclients-kodi-send
-  install(PROGRAMS ${CMAKE_SOURCE_DIR}/tools/EventClients/Clients/KodiSend/kodi-send.py
-          RENAME ${APP_NAME_LC}-send
-          DESTINATION ${bindir}
-          COMPONENT kodi-eventclients-kodi-send)
 endif()
 
 # Install XBT skin files

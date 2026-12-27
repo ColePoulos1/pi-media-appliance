@@ -53,8 +53,6 @@ bool CPlatformFreebsd::InitStageOne()
   if (!CPlatformPosix::InitStageOne())
     return false;
 
-  setenv("OS", "Linux", true); // for python scripts that check the OS
-
 #if defined(HAS_GLES)
 #if defined(HAVE_WAYLAND)
   KODI::WINDOWING::WAYLAND::CWinSystemWaylandEGLContextGLES::Register();

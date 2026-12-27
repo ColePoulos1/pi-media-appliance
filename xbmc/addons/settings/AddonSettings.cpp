@@ -15,7 +15,6 @@
 #include "addons/addoninfo/AddonInfo.h"
 #include "addons/addoninfo/AddonType.h"
 #include "addons/binary-addons/AddonInstanceHandler.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
 #include "addons/settings/SettingUrlEncodedString.h"
 #include "filesystem/Directory.h"
 #include "guilib/GUIComponent.h"
@@ -175,49 +174,6 @@ std::shared_ptr<CSetting> CAddonSettings::CreateSetting(
     return std::make_shared<CSettingUrlEncodedString>(settingId, settingsManager);
 
   return CSettingCreator::CreateSetting(settingType, settingId, settingsManager);
-}
-
-void CAddonSettings::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
-{
-  std::string actionData;
-  bool closeDialog = false;
-
-  // check if it's an action setting
-  if (setting->GetType() == SettingType::Action)
-  {
-    auto settingAction = std::dynamic_pointer_cast<const CSettingAction>(setting);
-    if (settingAction != nullptr && settingAction->HasData())
-    {
-      actionData = settingAction->GetData();
-      // replace $CWD with the url of the add-on
-      StringUtils::Replace(actionData, "$CWD", m_addonPath);
-      // replace $ID with the id of the add-on
-      StringUtils::Replace(actionData, "$ID", m_addonId);
-    }
-  }
-
-  // check if the setting control's is a button and its format is action
-  if (setting->GetControl()->GetType() == "button" &&
-      setting->GetControl()->GetFormat() == "action")
-  {
-    auto controlButton =
-        std::dynamic_pointer_cast<const CSettingControlButton>(setting->GetControl());
-    if (controlButton != nullptr)
-    {
-      if (actionData.empty() && controlButton->HasActionData())
-        actionData = controlButton->GetActionData();
-
-      closeDialog = controlButton->CloseDialog();
-    }
-  }
-
-  if (actionData.empty())
-    return;
-
-  if (closeDialog)
-    CGUIDialogAddonSettings::SaveAndClose();
-
-  CServiceBroker::GetAppMessenger()->SendMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr, actionData);
 }
 
 bool CAddonSettings::AddInstanceSettings()

@@ -9,7 +9,6 @@
 #include "RssManager.h"
 
 #include "ServiceBroker.h"
-#include "addons/AddonInstaller.h"
 #include "addons/AddonManager.h"
 #include "addons/addoninfo/AddonType.h"
 #include "interfaces/builtins/Builtins.h"
@@ -53,26 +52,6 @@ void CRssManager::OnSettingsLoaded()
 void CRssManager::OnSettingsUnloaded()
 {
   Clear();
-}
-
-void CRssManager::OnSettingAction(const std::shared_ptr<const CSetting>& setting)
-{
-  if (setting == NULL)
-    return;
-
-  const std::string &settingId = setting->GetId();
-  if (settingId == CSettings::SETTING_LOOKANDFEEL_RSSEDIT)
-  {
-    ADDON::AddonPtr addon;
-    if (!CServiceBroker::GetAddonMgr().GetAddon("script.rss.editor", addon,
-                                                ADDON::OnlyEnabled::CHOICE_YES))
-    {
-      if (!ADDON::CAddonInstaller::GetInstance().InstallModal(
-              "script.rss.editor", addon, ADDON::InstallModalPrompt::CHOICE_YES))
-        return;
-    }
-    CBuiltins::GetInstance().Execute("RunScript(script.rss.editor)");
-  }
 }
 
 void CRssManager::Start()

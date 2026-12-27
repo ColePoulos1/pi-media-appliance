@@ -9,7 +9,6 @@
 #include "LangInfo.h"
 #include "XBDateTime.h"
 #include "guilib/LocalizeStrings.h"
-#include "interfaces/legacy/ModuleXbmc.h" //Needed to test getRegion()
 
 #include <array>
 #include <iostream>
@@ -506,17 +505,6 @@ TEST_F(TestDateTime, GetAsLocalized)
 
   g_langInfo.SetShortDateFormat("D/M/YY");
   g_langInfo.SetLongDateFormat("ddd, D MMMM YYYY");
-
-  //Test getRegion() here because it is directly reliant on GetAsLocalizedDate()
-  //and the windows-specific formatting happens in getRegion().
-#ifdef TARGET_WINDOWS
-  //Windows is handled differently because that's what ModuleXbmc.cpp does.
-  EXPECT_EQ(XBMCAddon::xbmc::getRegion("dateshort"), "%#d/%#m/%y");
-  EXPECT_EQ(XBMCAddon::xbmc::getRegion("datelong"), "%a, %#d %B %Y");
-#else
-  EXPECT_EQ(XBMCAddon::xbmc::getRegion("dateshort"), "%-d/%-m/%y");
-  EXPECT_EQ(XBMCAddon::xbmc::getRegion("datelong"), "%a, %-d %B %Y");
-#endif
 
   //Test short day name, short month name and 2 digit year.
   EXPECT_EQ(dateTime4.GetAsLocalizedDate(std::string("ddd, DD-mmm-YY"),

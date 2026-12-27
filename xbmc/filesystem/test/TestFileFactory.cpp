@@ -8,6 +8,7 @@
 
 #include "ServiceBroker.h"
 #include "filesystem/File.h"
+#include "filesystem/FileFactory.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
@@ -43,7 +44,13 @@ protected:
   }
 };
 
-/* The tests for XFILE::CFileFactory are tested indirectly through
+TEST_F(TestFileFactory, RejectsExtensionURLs)
+{
+  EXPECT_EQ(nullptr, XFILE::CFileFactory::CreateLoader("plugin://fixture/video"));
+  EXPECT_EQ(nullptr, XFILE::CFileFactory::CreateLoader("addons://sources/video/"));
+}
+
+/* The read and write tests exercise XFILE::CFileFactory indirectly through
  * XFILE::CFile. Since most parts of the VFS require some form of
  * network connection, the settings and VFS URLs must be given as
  * arguments in the main testsuite program.

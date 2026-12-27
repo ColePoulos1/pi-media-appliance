@@ -14,8 +14,7 @@ set(SOURCES GUIInfo.cpp
             SkinGUIInfo.cpp
             SystemGUIInfo.cpp
             VideoGUIInfo.cpp
-            VisualisationGUIInfo.cpp
-            WeatherGUIInfo.cpp)
+            VisualisationGUIInfo.cpp)
 
 set(HEADERS GUIInfo.h
             GUIInfoHelper.h
@@ -36,7 +35,6 @@ set(HEADERS GUIInfo.h
             SkinGUIInfo.h
             SystemGUIInfo.h
             VideoGUIInfo.h
-            VisualisationGUIInfo.h
-            WeatherGUIInfo.h)
+            VisualisationGUIInfo.h)
 
 core_add_library(guilib_guiinfo)

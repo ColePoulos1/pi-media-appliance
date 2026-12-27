@@ -8,28 +8,18 @@
 
 #include "ApplicationPowerHandling.h"
 
-#include "GUIUserMessages.h"
 #include "ServiceBroker.h"
-#include "addons/Addon.h"
-#include "addons/AddonManager.h"
-#include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "guilib/GUIComponent.h"
-#include "guilib/GUIMessage.h"
 #include "guilib/GUIWindowManager.h"
-#include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
 #include "interfaces/AnnouncementManager.h"
-#include "interfaces/generic/ScriptInvocationManager.h"
 #include "messaging/ApplicationMessenger.h"
 #include "music/MusicLibraryQueue.h"
 #include "powermanagement/DPMSSupport.h"
 #include "powermanagement/PowerTypes.h"
-#include "profiles/ProfileManager.h"
 #include "pvr/PVRManager.h"
-#include "pvr/guilib/PVRGUIActionsChannels.h"
 #include "pvr/guilib/PVRGUIActionsPowerManagement.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
@@ -67,7 +57,7 @@ void CApplicationPowerHandling::ResetScreenSaver()
 
   // screen saver timer is reset only if we're not already in screensaver or
   // DPMS mode
-  if ((!m_screensaverActive && m_iScreenSaveLock == 0) && !m_dpmsIsActive)
+  if (!m_screensaverActive && !m_dpmsIsActive)
     ResetScreenSaverTimer();
 }
 
@@ -143,14 +133,12 @@ bool CApplicationPowerHandling::WakeUpScreenSaverAndDPMS(bool bPowerOffKeyPresse
   {
     if (m_dpmsIsManual)
       return false;
-    //! @todo if screensaver lock is specified but screensaver is not active
-    //! (DPMS came first), activate screensaver now.
     ToggleDPMS(false);
     ResetScreenSaverTimer();
-    result = !m_screensaverActive || WakeUpScreenSaver(bPowerOffKeyPressed);
+    result = !m_screensaverActive || WakeUpScreenSaver();
   }
   else if (m_screensaverActive)
-    result = WakeUpScreenSaver(bPowerOffKeyPressed);
+    result = WakeUpScreenSaver();
 
   if (result)
   {
@@ -164,97 +152,20 @@ bool CApplicationPowerHandling::WakeUpScreenSaverAndDPMS(bool bPowerOffKeyPresse
   return result;
 }
 
-bool CApplicationPowerHandling::WakeUpScreenSaver(bool bPowerOffKeyPressed /* = false */)
+bool CApplicationPowerHandling::WakeUpScreenSaver()
 {
-  if (m_iScreenSaveLock == 2)
+  if (!m_screensaverActive)
     return false;
 
-  // if Screen saver is active
-  if (m_screensaverActive && !m_screensaverIdInUse.empty())
-  {
-    if (m_iScreenSaveLock == 0)
-    {
-      const std::shared_ptr<CProfileManager> profileManager =
-          CServiceBroker::GetSettingsComponent()->GetProfileManager();
-      if (profileManager->GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE &&
-          (profileManager->UsingLoginScreen() ||
-           CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
-               CSettings::SETTING_MASTERLOCK_STARTUPLOCK)) &&
-          profileManager->GetCurrentProfile().getLockMode() != LOCK_MODE_EVERYONE &&
-          m_screensaverIdInUse != "screensaver.xbmc.builtin.dim" &&
-          m_screensaverIdInUse != "screensaver.xbmc.builtin.black" &&
-          m_screensaverIdInUse != "visualization")
-      {
-        m_iScreenSaveLock = 2;
-        CGUIMessage msg(GUI_MSG_CHECK_LOCK, 0, 0);
-
-        CGUIWindow* pWindow =
-            CServiceBroker::GetGUI()->GetWindowManager().GetWindow(WINDOW_SCREENSAVER);
-        if (pWindow)
-          pWindow->OnMessage(msg);
-      }
-    }
-    if (m_iScreenSaveLock == -1)
-    {
-      m_iScreenSaveLock = 0;
-      return true;
-    }
-
-    // disable screensaver
-    m_screensaverActive = false;
-    m_iScreenSaveLock = 0;
-    ResetScreenSaverTimer();
-
-    if (m_screensaverIdInUse == "visualization")
-    {
-      // we can just continue as usual from vis mode
-      return false;
-    }
-    else if (m_screensaverIdInUse == "screensaver.xbmc.builtin.dim" ||
-             m_screensaverIdInUse == "screensaver.xbmc.builtin.black" ||
-             m_screensaverIdInUse.empty())
-    {
-      return true;
-    }
-    else
-    { // we're in screensaver window
-      if (m_pythonScreenSaver)
-      {
-// What sound does a python screensaver make?
-#define SCRIPT_ALARM "sssssscreensaver"
-#define SCRIPT_TIMEOUT 15 // seconds
-
-        /* FIXME: This is a hack but a proper fix is non-trivial. Basically this code
-        * makes sure the addon gets terminated after we've moved out of the screensaver window.
-        * If we don't do this, we may simply lockup.
-        */
-        g_alarmClock.Start(SCRIPT_ALARM, SCRIPT_TIMEOUT,
-                           "StopScript(" + m_pythonScreenSaver->LibPath() + ")", true, false);
-        m_pythonScreenSaver.reset();
-      }
-      if (CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_SCREENSAVER)
-        CServiceBroker::GetGUI()->GetWindowManager().PreviousWindow(); // show the previous window
-      else if (CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_SLIDESHOW)
-        CServiceBroker::GetAppMessenger()->SendMsg(TMSG_GUI_ACTION, WINDOW_SLIDESHOW, -1,
-                                                   static_cast<void*>(new CAction(ACTION_STOP)));
-    }
-    return true;
-  }
-  else
-    return false;
+  m_screensaverActive = false;
+  ResetScreenSaverTimer();
+  return true;
 }
 
 void CApplicationPowerHandling::CheckOSScreenSaverInhibitionSetting()
 {
-  // Kodi screen saver overrides OS one: always inhibit OS screen saver then
-  // except when DPMS is active (inhibiting the screen saver then might also
-  // disable DPMS again)
-  if (!m_dpmsIsActive &&
-      !CServiceBroker::GetSettingsComponent()
-           ->GetSettings()
-           ->GetString(CSettings::SETTING_SCREENSAVER_MODE)
-           .empty() &&
-      CServiceBroker::GetWinSystem()->GetOSScreenSaver())
+  // Let Coldi own idle timing unless the display is already asleep.
+  if (!m_dpmsIsActive && CServiceBroker::GetWinSystem()->GetOSScreenSaver())
   {
     if (!m_globalScreensaverInhibitor)
     {
@@ -270,16 +181,7 @@ void CApplicationPowerHandling::CheckOSScreenSaverInhibitionSetting()
 
 void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
 {
-  bool maybeScreensaver = true;
-  if (m_dpmsIsActive)
-    maybeScreensaver = false;
-  else if (m_screensaverActive)
-    maybeScreensaver = false;
-  else if (CServiceBroker::GetSettingsComponent()
-               ->GetSettings()
-               ->GetString(CSettings::SETTING_SCREENSAVER_MODE)
-               .empty())
-    maybeScreensaver = false;
+  const bool maybeScreensaver = !m_dpmsIsActive && !m_screensaverActive;
 
   auto winSystem = CServiceBroker::GetWinSystem();
   if (!winSystem)
@@ -317,9 +219,6 @@ void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
     haveIdleActivity = true;
 
   const bool audioOnly = appPlayer && appPlayer->IsPlayingAudio() && !appPlayer->IsPaused();
-  if (audioOnly && CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(
-                       CSettings::SETTING_SCREENSAVER_DISABLEFORAUDIO))
-    haveIdleActivity = true;
 
   // Handle OS screen saver state
   if (haveIdleActivity && CServiceBroker::GetWinSystem()->GetOSScreenSaver())
@@ -334,14 +233,6 @@ void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
   else if (m_screensaverInhibitor)
   {
     m_screensaverInhibitor.Release();
-  }
-
-  // Has the screen saver window become active?
-  if (maybeScreensaver &&
-      CServiceBroker::GetGUI()->GetWindowManager().IsWindowActive(WINDOW_SCREENSAVER))
-  {
-    m_screensaverActive = true;
-    maybeScreensaver = false;
   }
 
   if (m_screensaverActive && haveIdleActivity)
@@ -379,71 +270,10 @@ void CApplicationPowerHandling::CheckScreenSaverAndDPMS()
   }
 }
 
-// activate the screensaver.
-// if forceType is true, we ignore the various conditions that can alter
-// the type of screensaver displayed
-void CApplicationPowerHandling::ActivateScreenSaver(bool forceType /*= false */)
+void CApplicationPowerHandling::ActivateScreenSaver()
 {
-  const std::shared_ptr<CSettings> settings = CServiceBroker::GetSettingsComponent()->GetSettings();
-  const auto& components = CServiceBroker::GetAppComponents();
-  const auto appPlayer = components.GetComponent<CApplicationPlayer>();
-
   m_screensaverActive = true;
   CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::GUI, "OnScreensaverActivated");
-
-  // disable screensaver lock from the login screen
-  m_iScreenSaveLock =
-      CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindow() == WINDOW_LOGIN_SCREEN ? 1 : 0;
-
-  m_screensaverIdInUse = settings->GetString(CSettings::SETTING_SCREENSAVER_MODE);
-
-  if (!forceType)
-  {
-    if (m_screensaverIdInUse == "screensaver.xbmc.builtin.dim" ||
-        m_screensaverIdInUse == "screensaver.xbmc.builtin.black" || m_screensaverIdInUse.empty())
-    {
-      return;
-    }
-
-    // Enforce Dim for special cases.
-    bool bUseDim = false;
-    if (appPlayer && appPlayer->IsPlayingVideo() &&
-        settings->GetBool(CSettings::SETTING_SCREENSAVER_USEDIMONPAUSE))
-      bUseDim = true;
-    else if (CServiceBroker::GetPVRManager().Get<PVR::GUI::Channels>().IsRunningChannelScan())
-      bUseDim = true;
-
-    if (bUseDim)
-      m_screensaverIdInUse = "screensaver.xbmc.builtin.dim";
-  }
-
-  if (m_screensaverIdInUse == "screensaver.xbmc.builtin.dim" ||
-      m_screensaverIdInUse == "screensaver.xbmc.builtin.black" || m_screensaverIdInUse.empty())
-  {
-    return;
-  }
-  else if (CServiceBroker::GetAddonMgr().GetAddon(m_screensaverIdInUse, m_pythonScreenSaver,
-                                                  ADDON::AddonType::SCREENSAVER,
-                                                  ADDON::OnlyEnabled::CHOICE_YES))
-  {
-    std::string libPath = m_pythonScreenSaver->LibPath();
-    if (CScriptInvocationManager::GetInstance().HasLanguageInvoker(libPath))
-    {
-      CLog::Log(LOGDEBUG, "using python screensaver add-on {}", m_screensaverIdInUse);
-
-      // Don't allow a previously-scheduled alarm to kill our new screensaver
-      g_alarmClock.Stop(SCRIPT_ALARM, true);
-
-      if (!CScriptInvocationManager::GetInstance().Stop(libPath))
-        CScriptInvocationManager::GetInstance().ExecuteAsync(
-            libPath,
-            ADDON::AddonPtr(new ADDON::CAddon(dynamic_cast<ADDON::CAddon&>(*m_pythonScreenSaver))));
-      return;
-    }
-    m_pythonScreenSaver.reset();
-  }
-
-  CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_SCREENSAVER);
 }
 
 void CApplicationPowerHandling::InhibitScreenSaver(bool inhibit)
@@ -566,37 +396,11 @@ bool CApplicationPowerHandling::IsIdleShutdownInhibited() const
   return m_bInhibitIdleShutdown;
 }
 
-bool CApplicationPowerHandling::OnSettingChanged(const CSetting& setting)
-{
-  const std::string& settingId = setting.GetId();
-
-  if (settingId == CSettings::SETTING_SCREENSAVER_MODE)
-  {
-    CheckOSScreenSaverInhibitionSetting();
-  }
-  else
-    return false;
-
-  return true;
-}
-
 bool CApplicationPowerHandling::OnSettingAction(const CSetting& setting)
 {
-  const std::string& settingId = setting.GetId();
-
-  if (settingId == CSettings::SETTING_SCREENSAVER_PREVIEW)
-    ActivateScreenSaver(true);
-  else if (settingId == CSettings::SETTING_SCREENSAVER_SETTINGS)
-  {
-    ADDON::AddonPtr addon;
-    if (CServiceBroker::GetAddonMgr().GetAddon(
-            CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
-                CSettings::SETTING_SCREENSAVER_MODE),
-            addon, ADDON::AddonType::SCREENSAVER, ADDON::OnlyEnabled::CHOICE_YES))
-      CGUIDialogAddonSettings::ShowForAddon(addon);
-  }
-  else
+  if (setting.GetId() != CSettings::SETTING_SCREENSAVER_PREVIEW)
     return false;
 
+  ActivateScreenSaver();
   return true;
 }

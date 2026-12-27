@@ -9,12 +9,8 @@
 #include "Peripherals.h"
 
 #include "CompileInfo.h"
-#include "addons/AddonButtonMap.h"
-#include "addons/AddonManager.h"
 #include "addons/addoninfo/AddonInfo.h"
 #include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
 #include "bus/PeripheralBus.h"
 #include "bus/PeripheralBusUSB.h"
 
@@ -28,7 +24,6 @@
 #include "FileItem.h"
 #include "GUIUserMessages.h"
 #include "ServiceBroker.h"
-#include "bus/virtual/PeripheralBusAddon.h"
 #include "bus/virtual/PeripheralBusApplication.h"
 #include "devices/PeripheralBluetooth.h"
 #include "devices/PeripheralCecAdapter.h"
@@ -79,13 +74,11 @@ CPeripherals::CPeripherals(CInputManager& inputManager,
                            GAME::CControllerManager& controllerProfiles)
   : m_inputManager(inputManager),
     m_controllerProfiles(controllerProfiles),
-    m_eventScanner(new CEventScanner(*this)),
-    m_guiReadyEvent(std::make_unique<CEvent>())
+    m_eventScanner(new CEventScanner(*this))
 {
   // Register settings
   std::set<std::string> settingSet;
   settingSet.insert(CSettings::SETTING_INPUT_PERIPHERALS);
-  settingSet.insert(CSettings::SETTING_INPUT_PERIPHERALLIBRARIES);
   settingSet.insert(CSettings::SETTING_INPUT_CONTROLLERCONFIG);
   settingSet.insert(CSettings::SETTING_INPUT_TESTRUMBLE);
   settingSet.insert(CSettings::SETTING_LOCALE_LANGUAGE);
@@ -94,13 +87,6 @@ CPeripherals::CPeripherals(CInputManager& inputManager,
 
 CPeripherals::~CPeripherals()
 {
-  // Unregister with GUI messenger
-  CGUIComponent* gui = CServiceBroker::GetGUI();
-  if (gui != nullptr)
-    gui->GetWindowManager().RemoveMsgTarget(this);
-
-  m_guiReadyEvent->Set();
-
   // Unregister settings
   CServiceBroker::GetSettingsComponent()->GetSettings()->UnregisterCallback(this);
 
@@ -124,7 +110,6 @@ void CPeripherals::Initialise()
 #if defined(HAVE_LIBCEC)
   busses.push_back(std::make_shared<CPeripheralBusCEC>(*this));
 #endif
-  busses.push_back(std::make_shared<CPeripheralBusAddon>(*this));
 #if defined(TARGET_ANDROID)
   busses.push_back(std::make_shared<CPeripheralBusAndroid>(*this));
 #elif defined(TARGET_DARWIN)
@@ -141,22 +126,23 @@ void CPeripherals::Initialise()
   for (auto& bus : busses)
     bus->Initialise();
 
+  // Only the native Android and Darwin gamepad buses need polling.
+  // CEC, keyboard and mouse deliver input independently.
+#if defined(TARGET_ANDROID) || defined(TARGET_DARWIN)
   m_eventScanner->Start();
+#endif
 
   CServiceBroker::GetAppMessenger()->RegisterReceiver(this);
   CServiceBroker::GetAnnouncementManager()->AddAnnouncer(this);
-
-  // Register for GUI messages
-  CGUIComponent* gui = CServiceBroker::GetGUI();
-  if (gui != nullptr)
-    gui->GetWindowManager().AddMsgTarget(this);
 }
 
 void CPeripherals::Clear()
 {
   CServiceBroker::GetAnnouncementManager()->RemoveAnnouncer(this);
 
+#if defined(TARGET_ANDROID) || defined(TARGET_DARWIN)
   m_eventScanner->Stop();
+#endif
 
   // avoid deadlocks by copying all busses into a temporary variable and destroying them from there
   std::vector<PeripheralBusPtr> busses;
@@ -194,16 +180,7 @@ void CPeripherals::TriggerDeviceScan(const PeripheralBusType type /* = PERIPHERA
 
   for (auto& bus : busses)
   {
-    bool bScan = false;
-
-    if (type == PERIPHERAL_BUS_UNKNOWN)
-      bScan = true;
-    else if (bus->Type() == PERIPHERAL_BUS_ADDON)
-      bScan = true;
-    else if (bus->Type() == type)
-      bScan = true;
-
-    if (bScan)
+    if (type == PERIPHERAL_BUS_UNKNOWN || bus->Type() == type)
       bus->TriggerDeviceScan();
   }
 }
@@ -750,32 +727,6 @@ bool CPeripherals::OnAction(const CAction& action)
   return false;
 }
 
-bool CPeripherals::OnMessage(CGUIMessage& message)
-{
-  switch (message.GetMessage())
-  {
-    case GUI_MSG_NOTIFY_ALL:
-    {
-      if (message.GetParam1() == GUI_MSG_UI_READY)
-      {
-        m_guiReady = true;
-        m_guiReadyEvent->Set();
-      }
-      break;
-    }
-    default:
-      break;
-  }
-
-  return false;
-}
-
-bool CPeripherals::WaitForGUI()
-{
-  m_guiReadyEvent->Wait();
-  return m_guiReady;
-}
-
 bool CPeripherals::IsMuted()
 {
   PeripheralVector peripherals;
@@ -917,73 +868,9 @@ void CPeripherals::ProcessEvents(void)
     bus->ProcessEvents();
 }
 
-void CPeripherals::EnableButtonMapping()
-{
-  std::vector<PeripheralBusPtr> busses;
-  {
-    std::unique_lock<CCriticalSection> lock(m_critSectionBusses);
-    busses = m_busses;
-  }
-
-  for (PeripheralBusPtr& bus : busses)
-    bus->EnableButtonMapping();
-}
-
-PeripheralAddonPtr CPeripherals::GetAddonWithButtonMap(const CPeripheral* device)
-{
-  PeripheralBusAddonPtr addonBus =
-      std::static_pointer_cast<CPeripheralBusAddon>(GetBusByType(PERIPHERAL_BUS_ADDON));
-
-  PeripheralAddonPtr addon;
-
-  PeripheralAddonPtr addonWithButtonMap;
-  if (addonBus && addonBus->GetAddonWithButtonMap(device, addonWithButtonMap))
-    addon = std::move(addonWithButtonMap);
-
-  return addon;
-}
-
-void CPeripherals::ResetButtonMaps(const std::string& controllerId)
-{
-  PeripheralBusAddonPtr addonBus =
-      std::static_pointer_cast<CPeripheralBusAddon>(GetBusByType(PERIPHERAL_BUS_ADDON));
-
-  PeripheralVector peripherals;
-  GetPeripheralsWithFeature(peripherals, FEATURE_JOYSTICK);
-
-  for (auto& peripheral : peripherals)
-  {
-    PeripheralAddonPtr addon;
-    if (addonBus->GetAddonWithButtonMap(peripheral.get(), addon))
-    {
-      CAddonButtonMap buttonMap(peripheral.get(), addon, controllerId, *this);
-      buttonMap.Reset();
-    }
-  }
-}
-
-void CPeripherals::RegisterJoystickButtonMapper(IButtonMapper* mapper)
-{
-  PeripheralVector peripherals;
-  GetPeripheralsWithFeature(peripherals, FEATURE_JOYSTICK);
-  GetPeripheralsWithFeature(peripherals, FEATURE_KEYBOARD);
-  GetPeripheralsWithFeature(peripherals, FEATURE_MOUSE);
-
-  for (auto& peripheral : peripherals)
-    peripheral->RegisterJoystickButtonMapper(mapper);
-}
-
 void CPeripherals::UnregisterJoystickButtonMapper(IButtonMapper* mapper)
 {
   mapper->ResetButtonMapCallbacks();
-
-  PeripheralVector peripherals;
-  GetPeripheralsWithFeature(peripherals, FEATURE_JOYSTICK);
-  GetPeripheralsWithFeature(peripherals, FEATURE_KEYBOARD);
-  GetPeripheralsWithFeature(peripherals, FEATURE_MOUSE);
-
-  for (auto& peripheral : peripherals)
-    peripheral->UnregisterJoystickButtonMapper(mapper);
 }
 
 void CPeripherals::OnSettingChanged(const std::shared_ptr<const CSetting>& setting)
@@ -1016,18 +903,6 @@ void CPeripherals::OnSettingAction(const std::shared_ptr<const CSetting>& settin
     CServiceBroker::GetGUI()->GetWindowManager().ActivateWindow(WINDOW_DIALOG_GAME_CONTROLLERS);
   else if (settingId == CSettings::SETTING_INPUT_TESTRUMBLE)
     TestFeature(FEATURE_RUMBLE);
-  else if (settingId == CSettings::SETTING_INPUT_PERIPHERALLIBRARIES)
-  {
-    std::string strAddonId;
-    if (CGUIWindowAddonBrowser::SelectAddonID(ADDON::AddonType::PERIPHERALDLL, strAddonId, false,
-                                              true, true, false, true) == 1 &&
-        !strAddonId.empty())
-    {
-      ADDON::AddonPtr addon;
-      if (CServiceBroker::GetAddonMgr().GetAddon(strAddonId, addon, ADDON::OnlyEnabled::CHOICE_YES))
-        CGUIDialogAddonSettings::ShowForAddon(addon);
-    }
-  }
 }
 
 void CPeripherals::OnApplicationMessage(MESSAGING::ThreadMessage* pMsg)

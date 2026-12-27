@@ -1239,13 +1239,6 @@ int CGUIDialogVideoInfo::ManageVideoItem(const std::shared_ptr<CFileItem>& item)
     buttons.Add(CONTEXT_BUTTON_DELETE, 646);
   }
 
-  //temporary workaround until the context menu ids are removed
-  const int addonItemOffset = 10000;
-
-  auto addonItems = CServiceBroker::GetContextMenuManager().GetAddonItems(*item, CContextMenuManager::MANAGE);
-  for (size_t i = 0; i < addonItems.size(); ++i)
-    buttons.Add(addonItemOffset + i, addonItems[i]->GetLabel(*item));
-
   bool result = false;
   int button = CGUIDialogContextMenu::ShowAndGetChoice(buttons);
   if (button >= 0)
@@ -1307,8 +1300,6 @@ int CGUIDialogVideoInfo::ManageVideoItem(const std::shared_ptr<CFileItem>& item)
         break;
 
       default:
-        if (button >= addonItemOffset)
-          result = CONTEXTMENU::LoopFrom(*addonItems[button - addonItemOffset], item);
         break;
     }
   }

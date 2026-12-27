@@ -1,3 +1,5 @@
+add_executable(kodi-send ${CMAKE_SOURCE_DIR}/tools/EventClients/Clients/KodiSend/kodi-send.cpp)
+
 # xrandr
 if(TARGET X::X AND TARGET XRandR::XRandR)
   find_package(X QUIET)

@@ -65,8 +65,6 @@ bool CPlatformLinux::InitStageOne()
   if (!CPlatformPosix::InitStageOne())
     return false;
 
-  setenv("OS", "Linux", true); // for python scripts that check the OS
-
 #if defined(HAS_GLES)
 #if defined(HAVE_WAYLAND)
   KODI::WINDOWING::WAYLAND::CWinSystemWaylandEGLContextGLES::Register();
@@ -155,15 +153,6 @@ void CPlatformLinux::DeinitStageOne()
 #endif
   DeregisterComponent(typeid(CFDEventMonitor));
 #endif // HAS_ALSA
-}
-
-bool CPlatformLinux::IsConfigureAddonsAtStartupEnabled()
-{
-#if defined(ADDONS_CONFIGURE_AT_STARTUP)
-  return true;
-#else
-  return false;
-#endif
 }
 
 void CPlatformLinux::RegisterPowerManagement()

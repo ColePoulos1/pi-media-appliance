@@ -21,13 +21,6 @@ class CHTTPImageHandler;
 class CHTTPImageTransformationHandler;
 class CHTTPVfsHandler;
 class CHTTPJsonRpcHandler;
-#ifdef HAS_WEB_INTERFACE
-#ifdef HAS_PYTHON
-class CHTTPPythonHandler;
-#endif
-class CHTTPWebinterfaceHandler;
-class CHTTPWebinterfaceAddonsHandler;
-#endif // HAS_WEB_INTERFACE
 #endif // HAS_WEB_SERVER
 
 class CNetworkServices : public ISettingCallback
@@ -127,12 +120,5 @@ private:
   CHTTPImageTransformationHandler& m_httpImageTransformationHandler;
   CHTTPVfsHandler& m_httpVfsHandler;
   CHTTPJsonRpcHandler& m_httpJsonRpcHandler;
-#ifdef HAS_WEB_INTERFACE
-#ifdef HAS_PYTHON
-  CHTTPPythonHandler& m_httpPythonHandler;
-#endif
-  CHTTPWebinterfaceHandler& m_httpWebinterfaceHandler;
-  CHTTPWebinterfaceAddonsHandler& m_httpWebinterfaceAddonsHandler;
-#endif
 #endif
 };

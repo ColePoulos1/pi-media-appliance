@@ -22,7 +22,6 @@
 #include "addons/AddonManager.h"
 #include "addons/AddonSystemSettings.h"
 #include "addons/Scraper.h"
-#include "addons/kodi-dev-kit/include/kodi/c-api/addon-instance/audiodecoder.h"
 #include "dbwrappers/dataset.h"
 #include "dialogs/GUIDialogKaiToast.h"
 #include "dialogs/GUIDialogProgress.h"
@@ -4228,17 +4227,6 @@ bool CMusicDatabase::CleanupSongsByIds(const std::string& strSongIds)
     { // get the full song path
       std::string strFileName = URIUtils::AddFileToFolder(
           m_pDS->fv("path.strPath").get_asString(), m_pDS->fv("song.strFileName").get_asString());
-
-      //  Special case for streams inside an audio decoder package file.
-      //  The last dir in the path is the audio file that
-      //  contains the stream, so test if its there
-      if (StringUtils::EndsWith(URIUtils::GetExtension(strFileName),
-                                KODI_ADDON_AUDIODECODER_TRACK_EXT))
-      {
-        strFileName = URIUtils::GetDirectory(strFileName);
-        // we are dropping back to a file, so remove the slash at end
-        URIUtils::RemoveSlashAtEnd(strFileName);
-      }
 
       if (!CFile::Exists(strFileName, false))
       { // file no longer exists, so add to deletion list

@@ -19,7 +19,6 @@
 #include "addons/AddonManager.h"
 #include "addons/PluginSource.h"
 #include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIViewStateAddonBrowser.h"
 #include "dialogs/GUIDialogSelect.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
@@ -55,8 +54,6 @@ CGUIViewState* CGUIViewState::GetViewState(int windowId, const CFileItemList& it
 
   const CURL url=items.GetURL();
 
-  if (items.IsAddonsPath())
-    return new CGUIViewStateAddonBrowser(items);
 
   if (items.HasSortDetails())
     return new CGUIViewStateFromItems(items);
@@ -105,8 +102,6 @@ CGUIViewState* CGUIViewState::GetViewState(int windowId, const CFileItemList& it
   if (windowId == WINDOW_VIDEO_PLAYLIST)
     return new CGUIViewStateWindowVideoPlaylist(items);
 
-  if (windowId == WINDOW_ADDON_BROWSER)
-    return new CGUIViewStateAddonBrowser(items);
 
   //  Use as fallback/default
   return new CGUIViewStateGeneral(items);

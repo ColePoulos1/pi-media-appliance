@@ -131,13 +131,6 @@
       <rightanalogtrigger>AnalogFastForward</rightanalogtrigger>
     </gamepad>
   </MusicOSD>
-  <AddonSettings>
-    <gamepad>
-      <start>Back</start>
-      <leftanalogtrigger>AnalogRewind</leftanalogtrigger>
-      <rightanalogtrigger>AnalogFastForward</rightanalogtrigger>
-    </gamepad>
-  </AddonSettings>
   <VisualisationPresetList>
     <gamepad>
       <start>Back</start>

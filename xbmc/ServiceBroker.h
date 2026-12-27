@@ -15,11 +15,6 @@
 namespace ADDON
 {
 class CAddonMgr;
-class CBinaryAddonManager;
-class CBinaryAddonCache;
-class CVFSAddonCache;
-class CServiceAddonManager;
-class CRepositoryUpdater;
 } // namespace ADDON
 
 namespace ANNOUNCEMENT
@@ -54,7 +49,6 @@ class CAppParams;
 template<class T>
 class CComponentContainer;
 class CContextMenuManager;
-class XBPython;
 class CDataCacheCore;
 class IAE;
 class IApplicationComponent;
@@ -65,7 +59,6 @@ class CNetworkBase;
 class CWinSystemBase;
 class CRenderSystemBase;
 class CPowerManager;
-class CWeatherManager;
 class CPlayerCoreFactory;
 class CDatabaseManager;
 class CEventLog;
@@ -88,11 +81,6 @@ class IWSDiscovery;
 
 namespace KODI
 {
-namespace ADDONS
-{
-class CExtsMimeSupportList;
-}
-
 namespace GAME
 {
 class CControllerManager;
@@ -141,11 +129,6 @@ public:
   static void UnregisterAnnouncementManager();
 
   static ADDON::CAddonMgr& GetAddonMgr();
-  static ADDON::CBinaryAddonManager& GetBinaryAddonManager();
-  static ADDON::CBinaryAddonCache& GetBinaryAddonCache();
-  static KODI::ADDONS::CExtsMimeSupportList& GetExtsMimeSupportList();
-  static ADDON::CVFSAddonCache& GetVFSAddonCache();
-  static XBPython& GetXBPython();
   static WSDiscovery::IWSDiscovery& GetWSDiscovery();
   static MEDIA_DETECT::CDetectDVDMedia& GetDetectDVDMedia();
   static PVR::CPVRManager& GetPVRManager();
@@ -159,15 +142,11 @@ public:
   static KODI::RETRO::CGUIGameRenderManager& GetGameRenderManager();
   static PERIPHERALS::CPeripherals& GetPeripherals();
   static CFavouritesService& GetFavouritesService();
-  static ADDON::CServiceAddonManager& GetServiceAddons();
-  static ADDON::CRepositoryUpdater& GetRepositoryUpdater();
   static CInputManager& GetInputManager();
   static CFileExtensionProvider& GetFileExtensionProvider();
-  static bool IsAddonInterfaceUp();
   static bool IsServiceManagerUp();
   static CNetworkBase& GetNetwork();
   static CPowerManager& GetPowerManager();
-  static CWeatherManager& GetWeatherManager();
   static CPlayerCoreFactory& GetPlayerCoreFactory();
   static CDatabaseManager& GetDatabaseManager();
   static CEventLog* GetEventLog();

@@ -10,7 +10,6 @@
 
 #include "FileItem.h"
 #include "ServiceBroker.h"
-#include "addons/gui/GUIDialogAddonInfo.h"
 #include "music/dialogs/GUIDialogMusicInfo.h"
 #include "pvr/PVRManager.h"
 #include "pvr/guilib/PVRGUIActionsUtils.h"
@@ -36,11 +35,7 @@ bool CGUIContentUtils::HasInfoForItem(const CFileItem& item)
 
 bool CGUIContentUtils::ShowInfoForItem(const CFileItem& item)
 {
-  if (item.HasAddonInfo())
-  {
-    return CGUIDialogAddonInfo::ShowForItem(std::make_shared<CFileItem>(item));
-  }
-  else if (CServiceBroker::GetPVRManager().Get<PVR::GUI::Utils>().HasInfoForItem(item))
+  if (CServiceBroker::GetPVRManager().Get<PVR::GUI::Utils>().HasInfoForItem(item))
   {
     return CServiceBroker::GetPVRManager().Get<PVR::GUI::Utils>().OnInfo(item);
   }

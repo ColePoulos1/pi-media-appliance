@@ -23,7 +23,6 @@
 #include "guilib/StereoscopicsManager.h"
 #include "interfaces/AnnouncementManager.h"
 #include "interfaces/json-rpc/JSONUtils.h"
-#include "interfaces/python/XBPython.h"
 #include "profiles/ProfileManager.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/MediaSettings.h"
@@ -197,20 +196,12 @@ void CApplicationPlayerCallback::SaveBookmark(const CFileItem& file,
 
 void CApplicationPlayerCallback::OnPlayBackPaused()
 {
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnPlayBackPaused();
-#endif
-
   CGUIMessage msg(GUI_MSG_PLAYBACK_PAUSED, 0, 0);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);
 }
 
 void CApplicationPlayerCallback::OnPlayBackResumed()
 {
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnPlayBackResumed();
-#endif
-
   CGUIMessage msg(GUI_MSG_PLAYBACK_RESUMED, 0, 0);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);
 }
@@ -260,40 +251,22 @@ void CApplicationPlayerCallback::OnQueueNextItem()
 {
   CLog::LogF(LOGDEBUG, "CApplication::OnQueueNextItem");
 
-  // informs python script currently running that we are requesting the next track
-  // (does nothing if python is not loaded)
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnQueueNextItem(); // currently unimplemented
-#endif
-
   CGUIMessage msg(GUI_MSG_QUEUE_NEXT_ITEM, 0, 0);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);
 }
 
 void CApplicationPlayerCallback::OnPlayBackSeek(int64_t iTime, int64_t seekOffset)
 {
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnPlayBackSeek(static_cast<int>(iTime),
-                                               static_cast<int>(seekOffset));
-#endif
-
   CGUIMessage msg(GUI_MSG_PLAYBACK_SEEKED, 0, 0, iTime, seekOffset);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);
 }
 
 void CApplicationPlayerCallback::OnPlayBackSeekChapter(int iChapter)
 {
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnPlayBackSeekChapter(iChapter);
-#endif
 }
 
 void CApplicationPlayerCallback::OnPlayBackSpeedChanged(int iSpeed)
 {
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnPlayBackSpeedChanged(iSpeed);
-#endif
-
   CGUIMessage msg(GUI_MSG_PLAYBACK_SPEED_CHANGED, 0, 0, iSpeed);
   CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(msg);
 }

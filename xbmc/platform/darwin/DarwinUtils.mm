@@ -94,7 +94,7 @@ const char* CDarwinUtils::GetVersionString()
   return versionString.c_str();
 }
 
-std::string CDarwinUtils::GetFrameworkPath(bool forPython)
+std::string CDarwinUtils::GetFrameworkPath()
 {
   @autoreleasepool
   {
@@ -114,12 +114,8 @@ std::string CDarwinUtils::GetFrameworkPath(bool forPython)
   }
 
   // Kodi OSX binary running under xcode or command-line
-  // but only if it's not for python. In this case, let python
-  // use it's internal compiled paths.
 #if defined(TARGET_DARWIN_OSX)
-  if (!forPython)
-    return std::string{PREFIX_USR_PATH"/lib"};
-  return std::string{};
+  return std::string{PREFIX_USR_PATH"/lib"};
 #endif
 }
 

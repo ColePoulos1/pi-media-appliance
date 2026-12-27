@@ -21,7 +21,6 @@
 #include "filesystem/StackDirectory.h"
 #include "filesystem/VideoDatabaseDirectory.h"
 #include "filesystem/VideoDatabaseDirectory/QueryParams.h"
-#include "games/GameUtils.h"
 #include "games/tags/GameInfoTag.h"
 #include "guilib/LocalizeStrings.h"
 #include "media/MediaLockState.h"
@@ -1020,25 +1019,7 @@ bool CFileItem::IsAudioBook() const
 
 bool CFileItem::IsGame() const
 {
-  if (HasGameInfoTag())
-    return true;
-
-  if (HasVideoInfoTag())
-    return false;
-
-  if (HasMusicInfoTag())
-    return false;
-
-  if (HasPictureInfoTag())
-    return false;
-
-  if (IsPVR())
-    return false;
-
-  if (HasAddonInfo())
-    return CGameUtils::IsStandaloneGame(std::const_pointer_cast<ADDON::IAddon>(GetAddonInfo()));
-
-  return CGameUtils::HasGameExtension(m_strPath);
+  return HasGameInfoTag();
 }
 
 bool CFileItem::IsPicture() const
@@ -1131,11 +1112,6 @@ bool CFileItem::IsFileFolder(EFileFolderType types) const
     return true;
   }
 
-  if (CServiceBroker::IsAddonInterfaceUp() &&
-      IsType(CServiceBroker::GetFileExtensionProvider().GetFileFolderExtensions().c_str()) &&
-      CServiceBroker::GetFileExtensionProvider().CanOperateExtension(m_strPath))
-    return true;
-
   if(types & EFILEFOLDER_TYPE_ONBROWSE)
   {
     if((IsPlayList() && !CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_playlistAsFolders)
@@ -1165,11 +1141,6 @@ bool CFileItem::IsLibraryFolder() const
 bool CFileItem::IsPlayList() const
 {
   return CPlayListFactory::IsPlaylist(*this);
-}
-
-bool CFileItem::IsPythonScript() const
-{
-  return URIUtils::HasExtension(m_strPath, ".py");
 }
 
 bool CFileItem::IsType(const char *ext) const
@@ -1494,10 +1465,6 @@ void CFileItem::FillInDefaultIcon()
       else if ( IsPlayList() || IsSmartPlayList())
       {
         SetArt("icon", "DefaultPlaylist.png");
-      }
-      else if ( IsPythonScript() )
-      {
-        SetArt("icon", "DefaultScript.png");
       }
       else if (IsFavourite())
       {

@@ -13,7 +13,6 @@
 #include "TextureCache.h"
 #include "TextureDatabase.h"
 #include "URL.h"
-#include "addons/kodi-dev-kit/include/kodi/c-api/addon-instance/audiodecoder.h"
 #include "commons/ilog.h"
 #include "filesystem/File.h"
 #include "guilib/Texture.h"
@@ -219,15 +218,6 @@ std::string CTextureCacheJob::DecodeImageURL(const std::string &url, unsigned in
   {
     // workaround for chapter thumbnail paths, which don't yet conform to the image:// path.
     additional_info = "videochapter";
-  }
-
-  // Handle special case about audiodecoder addon music files, e.g. SACD
-  if (StringUtils::EndsWith(URIUtils::GetExtension(image), KODI_ADDON_AUDIODECODER_TRACK_EXT))
-  {
-    std::string addonImageURL = URIUtils::GetDirectory(image);
-    URIUtils::RemoveSlashAtEnd(addonImageURL);
-    if (XFILE::CFile::Exists(addonImageURL))
-      image = addonImageURL;
   }
 
   return image;

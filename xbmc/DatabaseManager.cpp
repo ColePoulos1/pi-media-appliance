@@ -10,7 +10,6 @@
 
 #include "ServiceBroker.h"
 #include "TextureDatabase.h"
-#include "addons/AddonDatabase.h"
 #include "music/MusicDatabase.h"
 #include "pvr/PVRDatabase.h"
 #include "pvr/epg/EpgDatabase.h"
@@ -27,9 +26,6 @@ using namespace PVR;
 CDatabaseManager::CDatabaseManager() :
   m_bIsUpgrading(false)
 {
-  // Initialize the addon database (must be before the addon manager is init'd)
-  ADDON::CAddonDatabase db;
-  UpdateDatabase(db);
 }
 
 CDatabaseManager::~CDatabaseManager() = default;
@@ -46,10 +42,6 @@ void CDatabaseManager::Initialize()
 
   // NOTE: Order here is important. In particular, CTextureDatabase has to be updated
   //       before CVideoDatabase.
-  {
-    ADDON::CAddonDatabase db;
-    UpdateDatabase(db);
-  }
   { CViewDatabase db; UpdateDatabase(db); }
   { CTextureDatabase db; UpdateDatabase(db); }
   { CMusicDatabase db; UpdateDatabase(db, &advancedSettings->m_databaseMusic); }

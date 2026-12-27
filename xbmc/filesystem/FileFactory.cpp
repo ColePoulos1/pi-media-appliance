@@ -53,7 +53,6 @@
 #include "PipeFile.h"
 #include "MusicDatabaseFile.h"
 #include "VideoDatabaseFile.h"
-#include "PluginFile.h"
 #include "SpecialProtocolFile.h"
 #include "MultiPathFile.h"
 #if defined(HAS_UDFREAD)
@@ -64,11 +63,7 @@
 #include "URL.h"
 #include "utils/log.h"
 #include "network/WakeOnAccess.h"
-#include "utils/StringUtils.h"
-#include "ServiceBroker.h"
-#include "addons/VFSEntry.h"
 
-using namespace ADDON;
 using namespace XFILE;
 
 CFileFactory::CFileFactory() = default;
@@ -86,17 +81,6 @@ IFile* CFileFactory::CreateLoader(const CURL& url)
   if (!CWakeOnAccess::GetInstance().WakeUpHost(url))
     return NULL;
 
-  if (!url.GetProtocol().empty() && CServiceBroker::IsAddonInterfaceUp())
-  {
-    for (const auto& vfsAddon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-    {
-      auto prots = StringUtils::Split(vfsAddon->GetProtocols(), "|");
-
-      if (vfsAddon->HasFiles() && std::find(prots.begin(), prots.end(), url.GetProtocol()) != prots.end())
-        return new CVFSEntryIFileWrapper(vfsAddon);
-    }
-  }
-
 #if defined(TARGET_ANDROID)
   if (url.IsProtocol("apk")) return new CAPKFile();
 #endif
@@ -104,7 +88,6 @@ IFile* CFileFactory::CreateLoader(const CURL& url)
   else if (url.IsProtocol("xbt")) return new CXbtFile();
   else if (url.IsProtocol("musicdb")) return new CMusicDatabaseFile();
   else if (url.IsProtocol("videodb")) return new CVideoDatabaseFile();
-  else if (url.IsProtocol("plugin")) return new CPluginFile();
   else if (url.IsProtocol("library")) return nullptr;
   else if (url.IsProtocol("pvr")) return nullptr;
   else if (url.IsProtocol("special")) return new CSpecialProtocolFile();

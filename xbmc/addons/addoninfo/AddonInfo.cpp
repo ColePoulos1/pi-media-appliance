@@ -8,16 +8,13 @@
 
 #include "AddonInfo.h"
 
-#include "FileItem.h"
 #include "LangInfo.h"
 #include "ServiceBroker.h"
 #include "addons/AddonManager.h"
 #include "addons/IAddon.h"
 #include "addons/addoninfo/AddonType.h"
-#include "filesystem/Directory.h"
 #include "guilib/LocalizeStrings.h"
 #include "utils/StringUtils.h"
-#include "utils/URIUtils.h"
 
 #include <algorithm>
 #include <array>
@@ -278,39 +275,7 @@ bool CAddonInfo::SupportsMultipleInstances() const
 
 std::vector<AddonInstanceId> CAddonInfo::GetKnownInstanceIds() const
 {
-  static const std::vector<AddonInstanceId> singletonInstance = {ADDON_SINGLETON_INSTANCE_ID};
-
-  if (!m_supportsInstanceSettings)
-    return singletonInstance;
-
-  std::vector<AddonInstanceId> ret;
-  const std::string searchPath = StringUtils::Format("special://profile/addon_data/{}/", m_id);
-
-  if (XFILE::CDirectory::Exists(searchPath))
-  {
-    CFileItemList items;
-    XFILE::CDirectory::GetDirectory(searchPath, items, ".xml", XFILE::DIR_FLAG_NO_FILE_DIRS);
-
-    static const std::string startName = "instance-settings-";
-
-    for (const auto& item : items)
-    {
-      std::string filename = URIUtils::GetFileName(item->GetPath());
-      if (StringUtils::StartsWithNoCase(filename, startName))
-      {
-        URIUtils::RemoveExtension(filename);
-        const std::string_view uid(filename.data() + startName.length());
-        if (!uid.empty() && StringUtils::IsInteger(uid.data()))
-          ret.emplace_back(std::atoi(uid.data()));
-      }
-    }
-  }
-
-  // If no instances are used, create first as default.
-  if (ret.empty())
-    ret.emplace_back(ADDON_FIRST_INSTANCE_ID);
-
-  return ret;
+  return {ADDON_SINGLETON_INSTANCE_ID};
 }
 
 } /* namespace ADDON */

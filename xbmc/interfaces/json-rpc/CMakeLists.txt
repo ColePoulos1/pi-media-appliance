@@ -1,5 +1,4 @@
-set(SOURCES AddonsOperations.cpp
-            ApplicationOperations.cpp
+set(SOURCES ApplicationOperations.cpp
             AudioLibrary.cpp
             FavouritesOperations.cpp
             FileItemHandler.cpp
@@ -19,8 +18,7 @@ set(SOURCES AddonsOperations.cpp
             VideoLibrary.cpp
             XBMCOperations.cpp)
 
-set(HEADERS AddonsOperations.h
-            ApplicationOperations.h
+set(HEADERS ApplicationOperations.h
             AudioLibrary.h
             FavouritesOperations.h
             FileItemHandler.h

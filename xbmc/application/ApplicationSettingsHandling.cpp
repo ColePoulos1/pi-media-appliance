@@ -54,9 +54,7 @@ void CApplicationSettingsHandling::RegisterSettings()
                                        CSettings::SETTING_MUSICPLAYER_REPLAYGAINTYPE,
                                        CSettings::SETTING_MUSICPLAYER_REPLAYGAINAVOIDCLIPPING,
                                        CSettings::SETTING_SCRAPERS_MUSICVIDEOSDEFAULT,
-                                       CSettings::SETTING_SCREENSAVER_MODE,
                                        CSettings::SETTING_SCREENSAVER_PREVIEW,
-                                       CSettings::SETTING_SCREENSAVER_SETTINGS,
                                        CSettings::SETTING_VIDEOSCREEN_GUICALIBRATION,
                                        CSettings::SETTING_VIDEOSCREEN_TESTPATTERN,
                                        CSettings::SETTING_VIDEOPLAYER_USEMEDIACODEC,
@@ -108,10 +106,6 @@ void CApplicationSettingsHandling::OnSettingChanged(const std::shared_ptr<const 
 
   const auto appVolume = components.GetComponent<CApplicationVolumeHandling>();
   if (appVolume->OnSettingChanged(*setting))
-    return;
-
-  const auto appPower = components.GetComponent<CApplicationPowerHandling>();
-  if (appPower->OnSettingChanged(*setting))
     return;
 
   const std::string& settingId = setting->GetId();

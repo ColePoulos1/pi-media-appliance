@@ -26,7 +26,6 @@
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
 #include "filesystem/MultiPathDirectory.h"
-#include "filesystem/PluginDirectory.h"
 #include "filesystem/StackDirectory.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
@@ -10069,16 +10068,7 @@ void CVideoDatabase::CleanDatabase(CGUIDialogProgressBarHandle* handle,
           fullPath = CURL(fullPath).GetHostName();
 
         bool del = true;
-        if (URIUtils::IsPlugin(fullPath))
-        {
-          SScanSettings settings;
-          bool foundDirectly = false;
-          ScraperPtr scraper = GetScraperForPath(fullPath, settings, foundDirectly);
-          if (scraper &&
-              CPluginDirectory::CheckExists(TranslateContent(scraper->Content()), fullPath))
-            del = false;
-        }
-        else
+        if (!URIUtils::IsPlugin(fullPath))
         {
           // Only consider keeping this file if not optical and belonging to a (matching) source
           bool bIsSource;
@@ -10236,17 +10226,7 @@ void CVideoDatabase::CleanDatabase(CGUIDialogProgressBarHandle* handle,
         auto pathsDeleteDecisionByParent = pathsDeleteDecisions.find(m_pDS2->fv(2).get_asInt());
         std::string path = m_pDS2->fv(1).get_asString();
 
-        bool exists = false;
-        if (URIUtils::IsPlugin(path))
-        {
-          SScanSettings settings;
-          bool foundDirectly = false;
-          ScraperPtr scraper = GetScraperForPath(path, settings, foundDirectly);
-          if (scraper && CPluginDirectory::CheckExists(TranslateContent(scraper->Content()), path))
-            exists = true;
-        }
-        else
-          exists = CDirectory::Exists(path, false);
+        const bool exists = !URIUtils::IsPlugin(path) && CDirectory::Exists(path, false);
 
         if (((pathsDeleteDecision != pathsDeleteDecisions.end() && pathsDeleteDecision->second) ||
              (pathsDeleteDecision == pathsDeleteDecisions.end() && !exists)) &&

@@ -10,15 +10,8 @@
 
 #include "FileItem.h"
 #include "GUIInfoManager.h"
-#include "addons/AddonManager.h"
-#include "addons/IAddon.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/LocalizeStrings.h"
-#ifdef HAS_PYTHON
-#include "interfaces/generic/ScriptInvocationManager.h"
-#include "interfaces/python/ContextItemAddonInvoker.h"
-#include "interfaces/python/XBPython.h"
-#endif
 #include "ServiceBroker.h"
 #include "utils/StringUtils.h"
 
@@ -54,23 +47,7 @@ bool CContextMenuItem::HasParent() const
 
 bool CContextMenuItem::Execute(const std::shared_ptr<CFileItem>& item) const
 {
-  if (!item || m_library.empty() || IsGroup())
-    return false;
-
-  ADDON::AddonPtr addon;
-  if (!CServiceBroker::GetAddonMgr().GetAddon(m_addonId, addon, ADDON::OnlyEnabled::CHOICE_YES))
-    return false;
-
-  bool reuseLanguageInvoker = false;
-  if (addon->ExtraInfo().find("reuselanguageinvoker") != addon->ExtraInfo().end())
-    reuseLanguageInvoker = addon->ExtraInfo().at("reuselanguageinvoker") == "true";
-
-#ifdef HAS_PYTHON
-  LanguageInvokerPtr invoker(new CContextItemAddonInvoker(&CServiceBroker::GetXBPython(), item));
-  return (CScriptInvocationManager::GetInstance().ExecuteAsync(m_library, invoker, addon, m_args, reuseLanguageInvoker) != -1);
-#else
   return false;
-#endif
 }
 
 bool CContextMenuItem::operator==(const CContextMenuItem& other) const

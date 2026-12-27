@@ -57,13 +57,6 @@
 #include "network/httprequesthandler/HTTPImageTransformationHandler.h"
 #include "network/httprequesthandler/HTTPVfsHandler.h"
 #include "network/httprequesthandler/HTTPJsonRpcHandler.h"
-#ifdef HAS_WEB_INTERFACE
-#ifdef HAS_PYTHON
-#include "network/httprequesthandler/HTTPPythonHandler.h"
-#endif
-#include "network/httprequesthandler/HTTPWebinterfaceHandler.h"
-#include "network/httprequesthandler/HTTPWebinterfaceAddonsHandler.h"
-#endif // HAS_WEB_INTERFACE
 #endif // HAS_WEB_SERVER
 
 #if defined(HAS_FILESYSTEM_SMB)
@@ -94,13 +87,6 @@ CNetworkServices::CNetworkServices()
   m_httpImageTransformationHandler(*new CHTTPImageTransformationHandler),
   m_httpVfsHandler(*new CHTTPVfsHandler),
   m_httpJsonRpcHandler(*new CHTTPJsonRpcHandler)
-#ifdef HAS_WEB_INTERFACE
-#ifdef HAS_PYTHON
-  , m_httpPythonHandler(*new CHTTPPythonHandler)
-#endif
-  , m_httpWebinterfaceHandler(*new CHTTPWebinterfaceHandler)
-  , m_httpWebinterfaceAddonsHandler(*new CHTTPWebinterfaceAddonsHandler)
-#endif // HAS_WEB_INTERFACE
 #endif // HAS_WEB_SERVER
 {
 #ifdef HAS_WEB_SERVER
@@ -108,13 +94,6 @@ CNetworkServices::CNetworkServices()
   m_webserver.RegisterRequestHandler(&m_httpImageTransformationHandler);
   m_webserver.RegisterRequestHandler(&m_httpVfsHandler);
   m_webserver.RegisterRequestHandler(&m_httpJsonRpcHandler);
-#ifdef HAS_WEB_INTERFACE
-#ifdef HAS_PYTHON
-  m_webserver.RegisterRequestHandler(&m_httpPythonHandler);
-#endif
-  m_webserver.RegisterRequestHandler(&m_httpWebinterfaceAddonsHandler);
-  m_webserver.RegisterRequestHandler(&m_httpWebinterfaceHandler);
-#endif // HAS_WEB_INTERFACE
 #endif // HAS_WEB_SERVER
   std::set<std::string> settingSet{
       CSettings::SETTING_SERVICES_WEBSERVER,
@@ -162,16 +141,6 @@ CNetworkServices::~CNetworkServices()
   m_webserver.UnregisterRequestHandler(&m_httpJsonRpcHandler);
   delete &m_httpJsonRpcHandler;
   CJSONRPC::Cleanup();
-#ifdef HAS_WEB_INTERFACE
-#ifdef HAS_PYTHON
-  m_webserver.UnregisterRequestHandler(&m_httpPythonHandler);
-  delete &m_httpPythonHandler;
-#endif
-  m_webserver.UnregisterRequestHandler(&m_httpWebinterfaceAddonsHandler);
-  delete &m_httpWebinterfaceAddonsHandler;
-  m_webserver.UnregisterRequestHandler(&m_httpWebinterfaceHandler);
-  delete &m_httpWebinterfaceHandler;
-#endif // HAS_WEB_INTERFACE
   delete &m_webserver;
 #endif // HAS_WEB_SERVER
 }
@@ -734,10 +703,7 @@ bool CNetworkServices::StartWebserver()
   txt.emplace_back("uuid", CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
                              CSettings::SETTING_SERVICES_DEVICEUUID));
 
-  // publish web frontend and API services
-#ifdef HAS_WEB_INTERFACE
-  CZeroconf::GetInstance()->PublishService("servers.webserver", "_http._tcp", CSysInfo::GetDeviceName(), webPort, txt);
-#endif // HAS_WEB_INTERFACE
+  // Publish the HTTP JSON-RPC endpoint for remote discovery.
   CZeroconf::GetInstance()->PublishService("servers.jsonrpc-http", "_xbmc-jsonrpc-h._tcp", CSysInfo::GetDeviceName(), webPort, txt);
 #endif // HAS_ZEROCONF
 
@@ -767,9 +733,6 @@ bool CNetworkServices::StopWebserver()
   }
 
 #ifdef HAS_ZEROCONF
-#ifdef HAS_WEB_INTERFACE
-  CZeroconf::GetInstance()->RemoveService("servers.webserver");
-#endif // HAS_WEB_INTERFACE
   CZeroconf::GetInstance()->RemoveService("servers.jsonrpc-http");
 #endif // HAS_ZEROCONF
 

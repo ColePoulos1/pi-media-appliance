@@ -46,12 +46,6 @@ gl_cv_header_working_stdint_h=yes
 #libcec
 ac_cv_search_dlopen=-ldl
 
-#python
-ac_cv_func_gethostbyname_r=no
-ac_cv_header_sys_un_h=yes
-ac_cv_file__dev_ptmx=no
-ac_cv_file__dev_ptc=no
-
 #gnutls
 gl_cv_func_gettimeofday_clobber=no
 

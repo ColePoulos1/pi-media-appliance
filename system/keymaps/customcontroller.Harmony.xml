@@ -152,7 +152,6 @@
       <!-- menu       	-->      <button id="106">OSD</button>
       <!-- Prev		-->      <button id="132">LockPreset</button>
       <!-- F8		-->      <button id="196">ActivateWindow(VisualisationPresetList)</button>
-      <!-- F9		-->      <button id="173">ActivateWindow(AddonSettings)</button>
     </customcontroller>
   </Visualisation>
   <MusicOSD>
@@ -161,11 +160,6 @@
       <!-- Info  	-->      <button id="131">PlayerProcessInfo</button>
     </customcontroller>
   </MusicOSD>
-  <AddonSettings>
-    <customcontroller name="Harmony">
-      <!-- menu       	-->      <button id="106">Back</button>
-    </customcontroller>
-  </AddonSettings>
   <VisualisationPresetList>
     <customcontroller name="Harmony">
       <!-- menu       	-->      <button id="106">Back</button>

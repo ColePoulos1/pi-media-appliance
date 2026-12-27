@@ -76,6 +76,9 @@ void CEventScanner::Deactivate(CEventPollHandle& handle)
 
 void CEventScanner::HandleEvents(bool bWait)
 {
+  if (!IsRunning())
+    return;
+
   if (bWait)
   {
     std::unique_lock<CCriticalSection> lock(m_pollMutex);

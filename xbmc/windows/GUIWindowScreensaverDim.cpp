@@ -9,9 +9,6 @@
 #include "GUIWindowScreensaverDim.h"
 
 #include "ServiceBroker.h"
-#include "addons/AddonManager.h"
-#include "addons/IAddon.h"
-#include "addons/addoninfo/AddonType.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPowerHandling.h"
 #include "guilib/GUIImage.h"
@@ -30,30 +27,22 @@ CGUIWindowScreensaverDim::CGUIWindowScreensaverDim(void)
 void CGUIWindowScreensaverDim::OnInitWindow()
 {
   CGUIDialog::OnInitWindow();
-  // Keep the ordinary dim mode transparent over the current window.
-  const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
-  m_slides = {};
-  if (power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black")
-  {
-    const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
-    const int minutes = settings->GetInt(KODI::APPLIANCE::Slideshow::DURATION_SETTING);
-    m_slides.Start("/storage/Slideshow", std::chrono::steady_clock::now(),
-                   std::chrono::minutes(minutes > 0 ? minutes : 5));
-  }
+  const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+  const int minutes = settings->GetInt(KODI::APPLIANCE::Slideshow::DURATION_SETTING);
+  m_slides.Start("/storage/Slideshow", std::chrono::steady_clock::now(),
+                 std::chrono::minutes(minutes > 0 ? minutes : 5));
   ShowSlide();
 }
 
 void CGUIWindowScreensaverDim::ShowSlide()
 {
-  const auto power = CServiceBroker::GetAppComponents().GetComponent<CApplicationPowerHandling>();
   auto* image = dynamic_cast<CGUIImage*>(GetControl(2));
   if (image)
   {
     image->SetVisible(!m_slides.Current().empty());
     image->SetFileName(m_slides.Current(), false, false);
   }
-  const bool gradient = power->ScreensaverIdInUse() == "screensaver.xbmc.builtin.black" &&
-                        (!image || m_slides.Current().empty());
+  const bool gradient = !image || m_slides.Current().empty();
   if (auto* background = GetControl(1))
     background->SetVisible(gradient);
   m_logo.reset();
@@ -69,27 +58,12 @@ void CGUIWindowScreensaverDim::UpdateVisibility()
 {
   auto& components = CServiceBroker::GetAppComponents();
   const auto appPower = components.GetComponent<CApplicationPowerHandling>();
-  if (appPower->IsInScreenSaver())
+  if (appPower->IsInScreenSaver() && !m_visible)
   {
-    if (m_visible)
-      return;
-
-    std::string usedId = appPower->ScreensaverIdInUse();
-    if  (usedId == "screensaver.xbmc.builtin.dim" ||
-         usedId == "screensaver.xbmc.builtin.black")
-    {
-      m_visible = true;
-      ADDON::AddonPtr info;
-      bool success = CServiceBroker::GetAddonMgr().GetAddon(
-          usedId, info, ADDON::AddonType::SCREENSAVER, ADDON::OnlyEnabled::CHOICE_YES);
-      if (success && info && !info->GetSetting("level").empty())
-        m_newDimLevel = 100.0f - (float)atof(info->GetSetting("level").c_str());
-      else
-        m_newDimLevel = 100.0f;
-      Open();
-    }
+    m_visible = true;
+    Open();
   }
-  else if (m_visible)
+  else if (!appPower->IsInScreenSaver() && m_visible)
   {
     m_visible = false;
     Close();
@@ -98,8 +72,6 @@ void CGUIWindowScreensaverDim::UpdateVisibility()
 
 void CGUIWindowScreensaverDim::Process(unsigned int currentTime, CDirtyRegionList &dirtyregions)
 {
-  if (m_newDimLevel != m_dimLevel && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
-    m_dimLevel = m_newDimLevel;
   if (auto* logo = GetControl(3); logo && m_logo && !IsAnimating(ANIM_TYPE_WINDOW_CLOSE))
   {
     const float opacity = m_logo->Opacity(std::chrono::steady_clock::now());
@@ -119,9 +91,7 @@ void CGUIWindowScreensaverDim::Process(unsigned int currentTime, CDirtyRegionLis
 
 void CGUIWindowScreensaverDim::Render()
 {
-  // draw a translucent black quad - fading is handled by the window animation
-  UTILS::COLOR::Color color = (static_cast<UTILS::COLOR::Color>(m_dimLevel * 2.55f) & 0xff) << 24;
-  color = CServiceBroker::GetWinSystem()->GetGfxContext().MergeAlpha(color);
+  const auto color = CServiceBroker::GetWinSystem()->GetGfxContext().MergeAlpha(0xff000000);
   const CRect rect(0, 0, m_coordsRes.iWidth, m_coordsRes.iHeight);
   CGUITexture::DrawQuad(rect, color);
   CGUIDialog::Render();

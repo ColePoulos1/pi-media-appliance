@@ -289,9 +289,7 @@ void URIUtils::GetCommonPath(std::string& strParent, const std::string& strPath)
 bool URIUtils::HasParentInHostname(const CURL& url)
 {
   return url.IsProtocol("zip") || url.IsProtocol("apk") || url.IsProtocol("bluray") ||
-         url.IsProtocol("udf") || url.IsProtocol("iso9660") || url.IsProtocol("xbt") ||
-         (CServiceBroker::IsAddonInterfaceUp() &&
-          CServiceBroker::GetFileExtensionProvider().EncodedHostName(url.GetProtocol()));
+         url.IsProtocol("udf") || url.IsProtocol("iso9660") || url.IsProtocol("xbt");
 }
 
 bool URIUtils::HasEncodedHostname(const CURL& url)

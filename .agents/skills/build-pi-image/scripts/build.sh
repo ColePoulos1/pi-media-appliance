@@ -79,25 +79,38 @@ if [[ $action == start ]]; then
   git -C LibreELEC fetch -q --depth 1 https://github.com/LibreELEC/LibreELEC.tv.git "$le_pin"
   git -C LibreELEC checkout -q --detach "$le_pin"
   recipe=LibreELEC/packages/mediacenter/kodi/package.mk
-  # The fork owns the power binding and omits the stock grid, system info and repositories.
+  # Apply the recipe before replacing its source URL and hash.
+  git -C LibreELEC apply "$repo/docs/appliance/libreelec-private-image.patch"
+  # The fork owns the UI and has no script, repository, service or binary add-ons.
   kodi_patches=LibreELEC/packages/mediacenter/kodi/patches
-  rm "$kodi_patches/kodi-100.16-remove-sysinfo-battery.patch" \
+  rm "$kodi_patches/kodi-100.02-add-libreelec.tv-RSS-news.patch" \
+     "$kodi_patches/kodi-100.05-make-binary-addons-executable.patch" \
+     "$kodi_patches/kodi-100.09-use-a-wrapper-to-setup-service-addons.patch" \
+     "$kodi_patches/kodi-100.16-remove-sysinfo-battery.patch" \
+     "$kodi_patches/kodi-100.30-addons-refresh-etc-environment.patch" \
+     "$kodi_patches/kodi-999.20-headers-only.patch" \
      "$kodi_patches/kodi-100.32.add-le-repository-to-officials.patch" \
      "$kodi_patches/kodi-100.40-estuary-settings-icon.patch" \
      "$kodi_patches/kodi-100.41-keymaps-change-remote-poweroff-action-to-show-shutdo.patch"
   # Only the last hunk targets the deleted window. Preserve the online-check changes.
   sed -i '\|^--- a/xbmc/windows/GUIWindowSystemInfo.cpp$|,$d' \
     "$kodi_patches/kodi-100.03-disable-online-check.patch"
+  # Retarget the audio and Pi hardware deinterlacing labels to the fixed English catalog.
+  sed -i 's|addons/resource.language.en_gb/resources/strings.po|media/english/strings.po|g' \
+    "$kodi_patches/kodi-999.30-PR25679-backport-LFE-mixing.patch" \
+    LibreELEC/projects/RPi/patches/kodi/0012-DVDVideoCodecDRMPRIME-Add-setting-to-enable-hw-deint.patch
   digest=$(sha256sum "sources/$archive" | cut -d' ' -f1)
   sed -i -e "s|^PKG_SHA256=.*|PKG_SHA256=\"$digest\"|" \
          -e "s|^PKG_URL=.*|PKG_URL=\"http://127.0.0.1:19753/$archive\"|" "$recipe"
   # Intercept pinned downloads before the upstream stamp-only fast path.
   sed -i "2r $scripts/archive-hook.sh" LibreELEC/scripts/get_archive
   grep -q /job-tools/archives.py LibreELEC/scripts/get_archive
-  patches=LibreELEC/packages/mediacenter/LibreELEC-settings/patches
-  mkdir -p "$patches"
-  cp "$repo/docs/appliance/libreelec-settings-network.patch" "$patches/LibreELEC-settings-01-appliance-network.patch"
-  git -C LibreELEC apply "$repo/docs/appliance/libreelec-private-image.patch"
+  # scripts/install copies these hooks independently of the Kodi package recipe.
+  kodi_package=LibreELEC/packages/mediacenter/kodi
+  rm "$kodi_package"/profile.d/{00-addons,99-kodi}.conf \
+     "$kodi_package"/sleep.d.serial/10-addon-sleep.sh \
+     "$kodi_package"/system.d/kodi-{waitonnetwork,cleanlogs}.service
+  rmdir "$kodi_package/profile.d"
   mode=offline
   [[ -z "$key" ]] || mode=online
   printf '%s\n' "$mode" > catalog-mode

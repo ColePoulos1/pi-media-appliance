@@ -1924,7 +1924,7 @@ def remote_settings_check(userdata, port, host, phase):
         with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
             kodi = Kodi(connection)
             kodi.wait_until(lambda: kodi.window() == 10000 and (kodi.focused(10) or kodi.focused(16)))
-            first_run_offer = kodi.focused(16)  # LibreELEC settings add-on installed and connected.
+            first_run_offer = kodi.focused(16)  # Native network settings available and connected.
             assert kodi.call("Settings.SetSettingValue", setting="services.webserverport", value=web_port)
             assert_closed()
             kodi.navigate("Down", lambda: kodi.focused(10))

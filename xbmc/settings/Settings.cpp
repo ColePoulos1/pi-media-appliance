@@ -11,7 +11,6 @@
 #include "Autorun.h"
 #include "GUIPassword.h"
 #include "LangInfo.h"
-#include "addons/AddonSystemSettings.h"
 #include "addons/Skin.h"
 #include "application/AppParams.h"
 #include "cores/VideoPlayer/VideoRenderers/BaseRenderer.h"
@@ -46,7 +45,6 @@
 #include "settings/ServicesSettings.h"
 #include "settings/SettingConditions.h"
 #include "settings/SettingsComponent.h"
-#include "settings/SkinSettings.h"
 #include "settings/SubtitlesSettings.h"
 #include "settings/lib/SettingsManager.h"
 #include "utils/CharsetConverter.h"
@@ -559,7 +557,6 @@ void CSettings::InitializeISubSettings()
   // register ISubSettings implementations
   RegisterSubSettings(&CDisplaySettings::GetInstance());
   RegisterSubSettings(&CMediaSettings::GetInstance());
-  RegisterSubSettings(&CSkinSettings::GetInstance());
   RegisterSubSettings(&g_sysinfo);
   RegisterSubSettings(&CViewStateSettings::GetInstance());
 }
@@ -569,7 +566,6 @@ void CSettings::UninitializeISubSettings()
   // unregister ISubSettings implementations
   UnregisterSubSettings(&CDisplaySettings::GetInstance());
   UnregisterSubSettings(&CMediaSettings::GetInstance());
-  UnregisterSubSettings(&CSkinSettings::GetInstance());
   UnregisterSubSettings(&g_sysinfo);
   UnregisterSubSettings(&CViewStateSettings::GetInstance());
 }
@@ -651,13 +647,6 @@ void CSettings::InitializeISettingCallbacks()
   settingSet.insert(CSettings::SETTING_INPUT_SIRIREMOTEVERTICALSENSITIVITY);
   GetSettingsManager()->RegisterCallback(&CTVOSInputSettings::GetInstance(), settingSet);
 #endif
-
-  settingSet.clear();
-  settingSet.insert(CSettings::SETTING_ADDONS_SHOW_RUNNING);
-  settingSet.insert(CSettings::SETTING_ADDONS_MANAGE_DEPENDENCIES);
-  settingSet.insert(CSettings::SETTING_ADDONS_REMOVE_ORPHANED_DEPENDENCIES);
-  settingSet.insert(CSettings::SETTING_ADDONS_ALLOW_UNKNOWN_SOURCES);
-  GetSettingsManager()->RegisterCallback(&ADDON::CAddonSystemSettings::GetInstance(), settingSet);
 
   settingSet.clear();
   settingSet.insert(CSettings::SETTING_POWERMANAGEMENT_WAKEONACCESS);

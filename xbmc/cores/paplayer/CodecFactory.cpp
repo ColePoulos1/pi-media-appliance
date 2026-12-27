@@ -8,62 +8,16 @@
 
 #include "CodecFactory.h"
 
-#include "ServiceBroker.h"
+#include "FileItem.h"
 #include "URL.h"
 #include "VideoPlayerCodec.h"
-#include "addons/AudioDecoder.h"
-#include "addons/ExtsMimeSupportList.h"
-#include "addons/addoninfo/AddonType.h"
 #include "utils/StringUtils.h"
-
-using namespace KODI::ADDONS;
-
-ICodec* CodecFactory::CreateCodec(const CURL& urlFile)
-{
-  std::string fileType = urlFile.GetFileType();
-  StringUtils::ToLower(fileType);
-
-  auto addonInfos = CServiceBroker::GetExtsMimeSupportList().GetExtensionSupportedAddonInfos(
-      "." + fileType, CExtsMimeSupportList::FilterSelect::all);
-  for (const auto& addonInfo : addonInfos)
-  {
-    // Check asked and given extension is supported by only for here allowed audiodecoder addons.
-    if (addonInfo.first == ADDON::AddonType::AUDIODECODER)
-    {
-      std::unique_ptr<CAudioDecoder> result = std::make_unique<CAudioDecoder>(addonInfo.second);
-      if (!result->CreateDecoder())
-        continue;
-
-      return result.release();
-    }
-  }
-
-  VideoPlayerCodec *dvdcodec = new VideoPlayerCodec();
-  return dvdcodec;
-}
 
 ICodec* CodecFactory::CreateCodecDemux(const CFileItem& file, unsigned int filecache)
 {
   CURL urlFile(file.GetDynPath());
   std::string content = file.GetMimeType();
   StringUtils::ToLower(content);
-  if (!content.empty())
-  {
-    auto addonInfos = CServiceBroker::GetExtsMimeSupportList().GetMimetypeSupportedAddonInfos(
-        content, CExtsMimeSupportList::FilterSelect::all);
-    for (const auto& addonInfo : addonInfos)
-    {
-      // Check asked and given mime type is supported by only for here allowed audiodecoder addons.
-      if (addonInfo.first == ADDON::AddonType::AUDIODECODER)
-      {
-        std::unique_ptr<CAudioDecoder> result = std::make_unique<CAudioDecoder>(addonInfo.second);
-        if (!result->CreateDecoder() && result->SupportsFile(file.GetPath()))
-          continue;
-
-        return result.release();
-      }
-    }
-  }
 
   if( content == "audio/mpeg"       ||
       content == "audio/mpeg3"      ||
@@ -107,6 +61,6 @@ ICodec* CodecFactory::CreateCodecDemux(const CFileItem& file, unsigned int filec
     return dvdcodec;
   }
   else
-    return CreateCodec(urlFile);
+    return new VideoPlayerCodec();
 }
 

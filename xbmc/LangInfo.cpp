@@ -11,10 +11,8 @@
 #include "DatabaseManager.h"
 #include "ServiceBroker.h"
 #include "XBDateTime.h"
-#include "addons/AddonInstaller.h"
 #include "addons/AddonManager.h"
 #include "addons/LanguageResource.h"
-#include "addons/RepositoryUpdater.h"
 #include "addons/addoninfo/AddonType.h"
 #include "guilib/LocalizeStrings.h"
 #include "messaging/ApplicationMessenger.h"
@@ -31,7 +29,6 @@
 #include "utils/XBMCTinyXML.h"
 #include "utils/XMLUtils.h"
 #include "utils/log.h"
-#include "weather/WeatherManager.h"
 
 #include <algorithm>
 #include <stdexcept>
@@ -730,36 +727,7 @@ std::string CLangInfo::GetEnglishLanguageName(const std::string& locale /* = "" 
 
 bool CLangInfo::SetLanguage(std::string language /* = "" */, bool reloadServices /* = true */)
 {
-  if (language.empty())
-    language = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_LOCALE_LANGUAGE);
-
-  auto& addonMgr = CServiceBroker::GetAddonMgr();
-  ADDON::AddonPtr addon;
-
-  // Find the chosen language add-on if it's enabled
-  if (!addonMgr.GetAddon(language, addon, ADDON::AddonType::RESOURCE_LANGUAGE,
-                         ADDON::OnlyEnabled::CHOICE_YES))
-  {
-    if (!addonMgr.IsAddonInstalled(language) ||
-        (addonMgr.IsAddonDisabled(language) && !addonMgr.EnableAddon(language)))
-    {
-      CLog::Log(LOGWARNING,
-                "CLangInfo::{}: could not find or enable language add-on '{}', loading default...",
-                __func__, language);
-      language = std::static_pointer_cast<const CSettingString>(
-                     CServiceBroker::GetSettingsComponent()->GetSettings()->GetSetting(
-                         CSettings::SETTING_LOCALE_LANGUAGE))
-                     ->GetDefault();
-
-      if (!addonMgr.GetAddon(language, addon, ADDON::AddonType::RESOURCE_LANGUAGE,
-                             ADDON::OnlyEnabled::CHOICE_NO))
-      {
-        CLog::Log(LOGFATAL, "CLangInfo::{}: could not find default language add-on '{}'", __func__,
-                  language);
-        return false;
-      }
-    }
-  }
+  language = "resource.language.en_gb";
 
   CLog::Log(LOGINFO, "CLangInfo: loading {} language information...", language);
   if (!Load(language))
@@ -776,7 +744,7 @@ bool CLangInfo::SetLanguage(std::string language /* = "" */, bool reloadServices
   }
 
   ADDON::VECADDONS addons;
-  if (CServiceBroker::GetAddonMgr().GetInstalledAddons(addons))
+  if (CServiceBroker::GetAddonMgr().GetAddons(addons, ADDON::AddonType::GAME_CONTROLLER))
   {
     const std::string locale = CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_LOCALE_LANGUAGE);
     for (const auto& addon : addons)
@@ -788,8 +756,6 @@ bool CLangInfo::SetLanguage(std::string language /* = "" */, bool reloadServices
 
   if (reloadServices)
   {
-    // also tell our weather and skin to reload as these are localized
-    CServiceBroker::GetWeatherManager().Refresh();
     CServiceBroker::GetPVRManager().LocalizationChanged();
     CServiceBroker::GetDatabaseManager().LocalizationChanged();
     CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr,
@@ -1103,11 +1069,6 @@ void CLangInfo::SetTemperatureUnit(CTemperature::Unit temperatureUnit)
     return;
 
   m_temperatureUnit = temperatureUnit;
-
-  // refresh weather manager as temperatures need re-translating
-  // NOTE: this could be called before our service manager is up
-  if (CServiceBroker::IsServiceManagerUp())
-    CServiceBroker::GetWeatherManager().Refresh();
 }
 
 void CLangInfo::SetTemperatureUnit(const std::string& temperatureUnit)
@@ -1148,11 +1109,6 @@ void CLangInfo::SetSpeedUnit(CSpeed::Unit speedUnit)
     return;
 
   m_speedUnit = speedUnit;
-
-  // refresh weather manager as speeds need re-translating
-  // NOTE: this could be called before our service manager is up
-  if (CServiceBroker::IsServiceManagerUp())
-    CServiceBroker::GetWeatherManager().Refresh();
 }
 
 void CLangInfo::SetSpeedUnit(const std::string& speedUnit)

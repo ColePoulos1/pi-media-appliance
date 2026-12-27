@@ -9,25 +9,15 @@
 #pragma once
 
 #include "addons/Skin.h"
-#include "settings/ISubSettings.h"
-#include "threads/CriticalSection.h"
 
 #include <memory>
 #include <set>
 #include <string>
 
-class TiXmlNode;
-
-class CSkinSettings : public ISubSettings
+class CSkinSettings
 {
 public:
   static CSkinSettings& GetInstance();
-
-  bool Load(const TiXmlNode *settings) override;
-  bool Save(TiXmlNode *settings) const override;
-  void Clear() override;
-
-  void MigrateSettings(const std::shared_ptr<ADDON::CSkinInfo>& skin);
 
   int TranslateString(const std::string &setting);
   const std::string& GetString(int setting) const;
@@ -51,12 +41,7 @@ public:
   void Reset();
 
 protected:
-  CSkinSettings();
+  CSkinSettings() = default;
   CSkinSettings(const CSkinSettings&) = delete;
   CSkinSettings& operator=(CSkinSettings const&) = delete;
-  ~CSkinSettings() override;
-
-private:
-  CCriticalSection m_critical;
-  std::set<ADDON::CSkinSettingPtr> m_settings;
 };

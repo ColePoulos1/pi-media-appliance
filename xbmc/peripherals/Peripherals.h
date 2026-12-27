@@ -10,7 +10,6 @@
 
 #include "bus/PeripheralBus.h"
 #include "devices/Peripheral.h"
-#include "guilib/IMsgTargetCallback.h"
 #include "interfaces/IAnnouncer.h"
 #include "messaging/IMessageTarget.h"
 #include "peripherals/events/interfaces/IEventScannerCallback.h"
@@ -19,7 +18,6 @@
 #include "threads/Thread.h"
 #include "utils/Observer.h"
 
-#include <atomic>
 #include <memory>
 #include <vector>
 
@@ -29,7 +27,6 @@ class CSetting;
 class CSettingsCategory;
 class CAction;
 class CKey;
-class CEvent;
 
 namespace tinyxml2
 {
@@ -60,8 +57,7 @@ class CPeripherals : public ISettingCallback,
                      public Observable,
                      public KODI::MESSAGING::IMessageTarget,
                      public IEventScannerCallback,
-                     public ANNOUNCEMENT::IAnnouncer,
-                     public IMsgTargetCallback
+                     public ANNOUNCEMENT::IAnnouncer
 {
 public:
   explicit CPeripherals(CInputManager& inputManager,
@@ -284,48 +280,11 @@ public:
   // implementation of IEventScannerCallback
   void ProcessEvents(void) override;
 
-  /*!
-   * \brief Initialize button mapping
-   *
-   * This command enables button mapping on all busses. Button maps allow
-   * connect events from the driver to the higher-level features used by
-   * controller profiles.
-   *
-   * If user input is required, a blocking dialog may be shown.
-   */
-  void EnableButtonMapping();
-
-  /*!
-   * \brief Get an add-on that can provide button maps for a device
-   * \return An add-on that provides button maps, or empty if no add-on is found
-   */
-  PeripheralAddonPtr GetAddonWithButtonMap(const CPeripheral* device);
-
-  /*!
-   * \brief Reset all button maps to the defaults for all devices and the given controller
-   * \param controllerId The controller profile to reset
-   * @todo Add a device parameter to allow resetting button maps per-device
-   */
-  void ResetButtonMaps(const std::string& controllerId);
-
-  /*!
-   * \brief Register a button mapper interface
-   * \param mapper The button mapper
-   *
-   * Clients implementing the IButtonMapper interface call
-   * \ref CPeripherals::RegisterJoystickButtonMapper to register themselves
-   * as eligible for button mapping commands.
-   *
-   * When registering the mapper is forwarded to all peripherals. See
-   * \ref CPeripheral::RegisterJoystickButtonMapper for what is done to the
-   * mapper after being given to the peripheral.
-   */
-  void RegisterJoystickButtonMapper(KODI::JOYSTICK::IButtonMapper* mapper);
-
-  /*!
-   * \brief Unregister a button mapper interface
-   * \param mapper The button mapper
-   */
+  // Game configuration still uses these entry points. The appliance only
+  // provides fixed input maps.
+  void EnableButtonMapping() {}
+  void ResetButtonMaps(const std::string&) {}
+  void RegisterJoystickButtonMapper(KODI::JOYSTICK::IButtonMapper*) {}
   void UnregisterJoystickButtonMapper(KODI::JOYSTICK::IButtonMapper* mapper);
 
   // implementation of ISettingCallback
@@ -342,9 +301,6 @@ public:
                 const std::string& message,
                 const CVariant& data) override;
 
-  // Implementation of IMsgTargetCallback
-  bool OnMessage(CGUIMessage& message) override;
-
   /*!
    * \brief Access the input manager passed to the constructor
    */
@@ -360,17 +316,6 @@ public:
   {
     return m_controllerProfiles;
   }
-
-  /*!
-   * \brief Get a mutex that allows for add-on install tasks to block on each other
-   */
-  CCriticalSection& GetAddonInstallMutex()
-  {
-    return m_addonInstallMutex;
-  }
-
-  // GUI functions
-  bool WaitForGUI();
 
 private:
   bool LoadMappings();
@@ -392,8 +337,5 @@ private:
   std::unique_ptr<CEventScanner> m_eventScanner;
   mutable CCriticalSection m_critSectionBusses;
   mutable CCriticalSection m_critSectionMappings;
-  CCriticalSection m_addonInstallMutex;
-  std::atomic<bool> m_guiReady{false};
-  std::unique_ptr<CEvent> m_guiReadyEvent;
 };
 } // namespace PERIPHERALS

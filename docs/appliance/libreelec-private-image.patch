@@ -1,51 +1,217 @@
---- a/scripts/image
-+++ b/scripts/image
-@@ -239,6 +239,23 @@
- cp -PR $(get_install_dir linux)/.image/${KERNEL_TARGET} ${TARGET_IMG}/${IMAGE_NAME}.kernel
- chmod 0644 ${TARGET_IMG}/${IMAGE_NAME}.kernel
- 
-+if [ -f /job-tools/test-ssh.pub ]; then
-+  bash /job-tools/stage-test-ssh.sh "${INSTALL}" /job-tools/test-ssh.pub || exit 1
-+fi
-+# Stage private appliance assets into the read-only system used by flash and update.
-+install -d "${INSTALL}/usr/share/kodi/system"
-+printf '%s\n' "${APPLIANCE_REVISION:?}" > "${INSTALL}/usr/share/kodi/system/appliance-revision"
-+install -m 0644 /job-tools/update-version "${INSTALL}/usr/share/kodi/system/appliance-update-version" || exit 1
-+case "${APPLIANCE_CATALOG:?}" in
-+  online) install -m 0644 /run/secrets/appliance-tmdb "${INSTALL}/usr/share/kodi/system/appliance-tmdb-token" || exit 1 ;;
-+  offline) ;;
-+  *) exit 1 ;;
-+esac
-+if [ "${APPLIANCE_EVALUATION}" = yes ]; then
-+  install -d "${INSTALL}/usr/lib/systemd/system/kodi.service.d"
-+  printf '[Service]\nEnvironment=APPLIANCE_BITSEARCH_EVALUATION=1\n' > "${INSTALL}/usr/lib/systemd/system/kodi.service.d/appliance-evaluation.conf"
-+fi
-+
- # Set mksquashfs options for each compression method
- if [ -z "${SQUASHFS_COMPRESSION_OPTION}" ]; then
-   if [ "${SQUASHFS_COMPRESSION:-gzip}" = "gzip" ]; then
+diff --git a/packages/devel/libcec/package.mk b/packages/devel/libcec/package.mk
+index 736acf9..338b342 100644
+--- a/packages/devel/libcec/package.mk
++++ b/packages/devel/libcec/package.mk
+@@ -9,5 +9,5 @@ PKG_LICENSE="GPL"
+ PKG_SITE="http://libcec.pulse-eight.com/"
+ PKG_URL="https://github.com/Pulse-Eight/libcec/archive/libcec-${PKG_VERSION}.tar.gz"
+-PKG_DEPENDS_TARGET="toolchain systemd p8-platform swig:host"
++PKG_DEPENDS_TARGET="toolchain systemd p8-platform"
+ PKG_LONGDESC="libCEC is an open-source dual licensed library designed for communicating with the Pulse-Eight USB - CEC Adaptor."
+
+diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/package.mk
+index bec896e..e61974c 100644
+--- a/packages/mediacenter/kodi/package.mk
++++ b/packages/mediacenter/kodi/package.mk
+@@ -9,7 +9,5 @@ PKG_LICENSE="GPL"
+ PKG_SITE="http://www.kodi.tv"
+ PKG_URL="https://github.com/xbmc/xbmc/archive/${PKG_VERSION}.tar.gz"
+-PKG_DEPENDS_TARGET="toolchain JsonSchemaBuilder:host TexturePacker:host Python3 zlib systemd lzo pcre swig:host libass curl fontconfig fribidi tinyxml tinyxml2 libjpeg-turbo freetype libcdio taglib libxml2 libxslt rapidjson sqlite ffmpeg crossguid libdvdnav libfmt lirc libfstrcmp flatbuffers:host flatbuffers libudfread spdlog"
+-PKG_DEPENDS_UNPACK="commons-lang3 commons-text groovy"
+-PKG_DEPENDS_HOST="toolchain"
++PKG_DEPENDS_TARGET="toolchain JsonSchemaBuilder:host TexturePacker:host zlib systemd lzo pcre libass curl fontconfig fribidi tinyxml tinyxml2 libjpeg-turbo freetype libcdio taglib libxml2 libxslt rapidjson sqlite ffmpeg crossguid libdvdnav libfmt lirc libfstrcmp flatbuffers:host flatbuffers libudfread spdlog"
+ PKG_LONGDESC="A free and open source cross-platform media player."
+ PKG_BUILD_FLAGS="+speed"
+@@ -239,7 +237,4 @@ configure_package() {
+                          -DWITH_TEXTUREPACKER=${TOOLCHAIN}/bin/TexturePacker \
+                          -DWITH_JSONSCHEMABUILDER=${TOOLCHAIN}/bin/JsonSchemaBuilder \
+-                         -DSWIG_EXECUTABLE=${TOOLCHAIN}/bin/swig \
+-                         -DPYTHON_EXECUTABLE=${TOOLCHAIN}/bin/${PKG_PYTHON_VERSION} \
+-                         -DPYTHON_INCLUDE_DIRS=${SYSROOT_PREFIX}/usr/include/${PKG_PYTHON_VERSION} \
+                          -DGIT_VERSION=${PKG_VERSION} \
+                          -DFFMPEG_PATH=${SYSROOT_PREFIX}/usr \
+@@ -254,5 +249,5 @@ configure_package() {
+                          -DENABLE_CCACHE=OFF \
+                          -DENABLE_LIRCCLIENT=ON \
+-                         -DENABLE_EVENTCLIENTS=ON \
++                         -DENABLE_EVENTCLIENTS=OFF \
+                          -DENABLE_DEBUGFISSION=OFF \
+                          -DENABLE_APP_AUTONAME=OFF \
+@@ -260,8 +255,4 @@ configure_package() {
+                          -DENABLE_INTERNAL_FLATBUFFERS=OFF \
+                          -DENABLE_LCMS2=OFF \
+-                         -DADDONS_CONFIGURE_AT_STARTUP=OFF \
+-                         -Dgroovy_SOURCE_DIR=$(get_build_dir groovy) \
+-                         -Dapache-commons-lang_SOURCE_DIR=$(get_build_dir commons-lang3) \
+-                         -Dapache-commons-text_SOURCE_DIR=$(get_build_dir commons-text) \
+                          ${PKG_KODI_USE_LTO} \
+                          ${PKG_KODI_LINKER} \
+@@ -287,29 +278,4 @@ configure_package() {
+ }
+
+-configure_host() {
+-  setup_toolchain target:cmake
+-  cmake ${CMAKE_GENERATOR_NINJA} \
+-        -DCMAKE_TOOLCHAIN_FILE=${CMAKE_CONF} \
+-        -DCMAKE_INSTALL_PREFIX=/usr \
+-        -DCMAKE_BUILD_TYPE=${CMAKE_BUILD_TYPE} \
+-        -DHEADERS_ONLY=ON \
+-        ${KODI_ARCH} \
+-        ${KODI_NEON} \
+-        ${KODI_PLATFORM} ..
+-}
+-
+-make_host() {
+-  :
+-}
+-
+-makeinstall_host() {
+-  DESTDIR=${SYSROOT_PREFIX} cmake -DCMAKE_INSTALL_COMPONENT="kodi-addon-dev" -P cmake_install.cmake
+-
+-  # more binaddons cross compile badness meh
+-  sed -e "s:INCLUDE_DIR /usr/include/kodi:INCLUDE_DIR ${SYSROOT_PREFIX}/usr/include/kodi:g" \
+-      -e "s:CMAKE_MODULE_PATH /usr/lib/kodi /usr/share/kodi/cmake:CMAKE_MODULE_PATH ${SYSROOT_PREFIX}/usr/share/kodi/cmake:g" \
+-      -i ${SYSROOT_PREFIX}/usr/lib/kodi/cmake/KodiConfig.cmake
+-}
+-
+ pre_configure_target() {
+   export LIBS="${LIBS} -lncurses"
+@@ -317,14 +283,9 @@ pre_configure_target() {
+
+ post_makeinstall_target() {
+-  mkdir -p ${INSTALL}/.noinstall
+-    mv ${INSTALL}/usr/share/kodi/addons/skin.estuary \
+-       ${INSTALL}/usr/share/kodi/addons/service.xbmc.versioncheck \
+-       ${INSTALL}/.noinstall
+-
+   rm -rf ${INSTALL}/usr/bin/kodi
+   rm -rf ${INSTALL}/usr/bin/kodi-standalone
+   rm -rf ${INSTALL}/usr/bin/xbmc
+   rm -rf ${INSTALL}/usr/bin/xbmc-standalone
+-  rm -rf ${INSTALL}/usr/share/kodi/cmake
++  rm -rf ${INSTALL}/usr/share/kodi/cmake ${INSTALL}/usr/lib/kodi/cmake
+   rm -rf ${INSTALL}/usr/share/applications
+   rm -rf ${INSTALL}/usr/share/icons
+@@ -367,8 +328,6 @@ post_makeinstall_target() {
+   fi
+
+-  mkdir -p ${INSTALL}/usr/sbin
+-    cp ${PKG_DIR}/scripts/service-addon-wrapper ${INSTALL}/usr/sbin
+-
++  # Both the LIRC sleep hook and SSH tests send local event-server actions.
+   mkdir -p ${INSTALL}/usr/bin
+     cp ${PKG_DIR}/scripts/kodi-remote ${INSTALL}/usr/bin
+     cp ${PKG_DIR}/scripts/setwakeup.sh ${INSTALL}/usr/bin
+@@ -376,9 +337,4 @@ post_makeinstall_target() {
+     ln -sf /usr/bin/pastekodi ${INSTALL}/usr/bin/pastecrash
+
+-  mkdir -p ${INSTALL}/usr/share/kodi/addons
+-    cp -R ${PKG_DIR}/config/repository.libreelec.tv ${INSTALL}/usr/share/kodi/addons
+-    sed -e "s|@ADDON_URL@|${ADDON_URL}|g" -i ${INSTALL}/usr/share/kodi/addons/repository.libreelec.tv/addon.xml
+-    sed -e "s|@ADDON_VERSION@|${ADDON_VERSION}|g" -i ${INSTALL}/usr/share/kodi/addons/repository.libreelec.tv/addon.xml
+-
+   mkdir -p ${INSTALL}/usr/share/kodi/config
+
+@@ -408,7 +364,4 @@ post_makeinstall_target() {
+                                 > ${INSTALL}/usr/share/kodi/system/settings/appliance.xml
+
+-  mkdir -p ${INSTALL}/usr/cache/libreelec
+-    cp ${PKG_DIR}/config/network_wait ${INSTALL}/usr/cache/libreelec
+-
+   # GBM: install udev rule to ignore the power button in libinput/kodi so logind can handle it
+   if [ "${DISPLAYSERVER}" = "no" ]; then
+@@ -417,21 +370,4 @@ post_makeinstall_target() {
+   fi
+
+-  # update addon manifest
+-  ADDON_MANIFEST=${INSTALL}/usr/share/kodi/system/addon-manifest.xml
+-  xmlstarlet ed -L -d "/addons/addon[text()='service.xbmc.versioncheck']" ${ADDON_MANIFEST}
+-  xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "repository.libreelec.tv" ${ADDON_MANIFEST}
+-  if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
+-    xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "${DISTRO_PKG_SETTINGS_ID}" ${ADDON_MANIFEST}
+-  fi
+-
+-  if [ "${DRIVER_ADDONS_SUPPORT}" = "yes" ]; then
+-    xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "script.program.driverselect" ${ADDON_MANIFEST}
+-  fi
+-
+-  # more binaddons cross compile badness meh
+-  sed -e "s:INCLUDE_DIR /usr/include/kodi:INCLUDE_DIR ${SYSROOT_PREFIX}/usr/include/kodi:g" \
+-      -e "s:CMAKE_MODULE_PATH /usr/lib/kodi /usr/share/kodi/cmake:CMAKE_MODULE_PATH ${SYSROOT_PREFIX}/usr/share/kodi/cmake:g" \
+-      -i ${SYSROOT_PREFIX}/usr/lib/kodi/cmake/KodiConfig.cmake
+-
+   if [ "${KODI_EXTRA_FONTS}" = yes ]; then
+     mkdir -p ${INSTALL}/usr/share/kodi/media/Fonts
+@@ -439,7 +375,4 @@ post_makeinstall_target() {
+   fi
+
+-  # Compile kodi Python site-packages to .pyc bytecode, and remove .py source code
+-  python_compile ${INSTALL}/usr/lib/${PKG_PYTHON_VERSION}/site-packages/kodi
+-
+   debug_strip ${INSTALL}/usr/lib/kodi/kodi.bin
+ }
+@@ -448,9 +381,7 @@ post_install() {
+   enable_service kodi.target
+   enable_service kodi-autostart.service
+-  enable_service kodi-cleanlogs.service
+   enable_service kodi-halt.service
+   enable_service kodi-poweroff.service
+   enable_service kodi-reboot.service
+-  enable_service kodi-waitonnetwork.service
+   enable_service kodi.service
+   enable_service kodi-lirc-suspend.service
+diff --git a/packages/mediacenter/kodi/scripts/kodi-config b/packages/mediacenter/kodi/scripts/kodi-config
+index 5844ebc..20f9333 100755
+--- a/packages/mediacenter/kodi/scripts/kodi-config
++++ b/packages/mediacenter/kodi/scripts/kodi-config
+@@ -7,13 +7,7 @@
+ KODI_ROOT=$HOME/.kodi
+
+-BOOT_STATE="$(cat $HOME/.config/boot.status 2>/dev/null)"
+-
+ # May not exist if testing a clean /storage/.kodi without rebooting
+ mkdir -p $KODI_ROOT/userdata
+
+-# hack: make addon-bins executable
+-# done in kodi on addon install. but just in case..
+-chmod +x $KODI_ROOT/addons/*/bin/* 2>/dev/null
+-
+ # setup Kodi sources
+ if [ ! -f $KODI_ROOT/userdata/sources.xml ]; then
+@@ -28,8 +22,4 @@ if [ ! -f $KODI_ROOT/userdata/guisettings.xml ] ; then
+     cp /usr/share/kodi/config/guisettings.xml $KODI_ROOT/userdata
+   fi
+-  if [ "$BOOT_STATE" = "SAFE" ]; then
+-    [ ! -f $KODI_ROOT/userdata/guisettings.xml ] && echo '<settings version="2"></settings>' > $KODI_ROOT/userdata/guisettings.xml
+-    xmlstarlet ed --omit-decl --inplace -s settings -t elem -n setting -v "maroon" -i settings/setting -t attr -n id -v lookandfeel.skincolors $KODI_ROOT/userdata/guisettings.xml
+-  fi
+ fi
+
+diff --git a/packages/network/bluez/package.mk b/packages/network/bluez/package.mk
+index 3ccdd59..e7cb149 100644
+--- a/packages/network/bluez/package.mk
++++ b/packages/network/bluez/package.mk
+@@ -20,5 +20,5 @@ else
+ fi
+
+-BLUEZ_CONFIG+=" --enable-monitor --enable-test"
++BLUEZ_CONFIG+=" --enable-monitor --disable-test"
+
+ PKG_CONFIGURE_OPTS_TARGET="--disable-dependency-tracking \
+diff --git a/packages/network/connman/config/settings b/packages/network/connman/config/settings
+index 632a97b..bce5e37 100644
 --- a/packages/network/connman/config/settings
 +++ b/packages/network/connman/config/settings
-@@ -1,4 +1,5 @@
+@@ -1,3 +1,4 @@
  [global]
 +Timeservers=time.google.com;time1.google.com;time2.google.com;
  OfflineMode=false
 
- [Wired]
---- a/packages/sysutils/tz/system.d/tz-data.service
-+++ b/packages/sysutils/tz/system.d/tz-data.service
-@@ -7,6 +7,6 @@
- [Service]
- Type=oneshot
--Environment=TIMEZONE=UTC
-+Environment=TIMEZONE=America/Phoenix
- EnvironmentFile=-/storage/.cache/timezone
- ExecStart=/bin/ln -sf /usr/share/zoneinfo/${TIMEZONE} /var/run/localtime
- RemainAfterExit=yes
+diff --git a/packages/network/connman/scripts/connman-setup b/packages/network/connman/scripts/connman-setup
+index 16bc279..efd196b 100755
 --- a/packages/network/connman/scripts/connman-setup
 +++ b/packages/network/connman/scripts/connman-setup
-@@ -7,6 +7,10 @@
-   if [ ! -f /storage/.cache/connman/settings ]; then
+@@ -8,4 +8,8 @@
      mkdir -p /storage/.cache/connman
        cp /usr/share/connman/settings /storage/.cache/connman
 +  elif ! grep -q '^Timeservers[[:space:]]*=' /storage/.cache/connman/settings; then
@@ -54,25 +220,18 @@
 +    sed -i "s/^\\[global\\]$/&\\n$defaults/" /storage/.cache/connman/settings
    fi
 
- # set variable for connman main.conf location
---- a/packages/sysutils/squashfs-tools/package.mk
-+++ b/packages/sysutils/squashfs-tools/package.mk
-@@ -15,7 +15,7 @@
-
- make_host() {
-   make -C squashfs-tools \
--          mksquashfs \
-+          mksquashfs unsquashfs \
-           XZ_SUPPORT=1 \
-           LZO_SUPPORT=1 \
-           ZSTD_SUPPORT=1 \
-@@ -26,5 +26,5 @@
-
- makeinstall_host() {
-   mkdir -p ${TOOLCHAIN}/bin
--    cp squashfs-tools/mksquashfs ${TOOLCHAIN}/bin
-+    cp squashfs-tools/mksquashfs squashfs-tools/unsquashfs ${TOOLCHAIN}/bin
- }
+diff --git a/packages/network/libshairplay/patches/libshairplay-drain-timing.patch b/packages/network/libshairplay/patches/libshairplay-drain-timing.patch
+new file mode 100644
+index 0000000..7c505e9
+--- /dev/null
++++ b/packages/network/libshairplay/patches/libshairplay-drain-timing.patch
+@@ -0,0 +1,6 @@
++--- a/src/lib/raop_rtp.c
+++++ b/src/lib/raop_rtp.c
++@@ -443 +443,2 @@
++-			logger_log(raop_rtp->logger, LOGGER_INFO, "Would have timing packet in queue");
+++			/* Drain timing datagrams so a readable socket cannot starve audio. */
+++			recvfrom(raop_rtp->tsock, (char *)packet, sizeof(packet), 0, NULL, NULL);
 diff --git a/packages/network/samba/config/slideshow.conf b/packages/network/samba/config/slideshow.conf
 new file mode 100644
 index 0000000..cba74c0
@@ -104,36 +263,47 @@ index 0000000..cba74c0
 +  create mask = 0600
 +  directory mask = 0700
 diff --git a/packages/network/samba/package.mk b/packages/network/samba/package.mk
-index 8460489..c8f12c5 100644
+index 8460489..46928b9 100644
 --- a/packages/network/samba/package.mk
 +++ b/packages/network/samba/package.mk
-@@ -8,7 +8,7 @@ PKG_SHA256="d8566a15d3dbfc0b777d1e8fbb2eee988a024ca9c786dcac65dd10347307400d"
- PKG_LICENSE="GPLv3+"
+@@ -9,5 +9,5 @@ PKG_LICENSE="GPLv3+"
  PKG_SITE="https://www.samba.org"
  PKG_URL="https://download.samba.org/pub/samba/stable/${PKG_NAME}-${PKG_VERSION}.tar.gz"
 -PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3 readline talloc wsdd2 zlib"
-+PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3 readline talloc zlib"
++PKG_DEPENDS_TARGET="autotools:host gcc:host heimdal:host attr connman e2fsprogs gnutls libaio libunwind popt Python3:host readline talloc zlib"
  PKG_NEED_UNPACK="$(get_pkg_directory heimdal) $(get_pkg_directory e2fsprogs)"
  PKG_LONGDESC="A free SMB / CIFS fileserver and client."
-
-@@ -77,7 +77,7 @@ configure_package() {
-   PKG_SAMBA_TARGET="smbclient,client/smbclient,smbtree,nmblookup,testparm"
+@@ -53,4 +53,5 @@ configure_package() {
+                       --without-ads \
+                       --without-ad-dc \
++                      --disable-python \
+                       --without-automount \
+                       --without-cluster-support \
+@@ -78,5 +79,5 @@ configure_package() {
 
    if [ "${SAMBA_SERVER}" = "yes" ]; then
 -    PKG_SAMBA_TARGET+=",nmbd,rpcd_classic,rpcd_epmapper,rpcd_winreg,samba-dcerpcd,smbpasswd,smbd/smbd,vfs_fruit,vfs_catia,vfs_streams_xattr"
 +    PKG_SAMBA_TARGET+=",rpcd_classic,rpcd_epmapper,rpcd_winreg,samba-dcerpcd,smbpasswd,smbd/smbd,vfs_fruit,vfs_catia,vfs_streams_xattr"
    fi
  }
+@@ -103,6 +104,4 @@ configure_target() {
+   export ASN1_COMPILE=${TOOLCHAIN}/bin/heimdal_asn1_compile
 
-@@ -147,7 +147,6 @@ perform_manual_install() {
-   if [ "${SAMBA_SERVER}" = "yes" ]; then
+-  PYTHON_CONFIG="${SYSROOT_PREFIX}/usr/bin/python3-config" \
+-  python_LDFLAGS="" python_LIBDIR="" \
+   PYTHON=${TOOLCHAIN}/bin/python3 ./configure ${PKG_CONFIGURE_OPTS}
+ }
+@@ -148,5 +147,4 @@ perform_manual_install() {
      mkdir -p ${INSTALL}/usr/sbin
        cp -L ${PKG_BUILD}/bin/smbd ${INSTALL}/usr/sbin
 -      cp -L ${PKG_BUILD}/bin/nmbd ${INSTALL}/usr/sbin
 
      mkdir -p ${INSTALL}/usr/libexec/samba
-       cp -PR bin/default/source3/rpc_server/samba-dcerpcd ${INSTALL}/usr/libexec/samba
-@@ -169,40 +168,12 @@ post_makeinstall_target() {
+@@ -166,18 +164,10 @@ post_makeinstall_target() {
+
+   rm -rf ${INSTALL}/usr/bin
+-  rm -rf ${INSTALL}/usr/lib/python*
++  rm -f ${INSTALL}/usr/sbin/samba-gpupdate
    rm -rf ${INSTALL}/usr/share/perl*
    rm -rf ${INSTALL}/usr/lib64
 
@@ -151,8 +321,7 @@ index 8460489..c8f12c5 100644
 +    cp ${PKG_DIR}/config/slideshow.conf ${INSTALL}/etc/samba/
 
    mkdir -p ${INSTALL}/usr/bin
-     cp -PR bin/default/source3/client/smbclient ${INSTALL}/usr/bin
-     cp -PR bin/default/source3/utils/smbtree ${INSTALL}/usr/bin
+@@ -186,23 +176,3 @@ post_makeinstall_target() {
      cp -PR bin/default/source3/utils/nmblookup ${INSTALL}/usr/bin
      cp -PR bin/default/source3/utils/testparm ${INSTALL}/usr/bin
 -
@@ -213,7 +382,107 @@ index fe02a96..0000000
 -RemainAfterExit=yes
 -ExecStart=/usr/lib/samba/samba-config
 -StartLimitInterval=0
+diff --git a/packages/sysutils/busybox/scripts/libreelec-target-generator b/packages/sysutils/busybox/scripts/libreelec-target-generator
+index 11f6520..87b082e 100755
+--- a/packages/sysutils/busybox/scripts/libreelec-target-generator
++++ b/packages/sysutils/busybox/scripts/libreelec-target-generator
+@@ -29,16 +29,6 @@ for arg in $(cat /proc/cmdline); do
+ done
+
+-BACKUP_EXTENSION_LIST=".tar .tar.gz .tar.bz2 .tar.xz"
+-for extension in $BACKUP_EXTENSION_LIST; do
+-  BACKUP_FILE=$(ls -1 /storage/.restore/*${EXTENSION} 2>/dev/null | head -n 1)
+-  [ -n "${BACKUP_FILE}" ] && break
+-done
+-
+ if [ -f /storage/.please_resize_me ]; then
+   TARGET="fs-resize.target"
+-elif [ -f /storage/.cache/reset_hard -o -f /storage/.cache/reset_soft ]; then
+-  TARGET="factory-reset.target"
+-elif [ -f "$BACKUP_FILE" ]; then
+-  TARGET="backup-restore.target"
+ fi
+
+diff --git a/packages/sysutils/busybox/system.d/locale.service b/packages/sysutils/busybox/system.d/locale.service
+index 689109a..bdd4ab7 100644
+--- a/packages/sysutils/busybox/system.d/locale.service
++++ b/packages/sysutils/busybox/system.d/locale.service
+@@ -2,5 +2,4 @@
+ Description=Compile locale definition files
+ ConditionPathExists=!/storage/.cache/locpath
+-ConditionPathExists=!/storage/.kodi/addons/service.locale/locpath
+ Before=kodi.service
+
+diff --git a/packages/sysutils/entropy/package.mk b/packages/sysutils/entropy/package.mk
+index 758ebff..6add3d0 100644
+--- a/packages/sysutils/entropy/package.mk
++++ b/packages/sysutils/entropy/package.mk
+@@ -12,9 +12,6 @@ PKG_TOOLCHAIN="manual"
+
+ makeinstall_target() {
+-  mkdir -p ${INSTALL}/usr/lib/entropy
+-    cp add-entropy ${INSTALL}/usr/lib/entropy
+-    cp add-random-at-shutdown ${INSTALL}/usr/lib/entropy
+-
+-  chmod +x ${INSTALL}/usr/lib/entropy/*
++  # Use BusyBox seedrng directly from both units.
++  :
+ }
+
+diff --git a/packages/sysutils/entropy/system.d/add-entropy.service b/packages/sysutils/entropy/system.d/add-entropy.service
+index ddfb1be..5d7e7f7 100644
+--- a/packages/sysutils/entropy/system.d/add-entropy.service
++++ b/packages/sysutils/entropy/system.d/add-entropy.service
+@@ -7,5 +7,6 @@ Before=systemd-udevd.service
+ [Service]
+ Type=oneshot
+-ExecStart=/usr/lib/entropy/add-entropy
++ExecStartPre=/bin/mkdir -p /storage/.cache
++ExecStart=/usr/sbin/seedrng -d /storage/.cache/seedrng
+ RemainAfterExit=yes
+
+diff --git a/packages/sysutils/entropy/system.d/add-random-at-shutdown.service b/packages/sysutils/entropy/system.d/add-random-at-shutdown.service
+index 61ab2f7..e9795cf 100644
+--- a/packages/sysutils/entropy/system.d/add-random-at-shutdown.service
++++ b/packages/sysutils/entropy/system.d/add-random-at-shutdown.service
+@@ -6,5 +6,6 @@ Before=systemd-poweroff.service systemd-reboot.service systemd-halt.service
+ [Service]
+ Type=oneshot
+-ExecStart=/usr/lib/entropy/add-random-at-shutdown
++ExecStartPre=/bin/mkdir -p /storage/.cache
++ExecStart=/usr/sbin/seedrng -d /storage/.cache/seedrng
+ RemainAfterExit=yes
+
+diff --git a/packages/sysutils/squashfs-tools/package.mk b/packages/sysutils/squashfs-tools/package.mk
+index f1375b1..75b0502 100644
+--- a/packages/sysutils/squashfs-tools/package.mk
++++ b/packages/sysutils/squashfs-tools/package.mk
+@@ -16,5 +16,5 @@ PKG_TOOLCHAIN="manual"
+ make_host() {
+   make -C squashfs-tools \
+-          mksquashfs \
++          mksquashfs unsquashfs \
+           XZ_SUPPORT=1 \
+           LZO_SUPPORT=1 \
+@@ -27,4 +27,4 @@ make_host() {
+ makeinstall_host() {
+   mkdir -p ${TOOLCHAIN}/bin
+-    cp squashfs-tools/mksquashfs ${TOOLCHAIN}/bin
++    cp squashfs-tools/mksquashfs squashfs-tools/unsquashfs ${TOOLCHAIN}/bin
+ }
+diff --git a/packages/sysutils/tz/system.d/tz-data.service b/packages/sysutils/tz/system.d/tz-data.service
+index d54d32b..4598d9e 100644
+--- a/packages/sysutils/tz/system.d/tz-data.service
++++ b/packages/sysutils/tz/system.d/tz-data.service
+@@ -7,5 +7,5 @@ After=var.mount systemd-tmpfiles-setup.service
+ [Service]
+ Type=oneshot
+-Environment=TIMEZONE=UTC
++Environment=TIMEZONE=America/Phoenix
+ EnvironmentFile=-/storage/.cache/timezone
+ ExecStart=/bin/ln -sf /usr/share/zoneinfo/${TIMEZONE} /var/run/localtime
 diff --git a/packages/sysutils/udevil/system.d/udevil-mount@.service b/packages/sysutils/udevil/system.d/udevil-mount@.service
+index 83d142c..e675421 100644
 --- a/packages/sysutils/udevil/system.d/udevil-mount@.service
 +++ b/packages/sysutils/udevil/system.d/udevil-mount@.service
 @@ -6,5 +6,3 @@ Type=oneshot
@@ -222,7 +491,19 @@ diff --git a/packages/sysutils/udevil/system.d/udevil-mount@.service b/packages/
 -ExecStartPost=-/usr/lib/samba/samba-autoshare
 -ExecStopPost=-/usr/lib/samba/samba-autoshare
  RemainAfterExit=yes
+diff --git a/packages/tools/bcm2835-bootloader/package.mk b/packages/tools/bcm2835-bootloader/package.mk
+index 64b135e..80b297b 100644
+--- a/packages/tools/bcm2835-bootloader/package.mk
++++ b/packages/tools/bcm2835-bootloader/package.mk
+@@ -10,5 +10,5 @@ PKG_LICENSE="nonfree"
+ PKG_SITE="http://www.broadcom.com"
+ PKG_URL="${DISTRO_SRC}/${PKG_NAME}-${PKG_VERSION}.tar.xz"
+-PKG_DEPENDS_TARGET="toolchain linux bcmstat"
++PKG_DEPENDS_TARGET="toolchain linux"
+ PKG_LONGDESC="bcm2835-bootloader: Tool to create a bootable kernel for RaspberryPi"
+ PKG_TOOLCHAIN="manual"
 diff --git a/packages/virtual/debug/package.mk b/packages/virtual/debug/package.mk
+index 9a6d183..1e5b51f 100644
 --- a/packages/virtual/debug/package.mk
 +++ b/packages/virtual/debug/package.mk
 @@ -7,8 +7,13 @@ PKG_LICENSE="GPL"
@@ -241,11 +522,18 @@ diff --git a/packages/virtual/debug/package.mk b/packages/virtual/debug/package.
  # configure GPU drivers and dependencies:
    get_graphicdrivers
 diff --git a/packages/virtual/mediacenter/package.mk b/packages/virtual/mediacenter/package.mk
+index 838c652..8aca051 100644
 --- a/packages/virtual/mediacenter/package.mk
 +++ b/packages/virtual/mediacenter/package.mk
-@@ -19,12 +19,4 @@ if [ "${MEDIACENTER}" = "kodi" ]; then
-   done
+@@ -13,30 +13,4 @@ PKG_LONGDESC="Mediacenter: Metapackage"
 
+ if [ "${MEDIACENTER}" = "kodi" ]; then
+-  PKG_DEPENDS_TARGET+=" ${MEDIACENTER}-theme-${SKIN_DEFAULT}"
+-
+-  for i in ${SKINS}; do
+-    PKG_DEPENDS_TARGET+=" ${MEDIACENTER}-theme-${i}"
+-  done
+-
 -# python-based tool for kodi management
 -  PKG_DEPENDS_TARGET+=" texturecache.py"
 -
@@ -254,9 +542,38 @@ diff --git a/packages/virtual/mediacenter/package.mk b/packages/virtual/mediacen
 -                                          simplejson \
 -                                          pycryptodome"
 -
- # settings addon
-   if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
+-# settings addon
+-  if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
+-    PKG_DEPENDS_TARGET+=" ${DISTRO_PKG_SETTINGS}"
+-  fi
+-
+-# other packages
+-  PKG_DEPENDS_TARGET+=" xmlstarlet"
+-
+-  if [ "${JOYSTICK_SUPPORT}" = "yes" ]; then
+-    PKG_DEPENDS_TARGET+=" peripheral.joystick"
+-  fi
+-
+   get_graphicdrivers
+   if listcontains "${GRAPHIC_DRIVERS}" "(crocus|i915|iris)"; then
+diff --git a/projects/RPi/devices/RPi5/kodi/appliance.xml b/projects/RPi/devices/RPi5/kodi/appliance.xml
+index 60b5e99..f049209 100644
+--- a/projects/RPi/devices/RPi5/kodi/appliance.xml
++++ b/projects/RPi/devices/RPi5/kodi/appliance.xml
+@@ -3,4 +3,11 @@
+
+   <section id="system">
++    <category id="display">
++      <group id="1">
++        <setting id="videoscreen.limitguisize">
++          <default>0</default>
++        </setting>
++      </group>
++    </category>
+     <category id="audio">
+       <group id="1">
 diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/options
+index 1377a7e..3a06381 100644
 --- a/projects/RPi/devices/RPi5/options
 +++ b/projects/RPi/devices/RPi5/options
 @@ -9,6 +9,21 @@
@@ -264,8 +581,8 @@ diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/optio
 
 -  # additional Firmware to use (dvb-firmware, misc-firmware, wlan-firmware)
 -    FIRMWARE="${FIRMWARE} rpi-eeprom flashrom"
-+  # Keep board and wireless firmware. Omit external DVB tuners.
-+    FIRMWARE="${FIRMWARE/dvb-firmware/} rpi-eeprom flashrom"
++  # Keep boot and Wi-Fi firmware. No tuner or Settings EEPROM editor.
++    FIRMWARE="${FIRMWARE/dvb-firmware/}"
 +
 +  # The appliance plays files and streams through Kodi. Keep the SMB/NFS
 +  # clients, HTTP remote, Avahi, Bluetooth audio and CEC input.
@@ -283,55 +600,33 @@ diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/optio
 +    KODI_MYSQL_SUPPORT="none"
 
    # set the addon project
-diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/package.mk
---- a/packages/mediacenter/kodi/package.mk
-+++ b/packages/mediacenter/kodi/package.mk
-@@ -318,6 +318,5 @@ post_makeinstall_target() {
- post_makeinstall_target() {
-   mkdir -p ${INSTALL}/.noinstall
-     mv ${INSTALL}/usr/share/kodi/addons/skin.estuary \
--       ${INSTALL}/usr/share/kodi/addons/service.xbmc.versioncheck \
-        ${INSTALL}/.noinstall
+diff --git a/scripts/image b/scripts/image
+index 3d6c6d1..99dedf0 100755
+--- a/scripts/image
++++ b/scripts/image
+@@ -240,4 +240,25 @@ cp -PR $(get_install_dir linux)/.image/${KERNEL_TARGET} ${TARGET_IMG}/${IMAGE_NA
+ chmod 0644 ${TARGET_IMG}/${IMAGE_NAME}.kernel
 
-@@ -376,9 +375,4 @@ post_makeinstall_target() {
-     ln -sf /usr/bin/pastekodi ${INSTALL}/usr/bin/pastecrash
-
--  mkdir -p ${INSTALL}/usr/share/kodi/addons
--    cp -R ${PKG_DIR}/config/repository.libreelec.tv ${INSTALL}/usr/share/kodi/addons
--    sed -e "s|@ADDON_URL@|${ADDON_URL}|g" -i ${INSTALL}/usr/share/kodi/addons/repository.libreelec.tv/addon.xml
--    sed -e "s|@ADDON_VERSION@|${ADDON_VERSION}|g" -i ${INSTALL}/usr/share/kodi/addons/repository.libreelec.tv/addon.xml
--
-   mkdir -p ${INSTALL}/usr/share/kodi/config
-
-@@ -420,5 +414,3 @@ post_makeinstall_target() {
-   ADDON_MANIFEST=${INSTALL}/usr/share/kodi/system/addon-manifest.xml
--  xmlstarlet ed -L -d "/addons/addon[text()='service.xbmc.versioncheck']" ${ADDON_MANIFEST}
--  xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "repository.libreelec.tv" ${ADDON_MANIFEST}
-   if [ -n "${DISTRO_PKG_SETTINGS}" ]; then
-     xmlstarlet ed -L --subnode "/addons" -t elem -n "addon" -v "${DISTRO_PKG_SETTINGS_ID}" ${ADDON_MANIFEST}
-diff --git a/packages/network/libshairplay/patches/libshairplay-drain-timing.patch b/packages/network/libshairplay/patches/libshairplay-drain-timing.patch
-new file mode 100644
-index 0000000..7c505e9
---- /dev/null
-+++ b/packages/network/libshairplay/patches/libshairplay-drain-timing.patch
-@@ -0,0 +1,6 @@
-+--- a/src/lib/raop_rtp.c
-++++ b/src/lib/raop_rtp.c
-+@@ -443 +443,2 @@
-+-			logger_log(raop_rtp->logger, LOGGER_INFO, "Would have timing packet in queue");
-++			/* Drain timing datagrams so a readable socket cannot starve audio. */
-++			recvfrom(raop_rtp->tsock, (char *)packet, sizeof(packet), 0, NULL, NULL);
-diff --git a/projects/RPi/devices/RPi5/kodi/appliance.xml b/projects/RPi/devices/RPi5/kodi/appliance.xml
---- a/projects/RPi/devices/RPi5/kodi/appliance.xml
-+++ b/projects/RPi/devices/RPi5/kodi/appliance.xml
-@@ -4,3 +4,10 @@
-   <section id="system">
-+    <category id="display">
-+      <group id="1">
-+        <setting id="videoscreen.limitguisize">
-+          <default>0</default>
-+        </setting>
-+      </group>
-+    </category>
-     <category id="audio">
-       <group id="1">
++# Omit developer tools and diagnostic scripts that need a target Python.
++rm -f "${INSTALL}"/usr/bin/{event_rpcgen.py,lircd2toml.py,lirc-make-devinput,ukify,libinput}
++rm -rf "${INSTALL}/usr/lib/libinput"
++
++if [ -f /job-tools/test-ssh.pub ]; then
++  bash /job-tools/stage-test-ssh.sh "${INSTALL}" /job-tools/test-ssh.pub || exit 1
++fi
++# Stage private appliance assets into the read-only system used by flash and update.
++install -d "${INSTALL}/usr/share/kodi/system"
++printf '%s\n' "${APPLIANCE_REVISION:?}" > "${INSTALL}/usr/share/kodi/system/appliance-revision"
++install -m 0644 /job-tools/update-version "${INSTALL}/usr/share/kodi/system/appliance-update-version" || exit 1
++case "${APPLIANCE_CATALOG:?}" in
++  online) install -m 0644 /run/secrets/appliance-tmdb "${INSTALL}/usr/share/kodi/system/appliance-tmdb-token" || exit 1 ;;
++  offline) ;;
++  *) exit 1 ;;
++esac
++if [ "${APPLIANCE_EVALUATION}" = yes ]; then
++  install -d "${INSTALL}/usr/lib/systemd/system/kodi.service.d"
++  printf '[Service]\nEnvironment=APPLIANCE_BITSEARCH_EVALUATION=1\n' > "${INSTALL}/usr/lib/systemd/system/kodi.service.d/appliance-evaluation.conf"
++fi
++
+ # Set mksquashfs options for each compression method
+ if [ -z "${SQUASHFS_COMPRESSION_OPTION}" ]; then

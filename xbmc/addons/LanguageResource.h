@@ -20,6 +20,7 @@ class CLanguageResource : public CResource
 public:
   explicit CLanguageResource(const AddonInfoPtr& addonInfo);
 
+  std::string GetFullPath(const std::string& file) const override;
   bool IsInUse() const override;
 
   void OnPostInstall(bool update, bool modal) override;

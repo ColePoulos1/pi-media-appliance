@@ -28,9 +28,9 @@
 #include "platform/android/activity/XBMCApp.h"
 #include "CompileInfo.h"
 #endif
+#include "FileItem.h"
 #include "ServiceBroker.h"
 #include "Util.h"
-#include "addons/VFSEntry.h"
 #include "filesystem/Directory.h"
 #include "filesystem/MultiPathDirectory.h"
 #include "filesystem/PVRDirectory.h"
@@ -1577,19 +1577,6 @@ bool CUtil::SupportsWriteFileOperations(const std::string& strPath)
   if (URIUtils::IsMultiPath(strPath))
     return CMultiPathDirectory::SupportsWriteFileOperations(strPath);
 
-  if (CServiceBroker::IsAddonInterfaceUp())
-  {
-    CURL url(strPath);
-    for (const auto& addon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-    {
-      const auto& info = addon->GetProtocolInfo();
-      auto prots = StringUtils::Split(info.type, "|");
-      if (info.supportWrite &&
-          std::find(prots.begin(), prots.end(), url.GetProtocol()) != prots.end())
-        return true;
-    }
-  }
-
   return false;
 }
 
@@ -1887,11 +1874,11 @@ std::string CUtil::ResolveExecutablePath()
   return strExecutablePath;
 }
 
-std::string CUtil::GetFrameworksPath(bool forPython)
+std::string CUtil::GetFrameworksPath()
 {
   std::string strFrameworksPath;
 #if defined(TARGET_DARWIN)
-  strFrameworksPath = CDarwinUtils::GetFrameworkPath(forPython);
+  strFrameworksPath = CDarwinUtils::GetFrameworkPath();
 #endif
   return strFrameworksPath;
 }

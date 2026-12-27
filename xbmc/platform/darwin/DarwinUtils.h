@@ -22,7 +22,7 @@ public:
   static const char *GetOSReleaseString(void);
   static const char *GetOSVersionString(void);
   static const char* GetVersionString();
-  static std::string GetFrameworkPath(bool forPython);
+  static std::string GetFrameworkPath();
   static int         GetExecutablePath(char* path, size_t *pathsize);
   static void        SetScheduling(bool realtime);
   static bool        CFStringRefToString(CFStringRef source, std::string& destination);

@@ -16,7 +16,6 @@
 #include "addons/Scraper.h"
 #include "dialogs/GUIDialogSelect.h"
 #include "dialogs/GUIDialogYesNo.h"
-#include "filesystem/PluginDirectory.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIKeyboardFactory.h"
 #include "guilib/GUIWindowManager.h"
@@ -33,7 +32,6 @@
 #include "video/VideoInfoScanner.h"
 #include "video/tags/IVideoInfoTagLoader.h"
 #include "video/tags/VideoInfoTagLoaderFactory.h"
-#include "video/tags/VideoTagLoaderPlugin.h"
 
 #include <memory>
 #include <utility>
@@ -79,14 +77,8 @@ bool CVideoLibraryRefreshingJob::Work(CVideoDatabase &db)
   if (scraper == nullptr)
     return false;
 
-  if (URIUtils::IsPlugin(m_item->GetPath()) && !XFILE::CPluginDirectory::IsMediaLibraryScanningAllowed(ADDON::TranslateContent(scraper->Content()), m_item->GetPath()))
-  {
-    CLog::Log(LOGINFO,
-              "CVideoLibraryRefreshingJob: Plugin '{}' does not support media library scanning and "
-              "refreshing",
-              CURL::GetRedacted(m_item->GetPath()));
+  if (m_item->IsPlugin())
     return false;
-  }
 
   // copy the scraper in case we need it again
   ADDON::ScraperPtr originalScraper(scraper);
@@ -105,14 +97,11 @@ bool CVideoLibraryRefreshingJob::Work(CVideoDatabase &db)
   bool failure = false;
   do
   {
-    std::unique_ptr<CVideoInfoTag> pluginTag;
-    std::unique_ptr<CGUIListItem::ArtMap> pluginArt;
-
     if (!ignoreNfo)
     {
       std::unique_ptr<IVideoInfoTagLoader> loader;
       loader.reset(CVideoInfoTagLoaderFactory::CreateLoader(*m_item, scraper,
-                                                            scanSettings.parent_name_root, m_forceRefresh));
+                                                            scanSettings.parent_name_root));
       // check if there's an NFO for the item
       CInfoScanner::INFO_TYPE nfoResult = CInfoScanner::NO_NFO;
       if (loader)
@@ -127,18 +116,7 @@ bool CVideoLibraryRefreshingJob::Work(CVideoDatabase &db)
         if (!advancedSettings->m_bVideoLibraryImportResumePoint)
           tag->SetResumePoint(CBookmark());
 
-        if (nfoResult == CInfoScanner::FULL_NFO && m_item->IsPlugin() && scraper->ID() == "metadata.local")
-        {
-          // get video info and art from plugin source with metadata.local scraper
-          if (scraper->Content() == CONTENT_TVSHOWS && !m_item->m_bIsFolder && tag->m_iIdShow < 0)
-            // preserve show_id for episode
-            tag->m_iIdShow = m_item->GetVideoInfoTag()->m_iIdShow;
-          pluginTag = std::move(tag);
-          CVideoTagLoaderPlugin* nfo = dynamic_cast<CVideoTagLoaderPlugin*>(loader.get());
-          if (nfo && nfo->GetArt())
-            pluginArt = std::move(nfo->GetArt());
-        }
-        else if (nfoResult == CInfoScanner::URL_NFO)
+        if (nfoResult == CInfoScanner::URL_NFO)
           scraperUrl = loader->ScraperUrl();
       }
 
@@ -185,21 +163,6 @@ bool CVideoLibraryRefreshingJob::Work(CVideoDatabase &db)
 
       // create the info downloader for the scraper
       CVideoInfoDownloader infoDownloader(scraper);
-
-      // try adding by filename identifier
-      if (scraper->IsPython() && CUtil::HasFilenameIdentifier(itemTitle))
-      {
-        CFileItemList items;
-        items.Add(m_item);
-        items.SetPath(m_item->m_bIsFolder ? URIUtils::GetParentPath(m_item->GetPath())
-                                          : URIUtils::GetDirectory(m_item->GetPath()));
-        CVideoInfoScanner scanner;
-        if (scanner.RetrieveVideoInfo(items, scanSettings.parent_name, scraper->Content(),
-                                      !ignoreNfo, nullptr, m_refreshAll, GetProgressDialog()))
-        {
-          return true;
-        }
-      }
 
       // try to find a matching item
       MOVIELIST itemResultList;
@@ -355,18 +318,6 @@ bool CVideoLibraryRefreshingJob::Work(CVideoDatabase &db)
           db.DeleteTvShow(origDbId);
         else
           db.DeleteDetailsForTvShow(origDbId);
-      }
-    }
-
-    if (pluginTag || pluginArt)
-    {
-      // set video info and art from plugin source with metadata.local scraper to items
-      for (auto &i: items)
-      {
-        if (pluginTag)
-          *i->GetVideoInfoTag() = *pluginTag;
-        if (pluginArt)
-          i->SetArt(*pluginArt);
       }
     }
 

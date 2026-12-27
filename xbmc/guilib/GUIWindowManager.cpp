@@ -16,8 +16,6 @@
 #include "ServiceBroker.h"
 #include "WindowIDs.h"
 #include "addons/Skin.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
-#include "addons/interfaces/gui/Window.h"
 #include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
@@ -47,7 +45,6 @@
 #include "windows/GUIWindowHome.h"
 #include "windows/GUIWindowLoginScreen.h"
 #include "windows/GUIWindowPointer.h"
-#include "windows/GUIWindowScreensaver.h"
 #include "windows/GUIWindowScreensaverDim.h"
 #include "windows/GUIWindowSplash.h"
 #include "windows/GUIWindowStartup.h"
@@ -63,8 +60,6 @@
 #if defined(HAS_GL) || defined(HAS_DX)
 #include "video/dialogs/GUIDialogCMSSettings.h"
 #endif
-#include "addons/gui/GUIDialogAddonInfo.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
 #include "dialogs/GUIDialogApplianceUpdate.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogBusyNoCancel.h"
@@ -114,7 +109,6 @@
 #include "dialogs/GUIDialogPlayEject.h"
 #endif
 #include "dialogs/GUIDialogMediaFilter.h"
-#include "video/dialogs/GUIDialogSubtitles.h"
 
 #include "peripherals/dialogs/GUIDialogPeripherals.h"
 #include "peripherals/dialogs/GUIDialogPeripheralSettings.h"
@@ -123,7 +117,6 @@
 #include "cores/RetroPlayer/guiwindows/GameWindowFullScreen.h"
 #include "games/agents/windows/GUIAgentWindow.h"
 #include "games/controllers/windows/GUIControllerWindow.h"
-#include "games/dialogs/osd/DialogGameAdvancedSettings.h"
 #include "games/dialogs/osd/DialogGameOSD.h"
 #include "games/dialogs/osd/DialogGameSaves.h"
 #include "games/dialogs/osd/DialogGameStretchMode.h"
@@ -164,7 +157,6 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIWindowVideoNav);
   Add(new CGUIWindowVideoPlaylist);
   Add(new CGUIWindowLoginScreen);
-  Add(new CGUIWindowAddonBrowser);
   Add(new CGUIWindowScreensaverDim);
   Add(new CGUIWindowDebugInfo);
   Add(new CGUIWindowPointer);
@@ -203,8 +195,6 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIDialogBusy);
   Add(new CGUIDialogBusyNoCancel);
   Add(new CGUIDialogPictureInfo);
-  Add(new CGUIDialogAddonInfo);
-  Add(new CGUIDialogAddonSettings);
 
   Add(new CGUIDialogLockSettings);
 
@@ -221,7 +211,6 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIDialogPeripheralSettings);
 
   Add(new CGUIDialogMediaFilter);
-  Add(new CGUIDialogSubtitles);
 
   /* Playback dialogs */
   Add(new CGUIDialogTeletext);
@@ -251,7 +240,6 @@ void CGUIWindowManager::CreateWindows()
   Add(new CGUIWindowSlideShow);
 
   Add(new CGUIDialogVideoOSD);
-  Add(new CGUIWindowScreensaver);
   Add(new CGUIWindowStartup);
   Add(new CGUIWindowSplash);
 
@@ -262,7 +250,6 @@ void CGUIWindowManager::CreateWindows()
   Add(new GAME::CDialogGameVideoFilter);
   Add(new GAME::CDialogGameStretchMode);
   Add(new GAME::CDialogGameVolume);
-  Add(new GAME::CDialogGameAdvancedSettings);
   Add(new GAME::CDialogGameVideoRotation);
   Add(new GAME::CDialogInGameSaves);
   Add(new GAME::CGUIAgentWindow);
@@ -317,11 +304,8 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_BUSY);
     DestroyWindow(WINDOW_DIALOG_BUSY_NOCANCEL);
     DestroyWindow(WINDOW_DIALOG_PICTURE_INFO);
-    DestroyWindow(WINDOW_DIALOG_ADDON_INFO);
-    DestroyWindow(WINDOW_DIALOG_ADDON_SETTINGS);
     DestroyWindow(WINDOW_DIALOG_SLIDER);
     DestroyWindow(WINDOW_DIALOG_MEDIA_FILTER);
-    DestroyWindow(WINDOW_DIALOG_SUBTITLES);
     DestroyWindow(WINDOW_DIALOG_COLOR_PICKER);
 
     /* Playback dialogs */
@@ -344,10 +328,8 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_LOGIN_SCREEN);
     DestroyWindow(WINDOW_VISUALISATION);
     DestroyWindow(WINDOW_SCREEN_CALIBRATION);
-    DestroyWindow(WINDOW_SCREENSAVER);
     DestroyWindow(WINDOW_DIALOG_VIDEO_OSD);
     DestroyWindow(WINDOW_SLIDESHOW);
-    DestroyWindow(WINDOW_ADDON_BROWSER);
 
     DestroyWindow(WINDOW_HOME);
     DestroyWindow(WINDOW_DIALOG_GAME_CONTROLLERS);
@@ -357,7 +339,6 @@ bool CGUIWindowManager::DestroyWindows()
     DestroyWindow(WINDOW_DIALOG_GAME_VIDEO_FILTER);
     DestroyWindow(WINDOW_DIALOG_GAME_STRETCH_MODE);
     DestroyWindow(WINDOW_DIALOG_GAME_VOLUME);
-    DestroyWindow(WINDOW_DIALOG_GAME_ADVANCED_SETTINGS);
     DestroyWindow(WINDOW_DIALOG_GAME_VIDEO_ROTATION);
     DestroyWindow(WINDOW_DIALOG_IN_GAME_SAVES);
     DestroyWindow(WINDOW_DIALOG_GAME_AGENTS);
@@ -824,7 +805,7 @@ void CGUIWindowManager::CloseInternalModalDialogs(bool forceClose) const
   auto activeDialogs = m_activeDialogs;
   for (const auto& window : activeDialogs)
   {
-    if (window->IsModalDialog() && !IsAddonWindow(window->GetID()) && !IsPythonWindow(window->GetID()))
+    if (window->IsModalDialog() && !IsAddonWindow(window->GetID()))
       window->Close(forceClose);
   }
 }
@@ -927,26 +908,6 @@ void CGUIWindowManager::OnApplicationMessage(ThreadMessage* pMsg)
     PreviousWindow();
   }
   break;
-
-  case TMSG_GUI_ADDON_DIALOG:
-  {
-    if (pMsg->lpVoid)
-    {
-      static_cast<ADDON::CGUIAddonWindowDialog*>(pMsg->lpVoid)->Show_Internal(pMsg->param2 > 0);
-    }
-  }
-  break;
-
-#ifdef HAS_PYTHON
-  case TMSG_GUI_PYTHON_DIALOG:
-  {
-    // This hack is not much better but at least I don't need to make ApplicationMessenger
-    //  know about Addon (Python) specific classes.
-    CAction caction(pMsg->param1);
-    static_cast<CGUIWindow*>(pMsg->lpVoid)->OnAction(caction);
-  }
-  break;
-#endif
 
   case TMSG_GUI_ACTION:
   {

@@ -184,12 +184,6 @@ public:
   virtual void ProcessEvents(void) {}
 
   /*!
-   * \brief Initialize button mapping
-   * \return True if button mapping is enabled for this bus
-   */
-  virtual void EnableButtonMapping() {}
-
-  /*!
    * \brief Power off the specified device
    * \param strLocation The device's location
    */

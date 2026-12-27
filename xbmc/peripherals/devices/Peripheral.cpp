@@ -19,11 +19,7 @@
 #include "input/keyboard/generic/DefaultKeyboardHandling.h"
 #include "input/mouse/generic/DefaultMouseHandling.h"
 #include "peripherals/Peripherals.h"
-#include "peripherals/addons/AddonButtonMapping.h"
-#include "peripherals/addons/AddonInputHandling.h"
-#include "peripherals/addons/PeripheralAddon.h"
 #include "peripherals/bus/PeripheralBus.h"
-#include "peripherals/bus/virtual/PeripheralBusAddon.h"
 #include "settings/SettingAddon.h"
 #include "settings/lib/Setting.h"
 #include "utils/FileUtils.h"
@@ -618,79 +614,23 @@ void CPeripheral::ClearSettings(void)
   m_settings.clear();
 }
 
-void CPeripheral::RegisterInputHandler(IInputHandler* handler, bool bPromiscuous)
-{
-  auto it = m_inputHandlers.find(handler);
-  if (it == m_inputHandlers.end())
-  {
-    PeripheralAddonPtr addon = m_manager.GetAddonWithButtonMap(this);
-    if (addon)
-    {
-      std::unique_ptr<CAddonInputHandling> addonInput = std::make_unique<CAddonInputHandling>(
-          m_manager, this, std::move(addon), handler, GetDriverReceiver());
-      if (addonInput->Load())
-      {
-        RegisterJoystickDriverHandler(addonInput.get(), bPromiscuous);
-        m_inputHandlers[handler] = std::move(addonInput);
-      }
-    }
-    else
-    {
-      CLog::Log(LOGDEBUG, "Failed to locate add-on for \"{}\"", m_strLocation);
-    }
-  }
-}
-
 void CPeripheral::UnregisterInputHandler(IInputHandler* handler)
 {
   handler->ResetInputReceiver();
-
-  auto it = m_inputHandlers.find(handler);
-  if (it != m_inputHandlers.end())
-  {
-    UnregisterJoystickDriverHandler(it->second.get());
-    m_inputHandlers.erase(it);
-  }
 }
 
 void CPeripheral::RegisterKeyboardHandler(KEYBOARD::IKeyboardInputHandler* handler,
                                           bool bPromiscuous,
-                                          bool forceDefaultMap)
+                                          bool /* forceDefaultMap */)
 {
-  auto it = m_keyboardHandlers.find(handler);
-  if (it == m_keyboardHandlers.end())
+  if (m_keyboardHandlers.find(handler) != m_keyboardHandlers.end())
+    return;
+
+  auto input = std::make_unique<KEYBOARD::CDefaultKeyboardHandling>(this, handler);
+  if (input->Load())
   {
-    std::unique_ptr<KODI::KEYBOARD::IKeyboardDriverHandler> keyboardDriverHandler;
-
-    if (!forceDefaultMap)
-    {
-      PeripheralAddonPtr addon = m_manager.GetAddonWithButtonMap(this);
-      if (addon)
-      {
-        std::unique_ptr<CAddonInputHandling> addonInput =
-            std::make_unique<CAddonInputHandling>(m_manager, this, std::move(addon), handler);
-        if (addonInput->Load())
-          keyboardDriverHandler = std::move(addonInput);
-      }
-      else
-      {
-        CLog::Log(LOGDEBUG, "Failed to locate add-on for \"{}\"", m_strLocation);
-      }
-    }
-
-    if (!keyboardDriverHandler)
-    {
-      std::unique_ptr<KODI::KEYBOARD::CDefaultKeyboardHandling> defaultInput =
-          std::make_unique<KODI::KEYBOARD::CDefaultKeyboardHandling>(this, handler);
-      if (defaultInput->Load())
-        keyboardDriverHandler = std::move(defaultInput);
-    }
-
-    if (keyboardDriverHandler)
-    {
-      RegisterKeyboardDriverHandler(keyboardDriverHandler.get(), bPromiscuous);
-      m_keyboardHandlers[handler] = std::move(keyboardDriverHandler);
-    }
+    RegisterKeyboardDriverHandler(input.get(), bPromiscuous);
+    m_keyboardHandlers[handler] = std::move(input);
   }
 }
 
@@ -705,43 +645,17 @@ void CPeripheral::UnregisterKeyboardHandler(KEYBOARD::IKeyboardInputHandler* han
 }
 
 void CPeripheral::RegisterMouseHandler(MOUSE::IMouseInputHandler* handler,
-                                       bool bPromiscuous,
-                                       bool forceDefaultMap)
+                                          bool bPromiscuous,
+                                          bool /* forceDefaultMap */)
 {
-  auto it = m_mouseHandlers.find(handler);
-  if (it == m_mouseHandlers.end())
+  if (m_mouseHandlers.find(handler) != m_mouseHandlers.end())
+    return;
+
+  auto input = std::make_unique<MOUSE::CDefaultMouseHandling>(this, handler);
+  if (input->Load())
   {
-    std::unique_ptr<KODI::MOUSE::IMouseDriverHandler> mouseDriverHandler;
-
-    if (!forceDefaultMap)
-    {
-      PeripheralAddonPtr addon = m_manager.GetAddonWithButtonMap(this);
-      if (addon)
-      {
-        std::unique_ptr<CAddonInputHandling> addonInput =
-            std::make_unique<CAddonInputHandling>(m_manager, this, std::move(addon), handler);
-        if (addonInput->Load())
-          mouseDriverHandler = std::move(addonInput);
-      }
-      else
-      {
-        CLog::Log(LOGDEBUG, "Failed to locate add-on for \"{}\"", m_strLocation);
-      }
-    }
-
-    if (!mouseDriverHandler)
-    {
-      std::unique_ptr<KODI::MOUSE::CDefaultMouseHandling> defaultInput =
-          std::make_unique<KODI::MOUSE::CDefaultMouseHandling>(this, handler);
-      if (defaultInput->Load())
-        mouseDriverHandler = std::move(defaultInput);
-    }
-
-    if (mouseDriverHandler)
-    {
-      RegisterMouseDriverHandler(mouseDriverHandler.get(), bPromiscuous);
-      m_mouseHandlers[handler] = std::move(mouseDriverHandler);
-    }
+    RegisterMouseDriverHandler(input.get(), bPromiscuous);
+    m_mouseHandlers[handler] = std::move(input);
   }
 }
 
@@ -755,35 +669,6 @@ void CPeripheral::UnregisterMouseHandler(MOUSE::IMouseInputHandler* handler)
   }
 }
 
-void CPeripheral::RegisterJoystickButtonMapper(IButtonMapper* mapper)
-{
-  auto it = m_buttonMappers.find(mapper);
-  if (it == m_buttonMappers.end())
-  {
-    std::unique_ptr<CAddonButtonMapping> addonMapping(
-        new CAddonButtonMapping(m_manager, this, mapper));
-
-    RegisterJoystickDriverHandler(addonMapping.get(), false);
-    RegisterKeyboardDriverHandler(addonMapping.get(), false);
-    RegisterMouseDriverHandler(addonMapping.get(), false);
-
-    m_buttonMappers[mapper] = std::move(addonMapping);
-  }
-}
-
-void CPeripheral::UnregisterJoystickButtonMapper(IButtonMapper* mapper)
-{
-  auto it = m_buttonMappers.find(mapper);
-  if (it != m_buttonMappers.end())
-  {
-    UnregisterMouseDriverHandler(it->second.get());
-    UnregisterKeyboardDriverHandler(it->second.get());
-    UnregisterJoystickDriverHandler(it->second.get());
-
-    m_buttonMappers.erase(it);
-  }
-}
-
 std::string CPeripheral::GetIcon() const
 {
   std::string icon;
@@ -792,21 +677,6 @@ std::string CPeripheral::GetIcon() const
   const GAME::ControllerPtr controller = ControllerProfile();
   if (controller)
     icon = controller->Layout().ImagePath();
-
-  // Try add-on
-  if (icon.empty() && m_busType == PERIPHERAL_BUS_ADDON)
-  {
-    CPeripheralBusAddon* bus = static_cast<CPeripheralBusAddon*>(m_bus);
-
-    PeripheralAddonPtr addon;
-    unsigned int index;
-    if (bus->SplitLocation(m_strLocation, addon, index))
-    {
-      std::string addonIcon = addon->Icon();
-      if (!addonIcon.empty())
-        icon = std::move(addonIcon);
-    }
-  }
 
   // Fallback
   if (icon.empty())

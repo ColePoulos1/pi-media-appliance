@@ -18,7 +18,6 @@
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationPowerHandling.h"
 #include "dialogs/GUIDialogKaiToast.h"
-#include "filesystem/PluginDirectory.h"
 #include "filesystem/VideoDatabaseFile.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
@@ -964,12 +963,8 @@ void PLAYLIST::CPlayListPlayer::OnApplicationMessage(KODI::MESSAGING::ThreadMess
         if (list->Size() == 1 && !(*list)[0]->IsPlayList())
         {
           CFileItemPtr item = (*list)[0];
-          // if the item is a plugin we need to resolve the URL to ensure the infotags are filled.
-          if (URIUtils::HasPluginPath(*item) &&
-              !XFILE::CPluginDirectory::GetResolvedPluginResult(*item))
-          {
+          if (URIUtils::HasPluginPath(*item))
             return;
-          }
           if (item->IsAudio() || item->IsVideo())
             Play(item, pMsg->strParam);
           else

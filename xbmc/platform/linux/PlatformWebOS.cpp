@@ -27,9 +27,6 @@ bool CPlatformWebOS::InitStageOne()
   setenv("XDG_RUNTIME_DIR", "/tmp/xdg", 1);
   setenv("XKB_CONFIG_ROOT", "/usr/share/X11/xkb", 1);
   setenv("WAYLAND_DISPLAY", "wayland-0", 1);
-  setenv("PYTHONHOME", (HOME + "/lib/python3").c_str(), 1);
-  setenv("PYTHONPATH", (HOME + "/lib/python3").c_str(), 1);
-  setenv("PYTHONIOENCODING", "UTF-8", 1);
   setenv("KODI_HOME", HOME.c_str(), 1);
   setenv("SSL_CERT_FILE",
          CSpecialProtocol::TranslatePath("special://xbmc/system/certs/cacert.pem").c_str(), 1);

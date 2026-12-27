@@ -15,11 +15,6 @@
 namespace ADDON
 {
 class CAddonMgr;
-class CBinaryAddonManager;
-class CBinaryAddonCache;
-class CVFSAddonCache;
-class CServiceAddonManager;
-class CRepositoryUpdater;
 } // namespace ADDON
 
 namespace PVR
@@ -33,9 +28,6 @@ class CPlayListPlayer;
 }
 
 class CContextMenuManager;
-#ifdef HAS_PYTHON
-class XBPython;
-#endif
 #if defined(HAS_FILESYSTEM_SMB)
 namespace WSDiscovery
 {
@@ -47,16 +39,10 @@ class CFavouritesService;
 class CNetworkBase;
 class CWinSystemBase;
 class CPowerManager;
-class CWeatherManager;
 class CSlideShowDelegator;
 
 namespace KODI
 {
-namespace ADDONS
-{
-class CExtsMimeSupportList;
-}
-
 namespace GAME
 {
 class CControllerManager;
@@ -103,16 +89,7 @@ public:
   void DeinitStageOne();
 
   ADDON::CAddonMgr& GetAddonMgr();
-  ADDON::CBinaryAddonManager& GetBinaryAddonManager();
-  ADDON::CBinaryAddonCache& GetBinaryAddonCache();
-  KODI::ADDONS::CExtsMimeSupportList& GetExtsMimeSupportList();
-  ADDON::CVFSAddonCache& GetVFSAddonCache();
-  ADDON::CServiceAddonManager& GetServiceAddons();
-  ADDON::CRepositoryUpdater& GetRepositoryUpdater();
   CNetworkBase& GetNetwork();
-#ifdef HAS_PYTHON
-  XBPython& GetXBPython();
-#endif
 #if defined(HAS_FILESYSTEM_SMB)
   WSDiscovery::IWSDiscovery& GetWSDiscovery();
 #endif
@@ -137,7 +114,6 @@ public:
 
   CPowerManager& GetPowerManager();
 
-  CWeatherManager& GetWeatherManager();
 
   CPlayerCoreFactory& GetPlayerCoreFactory();
 
@@ -151,17 +127,8 @@ public:
 
 protected:
   std::unique_ptr<ADDON::CAddonMgr> m_addonMgr;
-  std::unique_ptr<ADDON::CBinaryAddonManager> m_binaryAddonManager;
-  std::unique_ptr<ADDON::CBinaryAddonCache> m_binaryAddonCache;
-  std::unique_ptr<KODI::ADDONS::CExtsMimeSupportList> m_extsMimeSupportList;
-  std::unique_ptr<ADDON::CVFSAddonCache> m_vfsAddonCache;
-  std::unique_ptr<ADDON::CServiceAddonManager> m_serviceAddons;
-  std::unique_ptr<ADDON::CRepositoryUpdater> m_repositoryUpdater;
 #if defined(HAS_FILESYSTEM_SMB)
   std::unique_ptr<WSDiscovery::IWSDiscovery> m_WSDiscovery;
-#endif
-#ifdef HAS_PYTHON
-  std::unique_ptr<XBPython> m_XBPython;
 #endif
   std::unique_ptr<PVR::CPVRManager> m_PVRManager;
   std::unique_ptr<CContextMenuManager> m_contextMenuManager;
@@ -177,7 +144,6 @@ protected:
   std::unique_ptr<CFileExtensionProvider> m_fileExtensionProvider;
   std::unique_ptr<CNetworkBase> m_network;
   std::unique_ptr<CPowerManager> m_powerManager;
-  std::unique_ptr<CWeatherManager> m_weatherManager;
   std::unique_ptr<CPlayerCoreFactory> m_playerCoreFactory;
   std::unique_ptr<CDatabaseManager> m_databaseManager;
   std::unique_ptr<CMediaManager> m_mediaManager;

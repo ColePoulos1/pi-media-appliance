@@ -312,8 +312,6 @@
       <menu>OSD</menu>
       <i>Info</i>
       <p>ActivateWindow(VisualisationPresetList)</p>
-      <v>Addon.Default.OpenSettings(xbmc.player.musicviz)</v>
-      <text>Addon.Default.OpenSettings(xbmc.player.musicviz)</text>
       <left>StepBack</left>
       <right>StepForward</right>
       <left mod="longpress">Rewind</left>
@@ -336,8 +334,6 @@
       <i>Info</i>
       <o>PlayerProcessInfo</o>
       <p>ActivateWindow(VisualisationPresetList)</p>
-      <v>Addon.Default.OpenSettings(xbmc.player.musicviz)</v>
-      <text>Addon.Default.OpenSettings(xbmc.player.musicviz)</text>
     </keyboard>
   </MusicOSD>
   <VisualisationPresetList>
@@ -593,31 +589,6 @@
       <s>Back</s>
     </keyboard>
   </ShutdownMenu>
-  <AddonInformation>
-    <keyboard>
-      <i>Back</i>
-      <backspace mod="longpress">ActivateWindow(Home)</backspace>
-    </keyboard>
-  </AddonInformation>
-  <AddonSettings>
-    <keyboard>
-      <delete>Delete</delete>
-      <backspace mod="longpress">ActivateWindow(Home)</backspace>
-    </keyboard>
-  </AddonSettings>
-  <Addon>
-    <keyboard>
-      <f1>Red</f1>
-      <red>Red</red>
-      <f2>Green</f2>
-      <green>Green</green>
-      <f3>Yellow</f3>
-      <yellow>Yellow</yellow>
-      <f4>Blue</f4>
-      <blue>Blue</blue>
-      <backspace mod="longpress">ActivateWindow(Home)</backspace>
-    </keyboard>
-  </Addon>
   <MediaFilter>
     <keyboard>
       <backspace mod="longpress">ActivateWindow(Home)</backspace>

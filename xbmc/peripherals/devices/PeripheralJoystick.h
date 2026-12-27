@@ -15,9 +15,7 @@
 #include "input/joysticks/interfaces/IDriverReceiver.h"
 #include "threads/CriticalSection.h"
 
-#include <future>
 #include <memory>
-#include <queue>
 #include <string>
 #include <vector>
 
@@ -25,17 +23,8 @@ namespace KODI
 {
 namespace JOYSTICK
 {
-class CDeadzoneFilter;
-class CRumbleGenerator;
-class IButtonMap;
 class IDriverHandler;
-class IInputHandler;
 } // namespace JOYSTICK
-
-namespace KEYMAP
-{
-class CKeymapHandling;
-} // namespace KEYMAP
 } // namespace KODI
 
 namespace PERIPHERALS
@@ -53,21 +42,15 @@ public:
                       const PeripheralScanResult& scanResult,
                       CPeripheralBus* bus);
 
-  ~CPeripheralJoystick(void) override;
-
   // implementation of CPeripheral
   bool InitialiseFeature(const PeripheralFeature feature) override;
-  void OnUserNotification() override;
-  bool TestFeature(PeripheralFeature feature) override;
   void RegisterJoystickDriverHandler(KODI::JOYSTICK::IDriverHandler* handler,
                                      bool bPromiscuous) override;
   void UnregisterJoystickDriverHandler(KODI::JOYSTICK::IDriverHandler* handler) override;
   KODI::JOYSTICK::IDriverReceiver* GetDriverReceiver() override { return this; }
-  KODI::KEYMAP::IKeymap* GetKeymap(const std::string& controllerId) override;
   CDateTime LastActive() const override { return m_lastActive; }
   void SetLastActive(const CDateTime& lastActive) override;
   KODI::GAME::ControllerPtr ControllerProfile() const override;
-  void SetControllerProfile(const KODI::GAME::ControllerPtr& controller) override;
 
   bool OnButtonMotion(unsigned int buttonIndex, bool bPressed);
   bool OnHatMotion(unsigned int hatIndex, KODI::JOYSTICK::HAT_STATE state);
@@ -114,15 +97,6 @@ public:
   void SetSupportsPowerOff(bool bSupportsPowerOff); // specialized to update m_features
 
 protected:
-  void InitializeDeadzoneFiltering(KODI::JOYSTICK::IButtonMap& buttonMap);
-  void InitializeControllerProfile(KODI::JOYSTICK::IButtonMap& buttonMap);
-
-  void PowerOff();
-
-  // Helper functions
-  KODI::GAME::ControllerPtr InstallAsync(const std::string& controllerId);
-  static bool InstallSync(const std::string& controllerId);
-
   struct DriverHandler
   {
     KODI::JOYSTICK::IDriverHandler* handler;
@@ -138,19 +112,11 @@ protected:
   unsigned int m_motorCount = 0;
   bool m_supportsPowerOff = false;
   CDateTime m_lastActive;
-  std::queue<std::string> m_controllersToInstall;
-  std::vector<std::future<void>> m_installTasks;
 
   // Input clients
-  std::unique_ptr<KODI::KEYMAP::CKeymapHandling> m_appInput;
-  std::unique_ptr<KODI::JOYSTICK::CRumbleGenerator> m_rumbleGenerator;
-  std::unique_ptr<KODI::JOYSTICK::IInputHandler> m_joystickMonitor;
-  std::unique_ptr<KODI::JOYSTICK::IButtonMap> m_buttonMap;
-  std::unique_ptr<KODI::JOYSTICK::CDeadzoneFilter> m_deadzoneFilter;
   std::vector<DriverHandler> m_driverHandlers;
 
   // Synchronization parameters
   CCriticalSection m_handlerMutex;
-  CCriticalSection m_controllerInstallMutex;
 };
 } // namespace PERIPHERALS

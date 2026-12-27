@@ -23,7 +23,6 @@ public:
   bool InitStageOne() override;
   void DeinitStageOne() override;
 
-  bool IsConfigureAddonsAtStartupEnabled() override;
 
 protected:
   virtual void RegisterPowerManagement();

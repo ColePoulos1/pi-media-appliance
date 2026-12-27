@@ -76,11 +76,6 @@ public:
    */
   virtual void DeinitStageThree() {}
 
-  /**\brief Flag whether disabled add-ons - installed via packagemanager or manually - should be
-   * offered for configuration and activation on kodi startup for this platform
-   */
-  virtual bool IsConfigureAddonsAtStartupEnabled() { return false; }
-
   /**\brief Flag whether this platform supports user installation of binary add-ons.
    */
   virtual bool SupportsUserInstalledBinaryAddons() { return true; }

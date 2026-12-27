@@ -12,12 +12,6 @@
 #include "DatabaseManager.h"
 #include "PlayListPlayer.h"
 #include "addons/AddonManager.h"
-#include "addons/BinaryAddonCache.h"
-#include "addons/ExtsMimeSupportList.h"
-#include "addons/RepositoryUpdater.h"
-#include "addons/Service.h"
-#include "addons/VFSEntry.h"
-#include "addons/binary-addons/BinaryAddonManager.h"
 #include "cores/DataCacheCore.h"
 #include "cores/RetroPlayer/guibridge/GUIGameRenderManager.h"
 #include "cores/playercorefactory/PlayerCoreFactory.h"
@@ -25,8 +19,6 @@
 #include "games/GameServices.h"
 #include "games/controllers/ControllerManager.h"
 #include "input/InputManager.h"
-#include "interfaces/generic/ScriptInvocationManager.h"
-#include "interfaces/python/XBPython.h"
 #include "network/Network.h"
 #include "peripherals/Peripherals.h"
 #if defined(HAS_FILESYSTEM_SMB)
@@ -47,7 +39,6 @@
 #include "storage/MediaManager.h"
 #include "utils/FileExtensionProvider.h"
 #include "utils/log.h"
-#include "weather/WeatherManager.h"
 
 #include <memory>
 
@@ -71,7 +62,6 @@ bool CServiceManager::InitForTesting()
 
   m_databaseManager = std::make_unique<CDatabaseManager>();
 
-  m_binaryAddonManager = std::make_unique<ADDON::CBinaryAddonManager>();
   m_addonMgr = std::make_unique<ADDON::CAddonMgr>();
   if (!m_addonMgr->Init())
   {
@@ -79,8 +69,7 @@ bool CServiceManager::InitForTesting()
     return false;
   }
 
-  m_extsMimeSupportList = std::make_unique<ADDONS::CExtsMimeSupportList>(*m_addonMgr);
-  m_fileExtensionProvider = std::make_unique<CFileExtensionProvider>(*m_addonMgr);
+  m_fileExtensionProvider = std::make_unique<CFileExtensionProvider>();
 
   init_level = 1;
   return true;
@@ -90,8 +79,6 @@ void CServiceManager::DeinitTesting()
 {
   init_level = 0;
   m_fileExtensionProvider.reset();
-  m_extsMimeSupportList.reset();
-  m_binaryAddonManager.reset();
   m_addonMgr.reset();
   m_databaseManager.reset();
   m_network.reset();
@@ -102,12 +89,6 @@ bool CServiceManager::InitStageOne()
   m_Platform.reset(CPlatform::CreateInstance());
   if (!m_Platform->InitStageOne())
     return false;
-
-#ifdef HAS_PYTHON
-  m_XBPython = std::make_unique<XBPython>();
-  CScriptInvocationManager::GetInstance().RegisterLanguageInvocationHandler(m_XBPython.get(),
-                                                                            ".py");
-#endif
 
   m_playlistPlayer = std::make_unique<PLAYLIST::CPlayListPlayer>();
   m_slideShowDelegator = std::make_unique<CSlideShowDelegator>();
@@ -123,9 +104,6 @@ bool CServiceManager::InitStageTwo(const std::string& profilesUserDataFolder)
   // Initialize the addon database (must be before the addon manager is init'd)
   m_databaseManager = std::make_unique<CDatabaseManager>();
 
-  m_binaryAddonManager = std::make_unique<
-      ADDON::
-          CBinaryAddonManager>(); /* Need to constructed before, GetRunningInstance() of binary CAddonDll need to call them */
   m_addonMgr = std::make_unique<ADDON::CAddonMgr>();
   if (!m_addonMgr->Init())
   {
@@ -133,25 +111,13 @@ bool CServiceManager::InitStageTwo(const std::string& profilesUserDataFolder)
     return false;
   }
 
-  m_repositoryUpdater = std::make_unique<ADDON::CRepositoryUpdater>(*m_addonMgr);
-
-  m_extsMimeSupportList = std::make_unique<ADDONS::CExtsMimeSupportList>(*m_addonMgr);
-
-  m_vfsAddonCache = std::make_unique<ADDON::CVFSAddonCache>();
-  m_vfsAddonCache->Init();
-
   m_PVRManager = std::make_unique<PVR::CPVRManager>();
 
   m_dataCacheCore = std::make_unique<CDataCacheCore>();
 
-  m_binaryAddonCache = std::make_unique<ADDON::CBinaryAddonCache>();
-  m_binaryAddonCache->Init();
-
   m_favouritesService = std::make_unique<CFavouritesService>(profilesUserDataFolder);
 
-  m_serviceAddons = std::make_unique<ADDON::CServiceAddonManager>(*m_addonMgr);
-
-  m_contextMenuManager = std::make_unique<CContextMenuManager>(*m_addonMgr);
+  m_contextMenuManager = std::make_unique<CContextMenuManager>();
 
   m_gameControllerManager = std::make_unique<GAME::CControllerManager>(*m_addonMgr);
   m_inputManager = std::make_unique<CInputManager>();
@@ -162,13 +128,11 @@ bool CServiceManager::InitStageTwo(const std::string& profilesUserDataFolder)
 
   m_gameRenderManager = std::make_unique<RETRO::CGUIGameRenderManager>();
 
-  m_fileExtensionProvider = std::make_unique<CFileExtensionProvider>(*m_addonMgr);
+  m_fileExtensionProvider = std::make_unique<CFileExtensionProvider>();
 
   m_powerManager = std::make_unique<CPowerManager>();
   m_powerManager->Initialize();
   m_powerManager->SetDefaults();
-
-  m_weatherManager = std::make_unique<CWeatherManager>();
 
   m_mediaManager = std::make_unique<CMediaManager>();
   m_mediaManager->Initialize();
@@ -243,7 +207,6 @@ void CServiceManager::DeinitStageTwo()
   m_WSDiscovery.reset();
 #endif
 
-  m_weatherManager.reset();
   m_powerManager.reset();
   m_fileExtensionProvider.reset();
   m_gameRenderManager.reset();
@@ -251,15 +214,9 @@ void CServiceManager::DeinitStageTwo()
   m_inputManager.reset();
   m_gameControllerManager.reset();
   m_contextMenuManager.reset();
-  m_serviceAddons.reset();
   m_favouritesService.reset();
-  m_binaryAddonCache.reset();
   m_dataCacheCore.reset();
   m_PVRManager.reset();
-  m_extsMimeSupportList.reset();
-  m_vfsAddonCache.reset();
-  m_repositoryUpdater.reset();
-  m_binaryAddonManager.reset();
   m_addonMgr.reset();
   m_databaseManager.reset();
 
@@ -276,11 +233,6 @@ void CServiceManager::DeinitStageOne()
   m_network.reset();
   m_playlistPlayer.reset();
   m_slideShowDelegator.reset();
-#ifdef HAS_PYTHON
-  CScriptInvocationManager::GetInstance().UnregisterLanguageInvocationHandler(m_XBPython.get());
-  m_XBPython.reset();
-#endif
-
   m_Platform->DeinitStageOne();
   m_Platform.reset();
 }
@@ -296,43 +248,6 @@ ADDON::CAddonMgr& CServiceManager::GetAddonMgr()
 {
   return *m_addonMgr;
 }
-
-ADDONS::CExtsMimeSupportList& CServiceManager::GetExtsMimeSupportList()
-{
-  return *m_extsMimeSupportList;
-}
-
-ADDON::CBinaryAddonCache& CServiceManager::GetBinaryAddonCache()
-{
-  return *m_binaryAddonCache;
-}
-
-ADDON::CBinaryAddonManager& CServiceManager::GetBinaryAddonManager()
-{
-  return *m_binaryAddonManager;
-}
-
-ADDON::CVFSAddonCache& CServiceManager::GetVFSAddonCache()
-{
-  return *m_vfsAddonCache;
-}
-
-ADDON::CServiceAddonManager& CServiceManager::GetServiceAddons()
-{
-  return *m_serviceAddons;
-}
-
-ADDON::CRepositoryUpdater& CServiceManager::GetRepositoryUpdater()
-{
-  return *m_repositoryUpdater;
-}
-
-#ifdef HAS_PYTHON
-XBPython& CServiceManager::GetXBPython()
-{
-  return *m_XBPython;
-}
-#endif
 
 #if !defined(TARGET_WINDOWS) && defined(HAS_OPTICAL_DRIVE)
 MEDIA_DETECT::CDetectDVDMedia& CServiceManager::GetDetectDVDMedia()
@@ -409,11 +324,6 @@ CPowerManager& CServiceManager::GetPowerManager()
 CNetworkBase& CServiceManager::GetNetwork()
 {
   return *m_network;
-}
-
-CWeatherManager& CServiceManager::GetWeatherManager()
-{
-  return *m_weatherManager;
 }
 
 CPlayerCoreFactory& CServiceManager::GetPlayerCoreFactory()

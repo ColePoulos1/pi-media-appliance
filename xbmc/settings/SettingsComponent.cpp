@@ -168,10 +168,7 @@ bool CSettingsComponent::InitDirectoriesLinux(bool bPlatformDirectories)
    The following is the directory mapping for Platform Specific Mode:
 
    special://xbmc/          => [read-only] system directory (/usr/share/kodi)
-   special://home/          => [read-write] user's directory that will override special://kodi/ system-wide
-   installations like skins, screensavers, etc.
-   ($HOME/.kodi)
-   NOTE: XBMC will look in both special://xbmc/addons and special://home/addons for addons.
+   special://home/          => [read-write] user's directory ($HOME/.kodi)
    special://masterprofile/ => [read-write] userdata of master profile. It will by default be
    mapped to special://home/userdata ($HOME/.kodi/userdata)
    special://profile/       => [read-write] current profile's userdata directory.
@@ -211,11 +208,6 @@ bool CSettingsComponent::InitDirectoriesLinux(bool bPlatformDirectories)
   else
     strTempPath = userHome + "/temp";
 
-
-  std::string binaddonAltDir;
-  if (getenv("KODI_BINADDON_PATH"))
-    binaddonAltDir = getenv("KODI_BINADDON_PATH");
-
   auto appBinPath = CUtil::GetHomePath(envAppBinHome);
   // overridden by user
   if (getenv(envAppHome))
@@ -246,7 +238,6 @@ bool CSettingsComponent::InitDirectoriesLinux(bool bPlatformDirectories)
   {
     // map our special drives
     CSpecialProtocol::SetXBMCBinPath(appBinPath);
-    CSpecialProtocol::SetXBMCAltBinAddonPath(binaddonAltDir);
     CSpecialProtocol::SetXBMCPath(appPath);
     CSpecialProtocol::SetHomePath(userHome);
     CSpecialProtocol::SetMasterProfilePath(userHome + "/userdata");
@@ -261,7 +252,6 @@ bool CSettingsComponent::InitDirectoriesLinux(bool bPlatformDirectories)
     URIUtils::AddSlashAtEnd(appPath);
 
     CSpecialProtocol::SetXBMCBinPath(appBinPath);
-    CSpecialProtocol::SetXBMCAltBinAddonPath(binaddonAltDir);
     CSpecialProtocol::SetXBMCPath(appPath);
     CSpecialProtocol::SetHomePath(URIUtils::AddFileToFolder(appPath, "portable_data"));
     CSpecialProtocol::SetMasterProfilePath(URIUtils::AddFileToFolder(appPath, "portable_data/userdata"));
@@ -274,7 +264,6 @@ bool CSettingsComponent::InitDirectoriesLinux(bool bPlatformDirectories)
     CSpecialProtocol::SetLogPath(strTempPath);
     CreateUserDirs();
   }
-  CSpecialProtocol::SetXBMCBinAddonPath(appBinPath + "/addons");
 
   return true;
 #else
@@ -290,10 +279,6 @@ bool CSettingsComponent::InitDirectoriesOSX(bool bPlatformDirectories)
     userHome = getenv("HOME");
   else
     userHome = "/root";
-
-  std::string binaddonAltDir;
-  if (getenv("KODI_BINADDON_PATH"))
-    binaddonAltDir = getenv("KODI_BINADDON_PATH");
 
   std::string appPath = CUtil::GetHomePath();
   setenv("KODI_HOME", appPath.c_str(), 0);
@@ -312,7 +297,6 @@ bool CSettingsComponent::InitDirectoriesOSX(bool bPlatformDirectories)
   {
     // map our special drives
     CSpecialProtocol::SetXBMCBinPath(appPath);
-    CSpecialProtocol::SetXBMCAltBinAddonPath(binaddonAltDir);
     CSpecialProtocol::SetXBMCPath(appPath);
 #if defined(TARGET_DARWIN_EMBEDDED)
     std::string appName = CCompileInfo::GetAppName();
@@ -353,7 +337,6 @@ bool CSettingsComponent::InitDirectoriesOSX(bool bPlatformDirectories)
     URIUtils::AddSlashAtEnd(appPath);
 
     CSpecialProtocol::SetXBMCBinPath(appPath);
-    CSpecialProtocol::SetXBMCAltBinAddonPath(binaddonAltDir);
     CSpecialProtocol::SetXBMCPath(appPath);
     CSpecialProtocol::SetHomePath(URIUtils::AddFileToFolder(appPath, "portable_data"));
     CSpecialProtocol::SetMasterProfilePath(URIUtils::AddFileToFolder(appPath, "portable_data/userdata"));
@@ -363,7 +346,6 @@ bool CSettingsComponent::InitDirectoriesOSX(bool bPlatformDirectories)
     CSpecialProtocol::SetLogPath(strTempPath);
     CreateUserDirs();
   }
-  CSpecialProtocol::SetXBMCBinAddonPath(appPath + "/addons");
   return true;
 #else
   return false;
@@ -377,7 +359,6 @@ bool CSettingsComponent::InitDirectoriesWin32(bool bPlatformDirectories)
   CEnvironment::setenv("KODI_HOME", xbmcPath);
   CSpecialProtocol::SetXBMCBinPath(xbmcPath);
   CSpecialProtocol::SetXBMCPath(xbmcPath);
-  CSpecialProtocol::SetXBMCBinAddonPath(xbmcPath + "/addons");
 
   std::string strWin32UserFolder = CWIN32Util::GetProfilePath(bPlatformDirectories);
   CSpecialProtocol::SetLogPath(strWin32UserFolder);
@@ -398,15 +379,12 @@ bool CSettingsComponent::InitDirectoriesWin32(bool bPlatformDirectories)
 void CSettingsComponent::CreateUserDirs() const
 {
   XFILE::CDirectory::Create("special://home/");
-  XFILE::CDirectory::Create("special://home/addons");
-  XFILE::CDirectory::Create("special://home/addons/packages");
-  XFILE::CDirectory::Create("special://home/addons/temp");
   XFILE::CDirectory::Create("special://home/media");
   XFILE::CDirectory::Create("special://home/system");
   XFILE::CDirectory::Create("special://masterprofile/");
   XFILE::CDirectory::Create("special://temp/");
   XFILE::CDirectory::Create("special://logpath");
-  XFILE::CDirectory::Create("special://temp/temp"); // temp directory for python and dllGetTempPathA
+  XFILE::CDirectory::Create("special://temp/temp"); // temp directory for dllGetTempPathA
 
   //Let's clear our archive cache before starting up anything more
   auto archiveCachePath = CSpecialProtocol::TranslatePath("special://temp/archive_cache/");

@@ -326,16 +326,6 @@
       <back>Back</back>
     </remote>
   </NumericInput>
-  <AddonInformation>
-    <remote>
-      <back>Close</back>
-    </remote>
-  </AddonInformation>
-  <AddonSettings>
-    <remote>
-      <back>Close</back>
-    </remote>
-  </AddonSettings>
   <TextViewer>
     <remote>
       <back>Close</back>
@@ -480,14 +470,6 @@
       <nine>number9</nine>
     </remote>
   </PVRChannelGuide>
-  <Addon>
-    <remote>
-      <red>Red</red>
-      <green>Green</green>
-      <yellow>Yellow</yellow>
-      <blue>Blue</blue>
-    </remote>
-  </Addon>
   <PlayerProcessInfo>
     <remote>
       <title>PlayerProcessInfo</title>

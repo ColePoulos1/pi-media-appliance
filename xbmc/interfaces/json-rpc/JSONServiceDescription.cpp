@@ -8,7 +8,6 @@
 
 #include "JSONServiceDescription.h"
 
-#include "AddonsOperations.h"
 #include "ApplicationOperations.h"
 #include "AudioLibrary.h"
 #include "FavouritesOperations.h"
@@ -163,10 +162,6 @@ JsonRpcMethodMap CJSONServiceDescription::m_methodMaps[] = {
   { "VideoLibrary.Clean",                           CVideoLibrary::Clean },
 
 // Addon operations
-  { "Addons.GetAddons",                             CAddonsOperations::GetAddons },
-  { "Addons.GetAddonDetails",                       CAddonsOperations::GetAddonDetails },
-  { "Addons.SetAddonEnabled",                       CAddonsOperations::SetAddonEnabled },
-  { "Addons.ExecuteAddon",                          CAddonsOperations::ExecuteAddon },
 
 // GUI operations
   { "GUI.GetProperties",                            CGUIOperations::GetProperties },

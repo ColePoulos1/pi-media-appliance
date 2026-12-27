@@ -34,6 +34,5 @@ public:
   static std::vector<std::string> GetAvailableAudioBackends();
   static std::vector<std::string> GetAvailableGlInterfaces();
   static std::vector<ADDON::RepoInfo> LoadOfficialRepoInfos();
-  static std::string GetPythonVersion();
   static std::vector<std::string> GetWebserverExtraWhitelist();
 };

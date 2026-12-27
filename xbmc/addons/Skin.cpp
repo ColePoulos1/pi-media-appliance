@@ -12,20 +12,16 @@
 #include "ServiceBroker.h"
 #include "Util.h"
 #include "addons/addoninfo/AddonType.h"
-#include "dialogs/GUIDialogKaiToast.h"
 #include "filesystem/Directory.h"
 #include "filesystem/SpecialProtocol.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "guilib/WindowIDs.h"
-#include "messaging/ApplicationMessenger.h"
-#include "messaging/helpers/DialogHelper.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
 #include "settings/lib/Setting.h"
 #include "settings/lib/SettingDefinitions.h"
-#include "threads/Timer.h"
 #include "utils/FileUtils.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
@@ -36,120 +32,12 @@
 #include <charconv>
 #include <memory>
 
-#define XML_SETTINGS      "settings"
-#define XML_SETTING       "setting"
-#define XML_ATTR_TYPE     "type"
-#define XML_ATTR_NAME     "name"
-#define XML_ATTR_ID       "id"
-
 using namespace XFILE;
-using namespace KODI::MESSAGING;
-using namespace std::chrono_literals;
-
-using KODI::MESSAGING::HELPERS::DialogResponse;
 
 std::shared_ptr<ADDON::CSkinInfo> g_SkinInfo;
 
-namespace
-{
-constexpr auto DELAY = 500ms;
-}
-
 namespace ADDON
 {
-
-class CSkinSettingUpdateHandler : private ITimerCallback
-{
-public:
-  CSkinSettingUpdateHandler(CAddon& addon)
-  : m_addon(addon), m_timer(this) {}
-  ~CSkinSettingUpdateHandler() override = default;
-
-  void OnTimeout() override;
-  void TriggerSave();
-private:
-  CAddon &m_addon;
-  CTimer m_timer;
-};
-
-bool CSkinSetting::Serialize(TiXmlElement* parent) const
-{
-  if (parent == nullptr)
-    return false;
-
-  TiXmlElement setting(XML_SETTING);
-  setting.SetAttribute(XML_ATTR_ID, name.c_str());
-  setting.SetAttribute(XML_ATTR_TYPE, GetType());
-
-  if (!SerializeSetting(&setting))
-    return false;
-
-  parent->InsertEndChild(setting);
-
-  return true;
-}
-
-bool CSkinSetting::Deserialize(const TiXmlElement* element)
-{
-  if (element == nullptr)
-    return false;
-
-  name = XMLUtils::GetAttribute(element, XML_ATTR_ID);
-
-  // backwards compatibility for guisettings.xml
-  if (name.empty())
-    name = XMLUtils::GetAttribute(element, XML_ATTR_NAME);
-
-  return true;
-}
-
-bool CSkinSettingString::Deserialize(const TiXmlElement* element)
-{
-  value.clear();
-
-  if (!CSkinSetting::Deserialize(element))
-    return false;
-
-  if (element->FirstChild() != nullptr)
-    value = element->FirstChild()->Value();
-
-  return true;
-}
-
-bool CSkinSettingString::SerializeSetting(TiXmlElement* element) const
-{
-  if (element == nullptr)
-    return false;
-
-  TiXmlText xmlValue(value);
-  element->InsertEndChild(xmlValue);
-
-  return true;
-}
-
-bool CSkinSettingBool::Deserialize(const TiXmlElement* element)
-{
-  value = false;
-
-  if (!CSkinSetting::Deserialize(element))
-    return false;
-
-  if (element->FirstChild() != nullptr)
-    value = StringUtils::EqualsNoCase(element->FirstChild()->ValueStr(), "true");
-
-  return true;
-}
-
-bool CSkinSettingBool::SerializeSetting(TiXmlElement* element) const
-{
-  if (element == nullptr)
-    return false;
-
-  TiXmlText xmlValue(value ? "true" : "false");
-  element->InsertEndChild(xmlValue);
-
-  return true;
-}
 
 CSkinInfo::CSkinInfo(const AddonInfoPtr& addonInfo,
                      const RESOLUTION_INFO& resolution /* = RESOLUTION_INFO() */)
@@ -158,43 +46,26 @@ CSkinInfo::CSkinInfo(const AddonInfoPtr& addonInfo,
     m_effectsSlowDown(1.f),
     m_debugging(false)
 {
-  m_settingsUpdateHandler = std::make_unique<CSkinSettingUpdateHandler>(*this);
 }
 
 CSkinInfo::CSkinInfo(const AddonInfoPtr& addonInfo) : CAddon(addonInfo, AddonType::SKIN)
 {
-  for (const auto& values : Type(AddonType::SKIN)->GetValues())
-  {
-    if (values.first != "res")
-      continue;
-
-    int width = values.second.GetValue("res@width").asInteger();
-    int height = values.second.GetValue("res@height").asInteger();
-    bool defRes = values.second.GetValue("res@default").asBoolean();
-    std::string folder = values.second.GetValue("res@folder").asString();
-    std::string strAspect = values.second.GetValue("res@aspect").asString();
-    float aspect = 0;
-
-    std::vector<std::string> fracs = StringUtils::Split(strAspect, ':');
-    if (fracs.size() == 2)
-      aspect = (float)(atof(fracs[0].c_str()) / atof(fracs[1].c_str()));
-    if (width > 0 && height > 0)
-    {
-      RESOLUTION_INFO res(width, height, aspect, folder);
-      res.strId = strAspect; // for skin usage, store aspect string in strId
-      if (defRes)
-        m_defaultRes = res;
-      m_resolutions.push_back(res);
-    }
-  }
-
-  m_effectsSlowDown = Type(AddonType::SKIN)->GetValue("@effectslowdown").asFloat();
-  if (m_effectsSlowDown == 0.0f)
-    m_effectsSlowDown = 1.f;
-
-  m_debugging = Type(AddonType::SKIN)->GetValue("@debugging").asBoolean();
-
-  m_settingsUpdateHandler = std::make_unique<CSkinSettingUpdateHandler>(*this);
+  // All layouts share the same XML. Keep the existing display-ratio matching.
+  auto add = [this](int width, int height, float aspect, const char* id) {
+    auto& resolution = m_resolutions.emplace_back(width, height, aspect, "xml");
+    resolution.strId = id;
+  };
+  add(1920, 1440, 4.f / 3, "4:3");
+  add(1920, 1280, 3.f / 2, "3:2");
+  add(1920, 1200, 16.f / 10, "16:10");
+  add(2040, 1080, 17.f / 9, "17:9");
+  add(1920, 1080, 16.f / 9, "16:9");
+  m_defaultRes = m_resolutions.back();
+  add(2560, 1080, 21.f / 9, "21:9");
+  add(2338, 1080, 19.5f / 9, "19.5:9");
+  add(2160, 1080, 18.f / 9, "18:9");
+  m_effectsSlowDown = 1.f;
+  m_debugging = false;
   LoadStartupWindows(addonInfo);
 }
 
@@ -218,9 +89,6 @@ struct closestRes
 
 void CSkinInfo::Start()
 {
-  if (!LoadUserSettings())
-    CLog::Log(LOGWARNING, "CSkinInfo: failed to load skin settings");
-
   if (!m_resolutions.size())
   { // try falling back to whatever resolutions exist in the directory
     CFileItemList items;
@@ -374,37 +242,6 @@ bool CSkinInfo::IsInUse() const
 const INFO::CSkinVariableString* CSkinInfo::CreateSkinVariable(const std::string& name, int context)
 {
   return m_includes.CreateSkinVariable(name, context);
-}
-
-void CSkinInfo::OnPreInstall()
-{
-  bool skinLoaded = g_SkinInfo != nullptr;
-  if (IsInUse() && skinLoaded)
-    CServiceBroker::GetAppMessenger()->SendMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr,
-                                               "UnloadSkin");
-}
-
-void CSkinInfo::OnPostInstall(bool update, bool modal)
-{
-  if (!g_SkinInfo)
-    return;
-
-  if (IsInUse() || (!update && !modal &&
-                    HELPERS::ShowYesNoDialogText(CVariant{Name()}, CVariant{24099}) ==
-                        DialogResponse::CHOICE_YES))
-  {
-    CGUIDialogKaiToast *toast = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogKaiToast>(WINDOW_DIALOG_KAI_TOAST);
-    if (toast)
-    {
-      toast->ResetTimer();
-      toast->Close(true);
-    }
-    if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(CSettings::SETTING_LOOKANDFEEL_SKIN) == ID())
-      CServiceBroker::GetAppMessenger()->PostMsg(TMSG_EXECUTE_BUILT_IN, -1, -1, nullptr,
-                                                 "ReloadSkin");
-    else
-      CServiceBroker::GetSettingsComponent()->GetSettings()->SetString(CSettings::SETTING_LOOKANDFEEL_SKIN, ID());
-  }
 }
 
 void CSkinInfo::Unload()
@@ -664,7 +501,6 @@ void CSkinInfo::SetString(int setting, const std::string &label)
   if (it != m_strings.end())
   {
     it->second->value = label;
-    m_settingsUpdateHandler->TriggerSave();
     return;
   }
 
@@ -687,7 +523,6 @@ int CSkinInfo::TranslateBool(const std::string &setting)
 
   int number = m_bools.size() + m_strings.size();
   m_bools.insert(std::pair<int, CSkinSettingBoolPtr>(number, skinBool));
-  m_settingsUpdateHandler->TriggerSave();
 
   return number;
 }
@@ -708,7 +543,6 @@ void CSkinInfo::SetBool(int setting, bool set)
   if (it != m_bools.end())
   {
     it->second->value = set;
-    m_settingsUpdateHandler->TriggerSave();
     return;
   }
 
@@ -752,7 +586,6 @@ void CSkinInfo::Reset(const std::string &setting)
     if (StringUtils::EqualsNoCase(setting, it.second->name))
     {
       it.second->value.clear();
-      m_settingsUpdateHandler->TriggerSave();
       return;
     }
   }
@@ -763,7 +596,6 @@ void CSkinInfo::Reset(const std::string &setting)
     if (StringUtils::EqualsNoCase(setting, it.second->name))
     {
       it.second->value = false;
-      m_settingsUpdateHandler->TriggerSave();
       return;
     }
   }
@@ -777,137 +609,6 @@ void CSkinInfo::Reset()
 
   for (auto& it : m_strings)
     it.second->value.clear();
-
-  m_settingsUpdateHandler->TriggerSave();
-}
-
-std::set<CSkinSettingPtr> CSkinInfo::ParseSettings(const TiXmlElement* rootElement)
-{
-  std::set<CSkinSettingPtr> settings;
-  if (rootElement == nullptr)
-    return settings;
-
-  const TiXmlElement *settingElement = rootElement->FirstChildElement(XML_SETTING);
-  while (settingElement != nullptr)
-  {
-    CSkinSettingPtr setting = ParseSetting(settingElement);
-    if (setting != nullptr)
-      settings.insert(setting);
-
-    settingElement = settingElement->NextSiblingElement(XML_SETTING);
-  }
-
-  return settings;
-}
-
-CSkinSettingPtr CSkinInfo::ParseSetting(const TiXmlElement* element)
-{
-  if (element == nullptr)
-    return CSkinSettingPtr();
-
-  std::string settingType = XMLUtils::GetAttribute(element, XML_ATTR_TYPE);
-  CSkinSettingPtr setting;
-  if (settingType == "string")
-    setting = CSkinSettingPtr(new CSkinSettingString());
-  else if (settingType == "bool")
-    setting = CSkinSettingPtr(new CSkinSettingBool());
-  else
-    return CSkinSettingPtr();
-
-  if (setting == nullptr)
-    return CSkinSettingPtr();
-
-  if (!setting->Deserialize(element))
-    return CSkinSettingPtr();
-
-  return setting;
-}
-
-bool CSkinInfo::SettingsLoaded(AddonInstanceId id /* = ADDON_SETTINGS_ID */) const
-{
-  if (id != ADDON_SETTINGS_ID)
-    return false;
-
-  return !m_strings.empty() || !m_bools.empty();
-}
-
-bool CSkinInfo::SettingsFromXML(const CXBMCTinyXML& doc,
-                                bool loadDefaults,
-                                AddonInstanceId id /* = ADDON_SETTINGS_ID */)
-{
-  const TiXmlElement *rootElement = doc.RootElement();
-  if (rootElement == nullptr || rootElement->ValueStr().compare(XML_SETTINGS) != 0)
-  {
-    CLog::Log(LOGWARNING, "CSkinInfo: no <settings> tag found");
-    return false;
-  }
-
-  m_settings.clear();
-  m_strings.clear();
-  m_bools.clear();
-
-  int number = 0;
-  std::set<CSkinSettingPtr> settings = ParseSettings(rootElement);
-  for (const auto& setting : settings)
-  {
-    if (setting->GetType() == "string")
-    {
-      m_settings.insert(std::make_pair(setting->name, setting));
-      m_strings.insert(
-          std::make_pair(number++, std::dynamic_pointer_cast<CSkinSettingString>(setting)));
-    }
-    else if (setting->GetType() == "bool")
-    {
-      m_settings.insert(std::make_pair(setting->name, setting));
-      m_bools.insert(
-          std::make_pair(number++, std::dynamic_pointer_cast<CSkinSettingBool>(setting)));
-    }
-    else
-      CLog::Log(LOGWARNING, "CSkinInfo: ignoring setting of unknown type \"{}\"",
-                setting->GetType());
-  }
-
-  return true;
-}
-
-bool CSkinInfo::SettingsToXML(CXBMCTinyXML& doc, AddonInstanceId id /* = ADDON_SETTINGS_ID */) const
-{
-  // add the <skinsettings> tag
-  TiXmlElement rootElement(XML_SETTINGS);
-  TiXmlNode *settingsNode = doc.InsertEndChild(rootElement);
-  if (settingsNode == nullptr)
-  {
-    CLog::Log(LOGWARNING, "CSkinInfo: could not create <settings> tag");
-    return false;
-  }
-
-  TiXmlElement* settingsElement = settingsNode->ToElement();
-  for (const auto& it : m_bools)
-  {
-    if (!it.second->Serialize(settingsElement))
-      CLog::Log(LOGWARNING, "CSkinInfo: failed to save string setting \"{}\"", it.second->name);
-  }
-
-  for (const auto& it : m_strings)
-  {
-    if (!it.second->Serialize(settingsElement))
-      CLog::Log(LOGWARNING, "CSkinInfo: failed to save bool setting \"{}\"", it.second->name);
-  }
-
-  return true;
-}
-
-void CSkinSettingUpdateHandler::OnTimeout()
-{
-  m_addon.SaveSettings();
-}
-
-void CSkinSettingUpdateHandler::TriggerSave()
-{
-  if (m_timer.IsRunning())
-    m_timer.Restart();
-  else
-    m_timer.Start(DELAY);
 }
 
 } /*namespace ADDON*/

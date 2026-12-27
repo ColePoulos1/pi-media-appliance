@@ -1,12 +1,10 @@
-set(SOURCES ControllerInstaller.cpp
-            ControllerSelect.cpp
+set(SOURCES ControllerSelect.cpp
             GUIDialogAxisDetection.cpp
             GUIDialogButtonCapture.cpp
             GUIDialogIgnoreInput.cpp
 )
 
-set(HEADERS ControllerInstaller.h
-            ControllerSelect.h
+set(HEADERS ControllerSelect.h
             GUIDialogAxisDetection.h
             GUIDialogButtonCapture.h
             GUIDialogIgnoreInput.h

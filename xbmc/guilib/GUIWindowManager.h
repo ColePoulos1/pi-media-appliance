@@ -82,7 +82,7 @@ public:
   int GetMessageMask() override;
 
   // OnAction() runs through our active dialogs and windows and sends the message
-  // off to the callbacks (application, python, playlist player) and to the
+  // off to the callbacks (application, playlist player) and to the
   // currently focused window(s).  Returns true only if the message is handled.
   bool OnAction(const CAction &action) const;
 
@@ -216,15 +216,6 @@ public:
    * \return true if the given window is an addon window, otherwise false.
    */
   bool IsAddonWindow(int id) const { return (id >= WINDOW_ADDON_START && id <= WINDOW_ADDON_END); }
-  /*! \brief Checks if the given window is a python window.
-   *
-   * \return true if the given window is a python window, otherwise false.
-   */
-  bool IsPythonWindow(int id) const
-  {
-    return (id >= WINDOW_PYTHON_START && id <= WINDOW_PYTHON_END);
-  }
-
   bool HasVisibleControls();
 
 #ifdef _DEBUG

@@ -58,24 +58,42 @@ def partitions(mbr, length):
 
 def check_packages(paths, test_ssh):
     units = "usr/lib/systemd/system/"
-    addons = "usr/share/kodi/addons/"
+    media = "usr/share/kodi/media/"
     required = {"usr/lib/libshairplay.so", "usr/lib/libcec.so", "usr/lib/libnfs.so", "usr/lib/libsmbclient.so",
-                addons + "metadata.local/addon.xml", addons + "metadata.local/local.xml",
+                "usr/lib/libdbus-1.so", "usr/sbin/connmand", "usr/sbin/seedrng", "usr/bin/kodi-send",
+                media + "english/strings.po", media + "english/langinfo.xml",
+                media + "ui/language/resource.language.en_gb/strings.po",
+                media + "metadata/local.xml", media + "sounds/resources/sounds.xml",
+                media + "sounds/resources/click.wav",
                 units + "avahi-daemon.service", units + "connman.service", units + "iwd.service",
                 units + "udevil-mount@.service", "usr/sbin/smbd", "etc/samba/slideshow.conf",
                 "usr/lib/vfs/fruit.so", "usr/lib/vfs/streams_xattr.so",
                 units + "appliance-slideshow.service"}
+    required.update(media + f"controllers/{device}/resources/{name}"
+                    for device in ("default", "keyboard", "mouse")
+                    for name in ("layout.xml", "language/resource.language.en_gb/strings.po"))
     excluded = {units + "smbd.service", units + "nmbd.service",
                 units + "multi-user.target.wants/appliance-slideshow.service",
                 "usr/sbin/nmbd", "usr/sbin/wsdd2", "usr/sbin/openvpn",
                 "usr/bin/wg", "usr/bin/espeak-ng", "usr/bin/texturecache.py",
                 units + "samba-config.service", "usr/lib/samba/samba-autoshare",
                 "usr/lib/libbluray.so", "usr/lib/libplist-2.0.so",
-                addons + "skin.estuary/xml/Settings.xml", addons + "skin.estuary/xml/SettingsCategory.xml"}
-    excluded.update(addons + name + "/addon.xml" for name in (
-        "peripheral.joystick", "repository.libreelec.tv", "repository.xbmc.org",
-        "webinterface.default", "resource.images.weathericons.default", "service.xbmc.versioncheck",
-        "metadata.themoviedb.org.python", "script.module.pil", "script.module.pycryptodome"))
+                media + "ui/xml/Settings.xml", media + "ui/xml/SettingsCategory.xml",
+                "etc/profile.d/00-addons.conf", "etc/profile.d/99-kodi.conf",
+                "usr/share/kodi/system/addon-manifest.xml", "usr/share/kodi/addons", "usr/lib/kodi/addons",
+                "usr/sbin/service-addon-wrapper", "usr/lib/systemd/system-sleep.serial/10-addon-sleep.sh",
+                "usr/lib/entropy/add-entropy", "usr/bin/kodi-ps3remote", "usr/bin/bcmstat.sh",
+                "usr/sbin/samba-gpupdate", "usr/bin/rpi-eeprom-config", "usr/bin/ukify",
+                "usr/lib/libinput", "usr/lib/bluez/test", "usr/bin/lirc-make-devinput",
+                "usr/lib/libreelec/backup-restore", "usr/lib/libreelec/factory-reset",
+                units + "kodi-waitonnetwork.service", units + "kodi-cleanlogs.service"}
+    excluded.update(path for path in paths if
+                    path.startswith(("usr/bin/python", "usr/lib/python", "usr/lib/libpython",
+                                     "usr/share/kodi/addons/", "usr/lib/kodi/addons/")) or
+                    (path.startswith(media + "ui/media/") and path != media + "ui/media/Textures.xbt") or
+                    path.endswith((".py", ".pyc", ".pyo", "/addon.xml", "/addons.xml")) or
+                    (path.startswith(media) and "/language/resource.language." in path and
+                     "resource.language.en_gb" not in path.split("/")))
     (required if test_ssh else excluded).add("usr/bin/gdb")
     require(not required - paths, f"Missing appliance files: {sorted(required - paths)}")
     require(not excluded & paths, f"Unexpected appliance files: {sorted(excluded & paths)}")
@@ -112,17 +130,23 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
         kodi = content("usr/lib/kodi/kodi.bin")
         require(kodi[:6] == b"\x7fELF\x02\x01" and int.from_bytes(kodi[18:20], "little") == 183
                 and b"/trending/all/day" in kodi, "Missing AArch64 appliance Kodi")
-        addons = "usr/share/kodi/addons/"
-        home = content(addons + "skin.estuary/xml/Home.xml")
+        require(all(marker in kodi for marker in (b"net.connman.Manager", b"GetServices", b"RegisterAgent")),
+                "Missing native ConnMan support")
+        require(b"libpython" not in kodi, "Kodi still references libpython")
+        sender = content("usr/bin/kodi-send")
+        require(sender[:6] == kodi[:6] and sender[18:20] == kodi[18:20], "Missing native Kodi control tool")
+        ui = "usr/share/kodi/media/ui/"
+        home = content(ui + "xml/Home.xml")
         require(b"Window.Property(ApplianceSetupComplete)" in home and
                 b"Window.Property(ApplianceAtHome)" in home, "Missing appliance Home")
-        textures = content(addons + "skin.estuary/media/Textures.xbt")
+        textures = content(ui + "media/Textures.xbt")
         require(b"appliancetorboxqr.png" in textures.lower() and
-                b"ApplianceTorBoxQR.png" in content(addons + "skin.estuary/xml/DialogConfirm.xml"),
+                b"ApplianceTorBoxQR.png" in content(ui + "xml/DialogConfirm.xml"),
                 "Missing packaged TorBox phone-link QR")
-        service = content(addons + "service.libreelec.settings/service.py")
-        require(b"openNetworkWindow" in service and b"window_thread.is_alive()" in service,
-                "Missing appliance first-run network overlay")
+        for unit in ("add-entropy", "add-random-at-shutdown"):
+            require(b"ExecStart=/usr/sbin/seedrng -d /storage/.cache/seedrng" in
+                    content(f"usr/lib/systemd/system/{unit}.service").splitlines(),
+                    "Missing persistent BusyBox random seed handling")
         require(b"Timeservers=time.google.com;time1.google.com;time2.google.com;" in
                 content("usr/share/connman/settings").splitlines(), "Missing default NTP servers")
         require(b"Environment=TIMEZONE=America/Phoenix" in
@@ -134,11 +158,9 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
                 "Pi GUI must default to the display resolution")
         require(content(settings + "appliance-revision").decode().strip() == revision,
                 "Wrong appliance revision in SYSTEM")
-        defaults = content(addons + "service.libreelec.settings/resources/lib/defaults.pyc")
         require(b"appliance-update.conf" in kodi and
-                content(settings + "appliance-update-version").strip() == epoch and
-                b"UPDATE_REQUEST_URL" in defaults and b"/dev/.update_disabled" not in defaults,
-                "Missing appliance updater, wrong release number or competing stock updates")
+                content(settings + "appliance-update-version").strip() == epoch,
+                "Missing appliance updater or wrong release number")
         with subprocess.Popen(["unsquashfs", "-ls", system], stdout=subprocess.PIPE, text=True) as proc:
             paths = {line.strip().removeprefix("squashfs-root/") for line in proc.stdout}
             require(proc.wait() == 0, "Cannot list SYSTEM")
@@ -175,7 +197,7 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
     pending = manifest.with_suffix(".tmp")
     pending.write_text("".join(lines))
     pending.replace(manifest)
-    print("Verified flash and update payloads, board, appliance revision, network overlay and catalog mode.")
+    print("Verified flash and update payloads, board, appliance revision, native networking and catalog mode.")
 
 
 if __name__ == "__main__":

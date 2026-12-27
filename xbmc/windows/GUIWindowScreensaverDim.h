@@ -29,7 +29,5 @@ private:
   void ShowSlide();
   KODI::APPLIANCE::Slideshow m_slides;
   std::optional<KODI::APPLIANCE::ScreensaverLogo> m_logo;
-  float m_dimLevel = 100.0f;
-  float m_newDimLevel = 100.0f;
   bool m_visible = false;
 };

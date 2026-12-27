@@ -32,11 +32,9 @@
 #include "Autorun.h"
 #include "AutorunMediaJob.h"
 #include "GUIUserMessages.h"
-#include "addons/VFSEntry.h"
 #include "dialogs/GUIDialogKaiToast.h"
 #include "dialogs/GUIDialogPlayEject.h"
 #include "messaging/helpers/DialogOKHelper.h"
-#include "settings/AdvancedSettings.h"
 #include "settings/MediaSourceSettings.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
@@ -117,7 +115,6 @@ bool CMediaManager::LoadSources()
       pLocation = pLocation->NextSiblingElement("location");
     }
   }
-  LoadAddonSources();
   return true;
 }
 
@@ -198,22 +195,6 @@ void CMediaManager::GetNetworkLocations(VECSOURCES &locations, bool autolocation
     share.strName = g_localizeStrings.Get(20262);
     locations.push_back(share);
 #endif
-
-    if (CServiceBroker::IsAddonInterfaceUp())
-    {
-      for (const auto& addon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-      {
-        const auto& info = addon->GetProtocolInfo();
-        if (!info.type.empty() && info.supportBrowsing)
-        {
-          share.strPath = info.type + "://";
-          share.strName = g_localizeStrings.GetAddonString(addon->ID(), info.label);
-          if (share.strName.empty())
-            share.strName = g_localizeStrings.Get(info.label);
-          locations.push_back(share);
-        }
-      }
-    }
   }
 }
 
@@ -265,64 +246,6 @@ bool CMediaManager::SetLocationPath(const std::string& oldPath, const std::strin
   }
 
   return false;
-}
-
-void CMediaManager::LoadAddonSources() const
-{
-  if (CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_bVirtualShares)
-  {
-    CMediaSourceSettings::GetInstance().AddShare("video", GetRootAddonTypeSource("video"));
-    CMediaSourceSettings::GetInstance().AddShare("programs", GetRootAddonTypeSource("programs"));
-    CMediaSourceSettings::GetInstance().AddShare("pictures", GetRootAddonTypeSource("pictures"));
-    CMediaSourceSettings::GetInstance().AddShare("music", GetRootAddonTypeSource("music"));
-    CMediaSourceSettings::GetInstance().AddShare("games", GetRootAddonTypeSource("games"));
-  }
-}
-
-CMediaSource CMediaManager::GetRootAddonTypeSource(const std::string& type) const
-{
-  if (type == "programs" || type == "myprograms")
-  {
-    return ComputeRootAddonTypeSource("executable", g_localizeStrings.Get(1043),
-                                      "DefaultAddonProgram.png");
-  }
-  else if (type == "video" || type == "videos")
-  {
-    return ComputeRootAddonTypeSource("video", g_localizeStrings.Get(1037),
-                                      "DefaultAddonVideo.png");
-  }
-  else if (type == "music")
-  {
-    return ComputeRootAddonTypeSource("audio", g_localizeStrings.Get(1038),
-                                      "DefaultAddonMusic.png");
-  }
-  else if (type == "pictures")
-  {
-    return ComputeRootAddonTypeSource("image", g_localizeStrings.Get(1039),
-                                      "DefaultAddonPicture.png");
-  }
-  else if (type == "games")
-  {
-    return ComputeRootAddonTypeSource("game", g_localizeStrings.Get(35049), "DefaultAddonGame.png");
-  }
-  else
-  {
-    CLog::LogF(LOGERROR, "Invalid type {} provided", type);
-    return {};
-  }
-}
-
-CMediaSource CMediaManager::ComputeRootAddonTypeSource(const std::string& type,
-                                                       const std::string& label,
-                                                       const std::string& thumb) const
-{
-  CMediaSource source;
-  source.strPath = "addons://sources/" + type + "/";
-  source.strName = label;
-  source.m_strThumbnailImage = thumb;
-  source.m_iDriveType = CMediaSource::SOURCE_TYPE_VPATH;
-  source.m_ignore = true;
-  return source;
 }
 
 void CMediaManager::AddAutoSource(const CMediaSource &share, bool bAutorun)

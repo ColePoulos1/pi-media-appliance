@@ -26,7 +26,6 @@ namespace KODI
 {
 namespace JOYSTICK
 {
-class IButtonMapper;
 class IDriverHandler;
 class IDriverReceiver;
 class IInputHandler;
@@ -50,7 +49,6 @@ class IMouseDriverHandler;
 
 namespace PERIPHERALS
 {
-class CAddonButtonMapping;
 class CGUIDialogPeripheralSettings;
 class CPeripheralBus;
 class CPeripherals;
@@ -235,7 +233,7 @@ public:
   virtual void UnregisterMouseDriverHandler(KODI::MOUSE::IMouseDriverHandler* handler) {}
 
   // implementation of IInputProvider
-  void RegisterInputHandler(KODI::JOYSTICK::IInputHandler* handler, bool bPromiscuous) override;
+  void RegisterInputHandler(KODI::JOYSTICK::IInputHandler*, bool) override {}
   void UnregisterInputHandler(KODI::JOYSTICK::IInputHandler* handler) override;
 
   // implementation of IKeyboardInputProvider
@@ -249,9 +247,6 @@ public:
                             bool bPromiscuous,
                             bool forceDefaultMap) override;
   void UnregisterMouseHandler(KODI::MOUSE::IMouseInputHandler* handler) override;
-
-  virtual void RegisterJoystickButtonMapper(KODI::JOYSTICK::IButtonMapper* mapper);
-  virtual void UnregisterJoystickButtonMapper(KODI::JOYSTICK::IButtonMapper* mapper);
 
   virtual KODI::JOYSTICK::IDriverReceiver* GetDriverReceiver() { return nullptr; }
 
@@ -312,14 +307,11 @@ protected:
   std::map<std::string, PeripheralDeviceSetting> m_settings;
   std::set<std::string> m_changedSettings;
   CPeripheralBus* m_bus;
-  std::map<KODI::JOYSTICK::IInputHandler*, std::unique_ptr<KODI::JOYSTICK::IDriverHandler>>
-      m_inputHandlers;
   std::map<KODI::KEYBOARD::IKeyboardInputHandler*,
            std::unique_ptr<KODI::KEYBOARD::IKeyboardDriverHandler>>
       m_keyboardHandlers;
   std::map<KODI::MOUSE::IMouseInputHandler*, std::unique_ptr<KODI::MOUSE::IMouseDriverHandler>>
       m_mouseHandlers;
-  std::map<KODI::JOYSTICK::IButtonMapper*, std::unique_ptr<CAddonButtonMapping>> m_buttonMappers;
   KODI::GAME::ControllerPtr m_controllerProfile;
 };
 } // namespace PERIPHERALS

@@ -37,7 +37,6 @@ enum PeripheralBusType
   PERIPHERAL_BUS_USB,
   PERIPHERAL_BUS_PCI,
   PERIPHERAL_BUS_CEC,
-  PERIPHERAL_BUS_ADDON,
 #ifdef TARGET_ANDROID
   PERIPHERAL_BUS_ANDROID,
 #endif
@@ -84,10 +83,6 @@ enum PeripheralType
 class CPeripheral;
 using PeripheralPtr = std::shared_ptr<CPeripheral>;
 using PeripheralVector = std::vector<PeripheralPtr>;
-
-class CPeripheralAddon;
-using PeripheralAddonPtr = std::shared_ptr<CPeripheralAddon>;
-using PeripheralAddonVector = std::vector<PeripheralAddonPtr>;
 
 class CEventPollHandle;
 using EventPollHandlePtr = std::unique_ptr<CEventPollHandle>;
@@ -192,8 +187,6 @@ public:
         return "pci";
       case PERIPHERAL_BUS_CEC:
         return "cec";
-      case PERIPHERAL_BUS_ADDON:
-        return "addon";
 #ifdef TARGET_ANDROID
       case PERIPHERAL_BUS_ANDROID:
         return "android";
@@ -220,8 +213,6 @@ public:
       return PERIPHERAL_BUS_PCI;
     else if (strTypeLowerCase == "cec")
       return PERIPHERAL_BUS_CEC;
-    else if (strTypeLowerCase == "addon")
-      return PERIPHERAL_BUS_ADDON;
 #ifdef TARGET_ANDROID
     else if (strTypeLowerCase == "android")
       return PERIPHERAL_BUS_ANDROID;

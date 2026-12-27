@@ -1,5 +1,4 @@
-set(SOURCES DialogGameAdvancedSettings.cpp
-            DialogGameOSD.cpp
+set(SOURCES DialogGameOSD.cpp
             DialogGameOSDHelp.cpp
             DialogGameSaves.cpp
             DialogGameStretchMode.cpp
@@ -10,8 +9,7 @@ set(SOURCES DialogGameAdvancedSettings.cpp
             DialogInGameSaves.cpp
 )
 
-set(HEADERS DialogGameAdvancedSettings.h
-            DialogGameOSD.h
+set(HEADERS DialogGameOSD.h
             DialogGameOSDHelp.h
             DialogGameSaves.h
             DialogGameStretchMode.h

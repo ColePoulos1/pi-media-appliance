@@ -1,7 +1,6 @@
 set(SOURCES ApplianceTrailerButton.cpp
             GUIDialogAudioSettings.cpp
             GUIDialogFullScreenInfo.cpp
-            GUIDialogSubtitles.cpp
             GUIDialogSubtitleSettings.cpp
             GUIDialogTeletext.cpp
             GUIDialogVideoBookmarks.cpp
@@ -15,7 +14,6 @@ set(SOURCES ApplianceTrailerButton.cpp
 set(HEADERS ApplianceTrailerButton.h
             GUIDialogAudioSettings.h
             GUIDialogFullScreenInfo.h
-            GUIDialogSubtitles.h
             GUIDialogSubtitleSettings.h
             GUIDialogTeletext.h
             GUIDialogVideoBookmarks.h

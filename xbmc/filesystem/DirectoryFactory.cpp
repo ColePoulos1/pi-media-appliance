@@ -20,7 +20,6 @@
 #include "FavouritesDirectory.h"
 #include "LibraryDirectory.h"
 #include "EventsDirectory.h"
-#include "AddonsDirectory.h"
 #include "SourcesDirectory.h"
 #include "FTPDirectory.h"
 #include "HTTPDirectory.h"
@@ -47,7 +46,6 @@
 #endif
 #endif
 #include "CDDADirectory.h"
-#include "PluginDirectory.h"
 #if defined(HAS_ISO9660PP)
 #include "ISO9660Directory.h"
 #endif
@@ -81,11 +79,6 @@
 #include "platform/android/filesystem/AndroidAppDirectory.h"
 #endif
 #include "ResourceDirectory.h"
-#include "ServiceBroker.h"
-#include "addons/VFSEntry.h"
-#include "utils/StringUtils.h"
-
-using namespace ADDON;
 
 using namespace XFILE;
 
@@ -123,17 +116,6 @@ IDirectory* CDirectoryFactory::Create(const CURL& url)
   if (pDir)
     return pDir;
 
-  if (!url.GetProtocol().empty() && CServiceBroker::IsAddonInterfaceUp())
-  {
-    for (const auto& vfsAddon : CServiceBroker::GetVFSAddonCache().GetAddonInstances())
-    {
-      auto prots = StringUtils::Split(vfsAddon->GetProtocols(), "|");
-
-      if (vfsAddon->HasDirectories() && std::find(prots.begin(), prots.end(), url.GetProtocol()) != prots.end())
-        return new CVFSEntryIDirectoryWrapper(vfsAddon);
-    }
-  }
-
 #ifdef TARGET_POSIX
   if (url.GetProtocol().empty() || url.IsProtocol("file"))
   {
@@ -150,7 +132,6 @@ IDirectory* CDirectoryFactory::Create(const CURL& url)
 #endif
   if (url.IsProtocol("special")) return new CSpecialProtocolDirectory();
   if (url.IsProtocol("sources")) return new CSourcesDirectory();
-  if (url.IsProtocol("addons")) return new CAddonsDirectory();
 #if defined(HAS_OPTICAL_DRIVE)
   if (url.IsProtocol("cdda")) return new CCDDADirectory();
 #endif
@@ -160,7 +141,6 @@ IDirectory* CDirectoryFactory::Create(const CURL& url)
 #if defined(HAS_UDFREAD)
   if (url.IsProtocol("udf")) return new CUDFDirectory();
 #endif
-  if (url.IsProtocol("plugin")) return new CPluginDirectory();
 #if defined(TARGET_ANDROID)
   if (url.IsProtocol("apk")) return new CAPKDirectory();
 #endif

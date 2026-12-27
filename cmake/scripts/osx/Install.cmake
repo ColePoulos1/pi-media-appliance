@@ -6,21 +6,6 @@ configure_file(${CMAKE_SOURCE_DIR}/xbmc/platform/darwin/osx/Info.plist.in
                ${CMAKE_BINARY_DIR}/xbmc/platform/darwin/osx/Info.plist @ONLY)
 execute_process(COMMAND perl -p -i -e "s/r####/${APP_SCMID}/" ${CMAKE_BINARY_DIR}/xbmc/platform/darwin/osx/Info.plist)
 
-# Create xcode target that allows to build binary-addons.
-if(CMAKE_GENERATOR MATCHES "Xcode")
-  if(ADDONS_TO_BUILD)
-    set(_addons "ADDONS=${ADDONS_TO_BUILD}")
-  endif()
-  add_custom_target(binary-addons
-    COMMAND make -C ${CMAKE_SOURCE_DIR}/tools/depends/target/binary-addons clean
-    COMMAND make -C ${CMAKE_SOURCE_DIR}/tools/depends/target/binary-addons VERBOSE=1 V=99
-          INSTALL_PREFIX="${CMAKE_BINARY_DIR}/addons" CROSS_COMPILING=yes ${_addons})
-  if(ENABLE_XCODE_ADDONBUILD)
-    add_dependencies(${APP_NAME_LC} binary-addons)
-  endif()
-  unset(_addons)
-endif()
-
 add_custom_command(TARGET ${APP_NAME_LC} POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/DllPaths_generated.h
                                      ${CMAKE_BINARY_DIR}/xbmc/DllPaths_generated.h
@@ -36,7 +21,6 @@ add_custom_command(TARGET ${APP_NAME_LC} POST_BUILD
             "APP_NAME=${APP_NAME}"
             "FULL_PRODUCT_NAME=${APP_NAME}.app"
             "SRCROOT=${CMAKE_BINARY_DIR}"
-            "PYTHON_VERSION=${PYTHON_VERSION}"
             ${CMAKE_SOURCE_DIR}/tools/darwin/Support/copyframeworks-osx.command)
 
 configure_file(${CMAKE_SOURCE_DIR}/tools/darwin/packaging/osx/mkdmg-osx.sh.in

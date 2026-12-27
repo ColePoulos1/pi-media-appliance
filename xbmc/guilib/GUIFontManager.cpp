@@ -12,7 +12,6 @@
 #include "GUIFontTTF.h"
 #include "GUIWindowManager.h"
 #include "addons/AddonManager.h"
-#include "addons/FontResource.h"
 #include "addons/Skin.h"
 #include "addons/addoninfo/AddonType.h"
 #include "filesystem/SpecialProtocol.h"
@@ -176,18 +175,8 @@ CGUIFont* GUIFontManager::LoadTTF(const std::string& strFontName,
 
   // Check if the file exists, otherwise try loading it from the global media dir
   std::string file = URIUtils::GetFileName(strFilename);
-  if (!CheckFont(strPath, "special://home/media/Fonts", file) &&
-      !CheckFont(strPath, "special://xbmc/media/Fonts", file))
-  {
-    VECADDONS addons;
-    CServiceBroker::GetAddonMgr().GetAddons(addons, AddonType::RESOURCE_FONT);
-    for (auto& it : addons)
-    {
-      std::shared_ptr<CFontResource> font(std::static_pointer_cast<CFontResource>(it));
-      if (font->GetFont(file, strPath))
-        break;
-    }
-  }
+  if (!CheckFont(strPath, "special://home/media/Fonts", file))
+    CheckFont(strPath, "special://xbmc/media/Fonts", file);
 
   // check if we already have this font file loaded (font object could differ only by color or style)
   const std::string fontIdent =

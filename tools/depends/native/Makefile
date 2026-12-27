@@ -28,7 +28,6 @@ NATIVE= \
   perlmodule-parseyapp \
   pkg-config \
   python3 \
-  swig \
   TexturePacker \
   zlib
 
@@ -85,7 +84,6 @@ openssl: zlib
 pcre2: cmake
 pugixml: cmake
 python3: $(EXPAT) $(LIBFFI) pkg-config zlib openssl autoconf-archive
-swig: bison cmake pcre2
 tar: xz automake
 TexturePacker: cmake libpng liblzo2 giflib libjpeg-turbo
 wayland-scanner: expat ninja pkg-config

@@ -208,7 +208,6 @@ public:
   bool IsPlayList() const;
   bool IsSmartPlayList() const;
   bool IsLibraryFolder() const;
-  bool IsPythonScript() const;
   bool IsPlugin() const;
   bool IsScript() const;
   bool IsAddonsPath() const;

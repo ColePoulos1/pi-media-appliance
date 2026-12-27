@@ -19,7 +19,6 @@
 #include "filesystem/CurlFile.h"
 #include "filesystem/Directory.h"
 #include "filesystem/File.h"
-#include "filesystem/PluginDirectory.h"
 #include "guilib/LocalizeStrings.h"
 #include "music/Album.h"
 #include "music/Artist.h"
@@ -28,9 +27,7 @@
 #include "music/infoscanner/MusicArtistInfo.h"
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
-#include "settings/SettingsValueFlatJsonSerializer.h"
 #include "utils/CharsetConverter.h"
-#include "utils/JSONVariantWriter.h"
 #include "utils/ScraperParser.h"
 #include "utils/ScraperUrl.h"
 #include "utils/StringUtils.h"
@@ -152,8 +149,6 @@ CScraper::CScraper(const AddonInfoPtr& addonInfo, AddonType addonType)
     default:
       break;
   }
-
-  m_isPython = URIUtils::GetExtension(addonInfo->Type(addonType)->LibPath()) == ".py";
 }
 
 bool CScraper::Supports(const CONTENT_TYPE &content) const
@@ -329,24 +324,9 @@ std::string CScraper::InternalRun(const std::string &function,
   return m_parser.Parse(function, this);
 }
 
-std::string CScraper::GetPathSettingsAsJSON()
-{
-  static const std::string EmptyPathSettings = "{}";
-
-  if (!LoadSettings(false, true))
-    return EmptyPathSettings;
-
-  CSettingsValueFlatJsonSerializer jsonSerializer;
-  auto json = jsonSerializer.SerializeValues(GetSettings()->GetSettingsManager());
-  if (json.empty())
-    return EmptyPathSettings;
-
-  return json;
-}
-
 bool CScraper::Load()
 {
-  if (m_fLoaded || m_isPython)
+  if (m_fLoaded)
     return true;
 
   bool result = m_parser.Load(LibPath());
@@ -413,7 +393,7 @@ bool CScraper::IsNoop()
   if (!Load())
     throw CScraperError();
 
-  return !m_isPython && m_parser.IsNoop();
+  return m_parser.IsNoop();
 }
 
 // pass in contents of .nfo file; returns URL (possibly empty if none found)
@@ -424,28 +404,6 @@ CScraperUrl CScraper::NfoUrl(const std::string &sNfoContent)
 
   if (IsNoop())
     return scurlRet;
-
-  if (m_isPython)
-  {
-    std::stringstream str;
-    str << "plugin://" << ID() << "?action=NfoUrl&nfo=" << CURL::Encode(sNfoContent)
-        << "&pathSettings=" << CURL::Encode(GetPathSettingsAsJSON());
-
-    CFileItemList items;
-    if (!XFILE::CDirectory::GetDirectory(str.str(), items, "", DIR_FLAG_DEFAULTS))
-      return scurlRet;
-
-    if (items.Size() == 0)
-      return scurlRet;
-    if (items.Size() > 1)
-      CLog::Log(LOGWARNING, "{}: scraper returned multiple results; using first", __FUNCTION__);
-
-    CScraperUrl::SUrlEntry surl;
-    surl.m_type = CScraperUrl::UrlType::General;
-    surl.m_url = items[0]->GetDynPath();
-    scurlRet.AppendUrl(surl);
-    return scurlRet;
-  }
 
   // scraper function takes contents of .nfo file, returns XML (see below)
   std::vector<std::string> vcsIn;
@@ -508,20 +466,6 @@ CScraperUrl CScraper::NfoUrl(const std::string &sNfoContent)
 CScraperUrl CScraper::ResolveIDToUrl(const std::string &externalID)
 {
   CScraperUrl scurlRet;
-
-  if (m_isPython)
-  {
-    std::stringstream str;
-    str << "plugin://" << ID() << "?action=resolveid&key=" << CURL::Encode(externalID)
-        << "&pathSettings=" << CURL::Encode(GetPathSettingsAsJSON());
-
-    CFileItem item("resolve me", false);
-
-    if (XFILE::CPluginDirectory::GetPluginResult(str.str(), item, false))
-      scurlRet.ParseFromData(item.GetDynPath());
-
-    return scurlRet;
-  }
 
   // scraper function takes an external ID, returns XML (see below)
   std::vector<std::string> vcsIn;
@@ -586,322 +530,6 @@ static bool RelevanceSortFunction(const CScraperUrl &left, const CScraperUrl &ri
   return left.GetRelevance() > right.GetRelevance();
 }
 
-template<class T>
-static T FromFileItem(const CFileItem &item);
-
-template<>
-CScraperUrl FromFileItem<CScraperUrl>(const CFileItem &item)
-{
-  CScraperUrl url;
-
-  url.SetTitle(item.GetLabel());
-  if (item.HasProperty("relevance"))
-    url.SetRelevance(item.GetProperty("relevance").asDouble());
-  CScraperUrl::SUrlEntry surl;
-  surl.m_type = CScraperUrl::UrlType::General;
-  surl.m_url = item.GetDynPath();
-  url.AppendUrl(surl);
-
-  return url;
-}
-
-template<>
-CMusicAlbumInfo FromFileItem<CMusicAlbumInfo>(const CFileItem &item)
-{
-  CMusicAlbumInfo info;
-  const std::string& sTitle = item.GetLabel();
-  std::string sArtist = item.GetProperty("album.artist").asString();
-  std::string sAlbumName;
-  if (!sArtist.empty())
-    sAlbumName = StringUtils::Format("{} - {}", sArtist, sTitle);
-  else
-    sAlbumName = sTitle;
-
-  CScraperUrl url;
-  url.AppendUrl(CScraperUrl::SUrlEntry(item.GetDynPath()));
-
-  info = CMusicAlbumInfo(sTitle, sArtist, sAlbumName, url);
-  if (item.HasProperty("relevance"))
-    info.SetRelevance(item.GetProperty("relevance").asFloat());
-
-  if (item.HasProperty("album.releasestatus"))
-    info.GetAlbum().strReleaseStatus = item.GetProperty("album.releasestatus").asString();
-  if (item.HasProperty("album.type"))
-    info.GetAlbum().strType = item.GetProperty("album.type").asString();
-  if (item.HasProperty("album.year"))
-    info.GetAlbum().strReleaseDate = item.GetProperty("album.year").asString();
-  if (item.HasProperty("album.label"))
-    info.GetAlbum().strLabel = item.GetProperty("album.label").asString();
-  info.GetAlbum().art = item.GetArt();
-
-  return info;
-}
-
-template<>
-CMusicArtistInfo FromFileItem<CMusicArtistInfo>(const CFileItem &item)
-{
-  CMusicArtistInfo info;
-  const std::string& sTitle = item.GetLabel();
-
-  CScraperUrl url;
-  url.AppendUrl(CScraperUrl::SUrlEntry(item.GetDynPath()));
-
-  info = CMusicArtistInfo(sTitle, url);
-  if (item.HasProperty("artist.genre"))
-    info.GetArtist().genre = StringUtils::Split(item.GetProperty("artist.genre").asString(),
-                                                CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_musicItemSeparator);
-  if (item.HasProperty("artist.disambiguation"))
-    info.GetArtist().strDisambiguation = item.GetProperty("artist.disambiguation").asString();
-  if (item.HasProperty("artist.type"))
-    info.GetArtist().strType = item.GetProperty("artist.type").asString();
-  if (item.HasProperty("artist.gender"))
-    info.GetArtist().strGender = item.GetProperty("artist.gender").asString();
-  if (item.HasProperty("artist.born"))
-    info.GetArtist().strBorn = item.GetProperty("artist.born").asString();
-
-  return info;
-}
-
-template<class T>
-static std::vector<T> PythonFind(const std::string &ID,
-                                 const std::map<std::string, std::string> &additionals)
-{
-  std::vector<T> result;
-  CFileItemList items;
-  std::stringstream str;
-  str << "plugin://" << ID << "?action=find";
-  for (const auto &it : additionals)
-    str << "&" << it.first << "=" << CURL::Encode(it.second);
-
-  if (XFILE::CDirectory::GetDirectory(str.str(), items, "", DIR_FLAG_DEFAULTS))
-  {
-    for (const auto& it : items)
-      result.emplace_back(std::move(FromFileItem<T>(*it)));
-  }
-
-  return result;
-}
-
-static std::string FromString(const CFileItem &item, const std::string &key)
-{
-  return item.GetProperty(key).asString();
-}
-
-static std::vector<std::string> FromArray(const CFileItem &item, const std::string &key, int sep)
-{
-  return StringUtils::Split(item.GetProperty(key).asString(),
-                            sep ? CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_videoItemSeparator
-                                : CServiceBroker::GetSettingsComponent()->GetAdvancedSettings()->m_musicItemSeparator);
-}
-
-static void ParseThumbs(CScraperUrl &scurl,
-                        const CFileItem &item,
-                        int nThumbs,
-                        const std::string &tag)
-{
-  for (int i = 0; i < nThumbs; ++i)
-  {
-    std::stringstream prefix;
-    prefix << tag << i + 1;
-    std::string url = FromString(item, prefix.str() + ".url");
-    std::string aspect = FromString(item, prefix.str() + ".aspect");
-    std::string preview = FromString(item, prefix.str() + ".preview");
-    scurl.AddParsedUrl(url, aspect, preview);
-  }
-}
-
-static std::string ParseFanart(const CFileItem &item, int nFanart, const std::string &tag)
-{
-  std::string result;
-  TiXmlElement fanart("fanart");
-  for (int i = 0; i < nFanart; ++i)
-  {
-    std::stringstream prefix;
-    prefix << tag << i + 1;
-    std::string url = FromString(item, prefix.str() + ".url");
-    std::string preview = FromString(item, prefix.str() + ".preview");
-    TiXmlElement thumb("thumb");
-    thumb.SetAttribute("preview", preview);
-    TiXmlText text(url);
-    thumb.InsertEndChild(text);
-    fanart.InsertEndChild(thumb);
-  }
-  result << fanart;
-
-  return result;
-}
-
-template<class T>
-static bool DetailsFromFileItem(const CFileItem&, T&);
-
-template<>
-bool DetailsFromFileItem<CAlbum>(const CFileItem& item, CAlbum& album)
-{
-  album.strAlbum = item.GetLabel();
-  album.strMusicBrainzAlbumID = FromString(item, "album.musicbrainzid");
-  album.strReleaseGroupMBID = FromString(item, "album.releasegroupid");
-
-  int nArtists = item.GetProperty("album.artists").asInteger32();
-  album.artistCredits.reserve(nArtists);
-  for (int i = 0; i < nArtists; ++i)
-  {
-    std::stringstream prefix;
-    prefix << "album.artist" << i + 1;
-    CArtistCredit artistCredit;
-    artistCredit.SetArtist(FromString(item, prefix.str() + ".name"));
-    artistCredit.SetMusicBrainzArtistID(FromString(item, prefix.str() + ".musicbrainzid"));
-    album.artistCredits.push_back(artistCredit);
-  }
-
-  album.strArtistDesc = FromString(item, "album.artist_description");
-  album.genre = FromArray(item, "album.genre", 0);
-  album.styles = FromArray(item, "album.styles", 0);
-  album.moods = FromArray(item, "album.moods", 0);
-  album.themes = FromArray(item, "album.themes", 0);
-  album.bCompilation = item.GetProperty("album.compilation").asBoolean();
-  album.strReview = FromString(item, "album.review");
-  album.strReleaseDate = FromString(item, "album.releasedate");
-  if (album.strReleaseDate.empty())
-    album.strReleaseDate = FromString(item, "album.year");
-  album.strOrigReleaseDate = FromString(item, "album.originaldate");
-  album.strLabel = FromString(item, "album.label");
-  album.strType = FromString(item, "album.type");
-  album.strReleaseStatus = FromString(item, "album.releasestatus");
-  album.fRating = item.GetProperty("album.rating").asFloat();
-  album.iUserrating = item.GetProperty("album.user_rating").asInteger32();
-  album.iVotes = item.GetProperty("album.votes").asInteger32();
-  
-  /* Scrapers fetch a list of possible art but do not set the current images used because art
-     selection depends on other preferences so is handled by CMusicInfoScanner
-     album.art = item.GetArt();
-  */
-
-  int nThumbs = item.GetProperty("album.thumbs").asInteger32();
-  ParseThumbs(album.thumbURL, item, nThumbs, "album.thumb");
-  return true;
-}
-
-template<>
-bool DetailsFromFileItem<CArtist>(const CFileItem& item, CArtist& artist)
-{
-  artist.strArtist = item.GetLabel();
-  artist.strMusicBrainzArtistID = FromString(item, "artist.musicbrainzid");
-  artist.strDisambiguation = FromString(item, "artist.disambiguation");
-  artist.strType = FromString(item, "artist.type");
-  artist.strGender = FromString(item, "artist.gender");
-  artist.genre = FromArray(item, "artist.genre", 0);
-  artist.styles = FromArray(item, "artist.styles", 0);
-  artist.moods = FromArray(item, "artist.moods", 0);
-  artist.yearsActive = FromArray(item, "artist.years_active", 0);
-  artist.instruments = FromArray(item, "artist.instruments", 0);
-  artist.strBorn = FromString(item, "artist.born");
-  artist.strFormed = FromString(item, "artist.formed");
-  artist.strBiography = FromString(item, "artist.biography");
-  artist.strDied = FromString(item, "artist.died");
-  artist.strDisbanded = FromString(item, "artist.disbanded");
-
-  /* Scrapers fetch a list of possible art but do not set the current images used because art
-     selection depends on other preferences so is handled by CMusicInfoScanner
-     artist.art = item.GetArt();
-  */
-
-  int nAlbums = item.GetProperty("artist.albums").asInteger32();
-  artist.discography.reserve(nAlbums);
-  for (int i = 0; i < nAlbums; ++i)
-  {
-    std::stringstream prefix;
-    prefix << "artist.album" << i + 1;
-    CDiscoAlbum discoAlbum;
-    discoAlbum.strAlbum = FromString(item, prefix.str() + ".title");
-    discoAlbum.strYear = FromString(item, prefix.str() + ".year");
-    discoAlbum.strReleaseGroupMBID = FromString(item, prefix.str() + ".musicbrainzreleasegroupid");
-    artist.discography.emplace_back(discoAlbum);
-  }
-
-  const int numvideolinks = item.GetProperty("artist.videolinks").asInteger32();
-  if (numvideolinks > 0)
-  {
-    artist.videolinks.reserve(numvideolinks);
-    for (int i = 1; i <= numvideolinks; ++i)
-    {
-      std::stringstream prefix;
-      prefix << "artist.videolink" << i;
-      ArtistVideoLinks videoLink;
-      videoLink.title = FromString(item, prefix.str() + ".title");
-      videoLink.mbTrackID = FromString(item, prefix.str() + ".mbtrackid");
-      videoLink.videoURL = FromString(item, prefix.str() + ".url");
-      videoLink.thumbURL = FromString(item, prefix.str() + ".thumb");
-      artist.videolinks.emplace_back(std::move(videoLink));
-    }
-  }
-
-  int nThumbs = item.GetProperty("artist.thumbs").asInteger32();
-  ParseThumbs(artist.thumbURL, item, nThumbs, "artist.thumb");
-
-  // Support deprecated fanarts property, add to artist.thumbURL
-  int nFanart = item.GetProperty("artist.fanarts").asInteger32();
-  if (nFanart > 0)
-  {
-    CFanart fanart;
-    fanart.m_xml = ParseFanart(item, nFanart, "artist.fanart");
-    fanart.Unpack();
-    for (unsigned int i = 0; i < fanart.GetNumFanarts(); i++)
-      artist.thumbURL.AddParsedUrl(fanart.GetImageURL(i), "fanart", fanart.GetPreviewURL(i));
-  }
-  return true;
-}
-
-template<>
-bool DetailsFromFileItem<CVideoInfoTag>(const CFileItem& item, CVideoInfoTag& tag)
-{
-  if (item.HasVideoInfoTag())
-  {
-    tag = *item.GetVideoInfoTag();
-    return true;
-  }
-  return false;
-}
-
-template<class T>
-static bool PythonDetails(const std::string& ID,
-                          const std::string& key,
-                          const std::string& url,
-                          const std::string& action,
-                          const std::string& pathSettings,
-                          const std::unordered_map<std::string, std::string>& uniqueIDs,
-                          T& result)
-{
-  CVariant ids;
-  for (const auto& [identifierType, identifier] : uniqueIDs)
-    ids[identifierType] = identifier;
-  std::string uids;
-  CJSONVariantWriter::Write(ids, uids, true);
-  std::stringstream str;
-  str << "plugin://" << ID << "?action=" << action << "&" << key << "=" << CURL::Encode(url);
-  str << "&pathSettings=" << CURL::Encode(pathSettings);
-  if (!uniqueIDs.empty())
-    str << "&uniqueIDs=" << CURL::Encode(uids);
-
-  CFileItem item(url, false);
-
-  if (!XFILE::CPluginDirectory::GetPluginResult(str.str(), item, false))
-    return false;
-
-  return DetailsFromFileItem(item, result);
-}
-
-template<class T>
-static bool PythonDetails(const std::string& ID,
-                          const std::string& key,
-                          const std::string& url,
-                          const std::string& action,
-                          const std::string& pathSettings,
-                          T& result)
-{
-  const std::unordered_map<std::string, std::string> ids;
-  return PythonDetails(ID, key, url, action, pathSettings, ids, result);
-}
-
 // fetch list of matching movies sorted by relevance (may be empty);
 // throws CScraperError on error; first called with fFirst set, then unset if first try fails
 std::vector<CScraperUrl> CScraper::FindMovie(XFILE::CCurlFile &fcurl,
@@ -933,15 +561,6 @@ std::vector<CScraperUrl> CScraper::FindMovie(XFILE::CCurlFile &fcurl,
 
   if (!fFirst)
     StringUtils::Replace(sTitle, '-', ' ');
-
-  if (m_isPython)
-  {
-    std::map<std::string, std::string> additionals{{"title", sTitle}};
-    if (!sYear.empty())
-      additionals.insert({"year", sYear});
-    additionals.emplace("pathSettings", GetPathSettingsAsJSON());
-    return PythonFind<CScraperUrl>(ID(), additionals);
-  }
 
   std::vector<std::string> vcsIn(1);
   g_charsetConverter.utf8To(SearchStringEncoding(), sTitle, vcsIn[0]);
@@ -1074,10 +693,6 @@ std::vector<CMusicAlbumInfo> CScraper::FindAlbum(CCurlFile &fcurl,
   if (IsNoop())
     return vcali;
 
-  if (m_isPython)
-    return PythonFind<CMusicAlbumInfo>(ID(),
-      {{"title", sAlbum}, {"artist", sArtist}, {"pathSettings", GetPathSettingsAsJSON()}});
-
   // scraper function is given the album and artist as parameters and
   // returns an XML <url> element parseable by CScraperUrl
   std::vector<std::string> extras(2);
@@ -1175,10 +790,6 @@ std::vector<CMusicArtistInfo> CScraper::FindArtist(CCurlFile &fcurl, const std::
   if (IsNoop())
     return vcari;
 
-  if (m_isPython)
-    return PythonFind<CMusicArtistInfo>(ID(),
-      {{"artist", sArtist}, {"pathSettings", GetPathSettingsAsJSON()}});
-
   // scraper function is given the artist as parameter and
   // returns an XML <url> element parseable by CScraperUrl
   std::vector<std::string> extras(1);
@@ -1262,36 +873,6 @@ EPISODELIST CScraper::GetEpisodeList(XFILE::CCurlFile &fcurl, const CScraperUrl 
             __FUNCTION__, scurl.GetFirstThumbUrl(), Name(), Path(),
             ADDON::TranslateContent(Content()), Version().asString());
 
-  if (m_isPython)
-  {
-    std::stringstream str;
-    str << "plugin://" << ID()
-        << "?action=getepisodelist&url=" << CURL::Encode(scurl.GetFirstThumbUrl())
-        << "&pathSettings=" << CURL::Encode(GetPathSettingsAsJSON());
-
-    CFileItemList items;
-    if (!XFILE::CDirectory::GetDirectory(str.str(), items, "", DIR_FLAG_DEFAULTS))
-      return vcep;
-
-    for (int i = 0; i < items.Size(); ++i)
-    {
-      EPISODE ep;
-      const auto& tag = *items[i]->GetVideoInfoTag();
-      ep.strTitle = tag.m_strTitle;
-      ep.iSeason = tag.m_iSeason;
-      ep.iEpisode = tag.m_iEpisode;
-      ep.cDate = tag.m_firstAired;
-      ep.iSubepisode = items[i]->GetProperty("video.sub_episode").asInteger();
-      CScraperUrl::SUrlEntry surl;
-      surl.m_type = CScraperUrl::UrlType::General;
-      surl.m_url = items[i]->GetURL().Get();
-      ep.cScraperUrl.AppendUrl(surl);
-      vcep.push_back(ep);
-    }
-
-    return vcep;
-  }
-
   std::vector<std::string> vcsIn;
   vcsIn.push_back(scurl.GetFirstThumbUrl());
   std::vector<std::string> vcsOut = RunNoThrow("GetEpisodeList", scurl, fcurl, &vcsIn);
@@ -1364,11 +945,6 @@ bool CScraper::GetVideoDetails(XFILE::CCurlFile& fcurl,
 
   video.Reset();
 
-  if (m_isPython)
-    return PythonDetails(ID(), "url", scurl.GetFirstThumbUrl(),
-                         fMovie ? "getdetails" : "getepisodedetails", GetPathSettingsAsJSON(),
-                         uniqueIDs, video);
-
   std::string sFunc = fMovie ? "GetDetails" : "GetEpisodeDetails";
   std::vector<std::string> vcsIn;
   vcsIn.push_back(scurl.GetId());
@@ -1409,10 +985,6 @@ bool CScraper::GetAlbumDetails(CCurlFile &fcurl, const CScraperUrl &scurl, CAlbu
             __FUNCTION__, scurl.GetFirstThumbUrl(), Name(), Path(),
             ADDON::TranslateContent(Content()), Version().asString());
 
-  if (m_isPython)
-    return PythonDetails(ID(), "url", scurl.GetFirstThumbUrl(),
-      "getdetails", GetPathSettingsAsJSON(), album);
-
   std::vector<std::string> vcsOut = RunNoThrow("GetAlbumDetails", scurl, fcurl);
 
   // parse the returned XML into an album object (see CAlbum::Load for details)
@@ -1446,10 +1018,6 @@ bool CScraper::GetArtistDetails(CCurlFile &fcurl,
             "(file: '{}', content: '{}', version: '{}')",
             __FUNCTION__, scurl.GetFirstThumbUrl(), sSearch, Name(), Path(),
             ADDON::TranslateContent(Content()), Version().asString());
-
-  if (m_isPython)
-    return PythonDetails(ID(), "url", scurl.GetFirstThumbUrl(),
-      "getdetails", GetPathSettingsAsJSON(), artist);
 
   // pass in the original search string for chaining to search other sites
   std::vector<std::string> vcIn;
@@ -1485,10 +1053,6 @@ bool CScraper::GetArtwork(XFILE::CCurlFile &fcurl, CVideoInfoTag &details)
             "(file: '{}', content: '{}', version: '{}')",
             __FUNCTION__, details.GetUniqueID(), Name(), Path(), ADDON::TranslateContent(Content()),
             Version().asString());
-
-  if (m_isPython)
-    return PythonDetails(ID(), "id", details.GetUniqueID(),
-      "getartwork", GetPathSettingsAsJSON(), details);
 
   std::vector<std::string> vcsIn;
   CScraperUrl scurl;

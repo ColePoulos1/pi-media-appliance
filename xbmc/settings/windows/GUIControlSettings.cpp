@@ -12,7 +12,6 @@
 #include "ServiceBroker.h"
 #include "Util.h"
 #include "addons/AddonManager.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
 #include "addons/settings/SettingUrlEncodedString.h"
 #include "dialogs/GUIDialogColorPicker.h"
 #include "dialogs/GUIDialogFileBrowser.h"
@@ -946,38 +945,7 @@ bool CGUIControlButtonSetting::OnClick()
   {
     std::shared_ptr<const CSettingControlButton> buttonControl =
         std::static_pointer_cast<const CSettingControlButton>(control);
-    if (controlFormat == "addon")
-    {
-      // prompt for the addon
-      std::shared_ptr<CSettingAddon> setting;
-      std::vector<std::string> addonIDs;
-      if (m_pSetting->GetType() == SettingType::List)
-      {
-        std::shared_ptr<CSettingList> settingList =
-            std::static_pointer_cast<CSettingList>(m_pSetting);
-        setting = std::static_pointer_cast<CSettingAddon>(settingList->GetDefinition());
-        for (const SettingPtr& addon : settingList->GetValue())
-          addonIDs.push_back(std::static_pointer_cast<CSettingAddon>(addon)->GetValue());
-      }
-      else
-      {
-        setting = std::static_pointer_cast<CSettingAddon>(m_pSetting);
-        addonIDs.push_back(setting->GetValue());
-      }
-
-      if (CGUIWindowAddonBrowser::SelectAddonID(
-              setting->GetAddonType(), addonIDs, setting->AllowEmpty(),
-              buttonControl->ShowAddonDetails(), m_pSetting->GetType() == SettingType::List,
-              buttonControl->ShowInstalledAddons(), buttonControl->ShowInstallableAddons(),
-              buttonControl->ShowMoreAddons()) != 1)
-        return false;
-
-      if (m_pSetting->GetType() == SettingType::List)
-        std::static_pointer_cast<CSettingList>(m_pSetting)->FromString(addonIDs);
-      else
-        SetValid(setting->SetValue(addonIDs[0]));
-    }
-    else if (controlFormat == "path" || controlFormat == "file" || controlFormat == "image")
+    if (controlFormat == "path" || controlFormat == "file" || controlFormat == "image")
       SetValid(GetPath(std::static_pointer_cast<CSettingPath>(m_pSetting), m_localizer));
     else if (controlFormat == "date")
     {

@@ -42,20 +42,20 @@ The working tree based on `b06c635aeff50ba9cbc464eba1945e75aca31b99` adds [downl
 
 | Area | Entry points and invariants |
 | --- | --- |
-| Setup and Home | [GUIWindowHome.cpp](../../xbmc/windows/GUIWindowHome.cpp) handles setup, focus, catalog requests, folder imports and settings. [Home.xml](../../addons/skin.estuary/xml/Home.xml) presents the controls. Keep feed order and keyboard navigation aligned. Home refreshes completed feeds after six hours, including while idle on Home. Failed requests keep previous rows. Retry is available on Home and automatic retries back off from five seconds to 15 minutes for affected rows. Search and details run separately. |
+| Setup and Home | [GUIWindowHome.cpp](../../xbmc/windows/GUIWindowHome.cpp) handles setup, focus, catalog requests, folder imports and settings. [Home.xml](../../media/ui/xml/Home.xml) presents the controls. Keep feed order and keyboard navigation aligned. Home refreshes completed feeds after six hours, including while idle on Home. Failed requests keep previous rows. Retry is available on Home and automatic retries back off from five seconds to 15 minutes for affected rows. Search and details run separately. |
 | Saved and details | [Video info](../../xbmc/video/dialogs/GUIDialogVideoInfo.cpp) and Home use Kodi's [existing storage](../../xbmc/favourites/FavouritesService.cpp). Preserve movie, episode and whole-show identities. [JSON-RPC](../../xbmc/interfaces/json-rpc/PlayerOperations.cpp) opens the same library items. |
-| Watch state | [ApplianceWatch.cpp](../../xbmc/video/ApplianceWatch.cpp) aggregates Kodi title bookmarks and play counts, validates catalog inventories and applies explicit watch actions. Home builds show-level Continue Watching and Watched cards. Estuary displays their aggregate watch state. |
+| Watch state | [ApplianceWatch.cpp](../../xbmc/video/ApplianceWatch.cpp) aggregates Kodi title bookmarks and play counts, validates catalog inventories and applies explicit watch actions. Home builds show-level Continue Watching and Watched cards. The fixed interface displays their aggregate watch state. |
 | Library and providers | [AppliancePlayback.cpp](../../xbmc/video/AppliancePlayback.cpp) indexes folders, queries the catalog and ranks and resolves files. [ApplianceTorrent.cpp](../../xbmc/video/ApplianceTorrent.cpp) handles torrent metadata. Keep `special://profile/appliance/` private. Its `library/` anchors identify titles, `index/` maps copies, and `providers.json` can contain credentials. |
 | Player | [CApplication::PlayFile](../../xbmc/application/Application.cpp) routes ordinary items to Kodi and appliance titles through local-first selection. [Player callbacks](../../xbmc/application/ApplicationPlayerCallback.cpp) can report both error and stopped for one failure. Check the source token and termination cause before retrying. Save the title bookmark before replacing a source. |
 | Backup | [Backup scheduling](../../xbmc/video/ApplianceBackup.cpp) runs from the application loop. [Backup storage](../../xbmc/video/ApplianceBackupStorage.cpp) snapshots live SQLite databases and stages restore for SettingsComponent before profile load. |
-| Pi integration | The [image build](build-image.md) applies the [recipe](libreelec-private-image.patch) and [network overlay](libreelec-settings-network.patch). Keep LibreELEC’s Pi board packages. |
+| Pi integration | The [image build](build-image.md) applies the [recipe](libreelec-private-image.patch). Setup and Settings share the [Connections dialog](../../xbmc/windows/ApplianceNetworkSettings.cpp) and [ConnMan client](../../xbmc/network/ApplianceNetwork.cpp). Keep LibreELEC’s Pi board packages. |
 
 For on-demand GitHub releases, enrollment, delivery counts and recovery, see [Distributing Pi updates](updates.md). The native client runs from the application processing loop on provisioned devices. It leaves ordinary Kodi installs alone.
 
 ## Upstream pins
 
 - [Kodi 21.3-Omega](https://github.com/xbmc/xbmc/tree/a3a448d26b8d560a65655dab2cd122994dc4e146) at `a3a448d26b8d560a65655dab2cd122994dc4e146`.
-- [LibreELEC 12.2.1](https://github.com/LibreELEC/LibreELEC.tv/tree/6209f5a3b067c45fbf527286dd84ee483294b46a) at `6209f5a3b067c45fbf527286dd84ee483294b46a`, target `PROJECT=RPi DEVICE=RPi5 ARCH=aarch64`. Settings add-on at `6ff1cf26381d7a29c95886cdd0b7b222978ebb1d`.
+- [LibreELEC 12.2.1](https://github.com/LibreELEC/LibreELEC.tv/tree/6209f5a3b067c45fbf527286dd84ee483294b46a) at `6209f5a3b067c45fbf527286dd84ee483294b46a`, target `PROJECT=RPi DEVICE=RPi5 ARCH=aarch64`.
 - [Fen Light+ 2.5.4](https://github.com/thejason40/FenLightPlus/tree/89415039efee51fb0718278fac8a9aba3e5f0897) is the local-first behavior reference. No license for copying code or artwork was identified.
 
 ## Desktop checks
@@ -68,10 +68,10 @@ cmake -S . -B "$build" -G Ninja -DCORE_PLATFORM_NAME=x11 -DAPP_RENDER_SYSTEM=gl 
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' \
   -DENABLE_LTO=OFF -DENABLE_INTERNAL_FFMPEG=OFF -DENABLE_TESTING=ON
 cmake --build "$build" --target kodi-test kodi-x11 -j5
-(cd "$build" && ./kodi-test --gtest_filter='TestAppliancePlayback.*:TestApplianceBackupStorage.*:TestFile.Read')
+(cd "$build" && ./kodi-test --gtest_filter='TestAddonBuilder.*:TestFileFactory.*:TestAirTunesIdentity.*:TestAppliance*.*:TestFile.Read:TestFile.PipeBuffersOnceAndDrainsShortStreams')
 ```
 
-When the list of installed add-ons or skin files changes, start with an empty build directory. Incremental builds can leave obsolete resources in place. To check an incremental build with the default Ubuntu install prefix, run `stage=$(mktemp -d)`, `DESTDIR="$stage" cmake --install "$build" --component kodi` and `cp "$build"/system/*.so "$stage/usr/local/share/kodi/system/"`. In the commands below set both `KODI_HOME` and `KODI_BIN_HOME` to `"$stage/usr/local/share/kodi"` and keep launching the executable from `"$build"`.
+When the fixed interface or other installed resources change, start with an empty build directory. Incremental builds can leave obsolete resources in place. To check an incremental build with the default Ubuntu install prefix, run `stage=$(mktemp -d)`, `DESTDIR="$stage" cmake --install "$build" --component kodi` and `cp "$build"/system/*.so "$stage/usr/local/share/kodi/system/"`. In the commands below set both `KODI_HOME` and `KODI_BIN_HOME` to `"$stage/usr/local/share/kodi"` and keep launching the executable from `"$build"`.
 
 The [loopback driver](test_appliance_playback.py) writes synthetic media and account data. Use FFmpeg on PATH, local application control and a **fresh disposable profile per scenario**. Reuse the same profile only for its restart phases. In the same shell, prepare a disposable Home profile. The following commands change HOME for that shell.
 
@@ -84,7 +84,6 @@ userdata="$KODI_DATA/userdata"
 mkdir -p "$userdata"
 cat > "$userdata/guisettings.xml" <<'XML'
 <settings version="2">
-  <setting id="general.addonupdates">2</setting>
   <setting id="services.esenabled">true</setting>
   <setting id="services.esallinterfaces">false</setting>
   <setting id="services.webserver">false</setting>
@@ -127,10 +126,13 @@ For other scenarios replace `--home-phase first` with one of these options. Matc
 | `--smb-folder` | Install `smbd`. Before launch set `mediasources.xml` to `<mediasources><network><location id="0">smb://127.0.0.1:1445/appliance/</location></network></mediasources>`. |
 | `--public-discovery`, `--cached-discovery`, `--prowlarr-playback` | Run separately for The RarBg, BitSearch and optional Prowlarr. The first two also exercise combined discovery and simulated uncached requests. |
 
-For packaging changes, test the unpacked, patched settings add-on and the synthetic image pair.
+Test network changes against a private D-Bus fixture. This needs the host GLib and D-Bus development packages and dbus-daemon. The packaging check uses a synthetic image pair.
 
 ```sh
-python3 -B docs/appliance/test_network_overlay.py "$patched_settings"
+g++ -std=c++17 -Wall -Wextra -Werror -Ixbmc xbmc/network/ApplianceNetwork.cpp \
+  xbmc/network/test/TestApplianceNetwork.cpp $(pkg-config --cflags --libs dbus-1 gio-2.0) \
+  -pthread -o "$build/test-network"
+timeout 20 "$build/test-network"
 python3 -B .agents/skills/build-pi-image/scripts/test_verify.py
 ```
 
@@ -138,7 +140,7 @@ python3 -B .agents/skills/build-pi-image/scripts/test_verify.py
 
 - Settings → Backup → Backup Folder uses the Media Folders picker. Use a dedicated, private, writable directory per appliance. Archives are **unencrypted** and contain account keys, share passwords, history and private paths. Only restore trusted files. The filename checksum detects corruption and does not authenticate the author.
 - Manual and overnight backups share the five-file limit. The scheduler checks local time at 02:30 while Kodi is running and uses elapsed seconds for the 24-hour window. There is no catch-up after a missed night. Removing the folder disables automatic backups and keeps existing files.
-- For a replacement card, finish local-only setup, connect to the network if necessary, choose the existing folder and use Restore. Select the desired UTC timestamp and confirm the restart. Kodi replaces the appliance's master-profile settings, Saved, source credentials, title data and video databases. It leaves media, slideshow photos, OS networking, add-ons and device enrollment alone. Make sure there is room on the card to stage both the archive and extracted data.
+- For a replacement card, finish local-only setup, connect to the network if necessary, choose the existing folder and use Restore. Select the desired UTC timestamp and confirm the restart. Kodi replaces the appliance's master-profile settings, Saved, source credentials, title data and video databases. It leaves media, slideshow photos, OS networking and device enrollment alone. Make sure there is room on the card to stage both the archive and extracted data.
 - On a disposable Pi profile, verify six manual backups retain five, an unavailable share preserves prior backups, and a corrupted file is rejected. Change the TorBox account, remove a folder, play and save different movies, then restore and check credentials, Saved, watched status, resume and folder playback after restart. Repeat with a local-only profile. Check a played and idle night across 02:30, including active playback and a sleeping NAS.
 
 ## Browsing and local sorting

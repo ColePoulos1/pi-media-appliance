@@ -10,7 +10,6 @@
 
 #include "IListProvider.h"
 #include "addons/AddonEvents.h"
-#include "addons/RepositoryUpdater.h"
 #include "favourites/FavouritesService.h"
 #include "guilib/GUIStaticItem.h"
 #include "interfaces/IAnnouncer.h"
@@ -105,7 +104,6 @@ private:
   bool UpdateSort();
   bool UpdateBrowse();
   void OnAddonEvent(const ADDON::AddonEvent& event);
-  void OnAddonRepositoryEvent(const ADDON::CRepositoryUpdater::RepositoryUpdated& event);
   void OnPVRManagerEvent(const PVR::PVREvent& event);
   void OnFavouritesEvent(const CFavouritesService::FavouritesUpdated& event);
   std::string GetTarget(const CFileItem& item) const;

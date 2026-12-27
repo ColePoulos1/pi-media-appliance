@@ -9,7 +9,8 @@
 #include "addons/AddonBuilder.h"
 #include "addons/LanguageResource.h"
 #include "addons/addoninfo/AddonInfo.h"
-#include "addons/addoninfo/AddonInfoBuilder.h"
+#include "addons/AddonManager.h"
+#include "addons/Scraper.h"
 #include "addons/addoninfo/AddonType.h"
 
 #include <gtest/gtest.h>
@@ -28,27 +29,44 @@ TEST_F(TestAddonBuilder, ShouldFailWhenEmpty)
   EXPECT_EQ(nullptr, CAddonBuilder::Generate(nullptr, AddonType::UNKNOWN));
 }
 
-TEST_F(TestAddonBuilder, ShouldBuildDependencyAddons)
+TEST_F(TestAddonBuilder, ApplianceResourcesAreFixed)
 {
-  std::vector<DependencyInfo> deps;
-  deps.emplace_back("a", CAddonVersion("1.0.0"), CAddonVersion("1.0.10"), false);
+  CAddonMgr resources;
+  ASSERT_TRUE(resources.Init());
+  VECADDONS all;
+  ASSERT_TRUE(resources.GetAddons(all, AddonType::UNKNOWN));
+  EXPECT_EQ(6u, all.size());
+  for (const auto& resource : all)
+  {
+    ASSERT_NE(nullptr, resource);
+    EXPECT_FALSE(resource->IsBinary());
+    EXPECT_EQ(0u, resource->Path().find("special://xbmc/media/"));
+  }
 
-  CAddonInfoBuilderFromDB builder;
-  builder.SetId("aa");
-  builder.SetDependencies(deps);
-  CAddonType addonType(AddonType::UNKNOWN);
-  builder.SetExtensions(addonType);
-  AddonPtr addon = CAddonBuilder::Generate(builder.get(), AddonType::UNKNOWN);
-  EXPECT_EQ(deps, addon->GetDependencies());
+  AddonPtr resource;
+  ASSERT_TRUE(resources.GetAddon("resource.language.en_gb", resource, OnlyEnabled::CHOICE_YES));
+  const auto language = std::dynamic_pointer_cast<CLanguageResource>(resource);
+  ASSERT_NE(nullptr, language);
+  EXPECT_EQ("special://xbmc/media/english/strings.po", language->GetFullPath("strings.po"));
+  EXPECT_TRUE(resources.HasType("skin.estuary", AddonType::SKIN));
+  EXPECT_FALSE(resources.HasType("skin.estuary", AddonType::PLUGIN));
+  EXPECT_FALSE(resources.IsAddonInstalled("service.libreelec.settings"));
+  EXPECT_FALSE(resources.IsAddonInstalled("xbmc.python"));
+  EXPECT_FALSE(resources.HasAddons(AddonType::REPOSITORY));
+  EXPECT_FALSE(resources.HasAddons(AddonType::SERVICE));
+  EXPECT_FALSE(resources.HasAddons(AddonType::INPUTSTREAM));
 }
 
-TEST_F(TestAddonBuilder, ShouldReturnDerivedType)
+TEST_F(TestAddonBuilder, LocalMetadataSupportsMoviesAndEpisodes)
 {
-  CAddonInfoBuilderFromDB builder;
-  builder.SetId("aa");
-  CAddonType addonType(AddonType::RESOURCE_LANGUAGE);
-  builder.SetExtensions(addonType);
-  auto addon = std::dynamic_pointer_cast<CLanguageResource>(
-      CAddonBuilder::Generate(builder.get(), AddonType::UNKNOWN));
-  EXPECT_NE(nullptr, addon);
+  CAddonMgr resources;
+  ASSERT_TRUE(resources.Init());
+  for (auto type : {AddonType::SCRAPER_MOVIES, AddonType::SCRAPER_TVSHOWS})
+  {
+    AddonPtr scraper;
+    ASSERT_TRUE(resources.GetAddon("metadata.local", scraper, type, OnlyEnabled::CHOICE_YES));
+    ASSERT_NE(nullptr, std::dynamic_pointer_cast<CScraper>(scraper));
+    EXPECT_EQ(type, scraper->Type());
+    EXPECT_EQ("special://xbmc/media/metadata/local.xml", scraper->LibPath());
+  }
 }

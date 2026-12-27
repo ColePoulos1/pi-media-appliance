@@ -11,7 +11,6 @@
 #include "GUIUserMessages.h"
 #include "ServiceBroker.h"
 #include "addons/addoninfo/AddonType.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "input/InputManager.h"
@@ -38,19 +37,7 @@ bool CGUIDialogMusicOSD::OnMessage(CGUIMessage &message)
   case GUI_MSG_CLICKED:
     {
       unsigned int iControl = message.GetSenderId();
-      if (iControl == CONTROL_VIS_BUTTON)
-      {
-        std::string addonID;
-        if (CGUIWindowAddonBrowser::SelectAddonID(ADDON::AddonType::VISUALIZATION, addonID, true) ==
-            1)
-        {
-          const std::shared_ptr<CSettings> settings = CServiceBroker::GetSettingsComponent()->GetSettings();
-          settings->SetString(CSettings::SETTING_MUSICPLAYER_VISUALISATION, addonID);
-          settings->Save();
-          CServiceBroker::GetGUI()->GetWindowManager().SendMessage(GUI_MSG_VISUALISATION_RELOAD, 0, 0);
-        }
-      }
-      else if (iControl == CONTROL_LOCK_BUTTON)
+      if (iControl == CONTROL_LOCK_BUTTON)
       {
         CGUIMessage msg(GUI_MSG_VISUALISATION_ACTION, 0, 0, ACTION_VIS_PRESET_LOCK);
         CServiceBroker::GetGUI()->GetWindowManager().SendMessage(msg);

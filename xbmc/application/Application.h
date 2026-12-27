@@ -150,7 +150,6 @@ public:
   bool OnAction(const CAction &action);
   void CloseNetworkShares();
 
-  void ConfigureAndEnableAddons();
   void ShowAppMigrationMessage();
   void Process() override;
   void ProcessSlow();
@@ -193,17 +192,15 @@ public:
   bool SetLanguage(const std::string &strLanguage);
   bool LoadLanguage(bool reload);
 
-  void SetLoggingIn(bool switchingProfiles);
-
   std::unique_ptr<CServiceManager> m_ServiceManager;
 
   /*!
-  \brief Locks calls from outside kodi (e.g. python) until framemove is processed.
+  \brief Locks calls from outside kodi until framemove is processed.
   */
   void LockFrameMoveGuard();
 
   /*!
-  \brief Unlocks calls from outside kodi (e.g. python).
+  \brief Unlocks calls from outside kodi.
   */
   void UnlockFrameMoveGuard();
 
@@ -244,8 +241,6 @@ protected:
 
   std::unique_ptr<CInertialScrollingHandler> m_pInertialScrollingHandler;
 
-  std::vector<std::shared_ptr<ADDON::CAddonInfo>>
-      m_incompatibleAddons; /*!< Result of addon migration (incompatible addon infos) */
 
 public:
   bool m_bStop{false};
@@ -272,10 +267,10 @@ private:
 
   mutable CCriticalSection m_critSection; /*!< critical section for all changes to this class, except for changes to triggers */
 
-  CCriticalSection m_frameMoveGuard;              /*!< critical section for synchronizing GUI actions from inside and outside (python) */
+  CCriticalSection m_frameMoveGuard;              /*!< critical section for synchronizing GUI actions from inside and outside Kodi */
   std::atomic_uint m_WaitingExternalCalls;        /*!< counts threads which are waiting to be processed in FrameMove */
   unsigned int m_ProcessedExternalCalls = 0;      /*!< counts calls which are processed during one "door open" cycle in FrameMove */
-  unsigned int m_ProcessedExternalDecay = 0;      /*!< counts to close door after a few frames of no python activity */
+  unsigned int m_ProcessedExternalDecay = 0;      /*!< counts to close door after a few frames of no external activity */
   int m_ExitCode{EXITCODE_QUIT};
   std::shared_ptr<CFileItem> m_itemCurrentFile; //!< Currently playing file
   std::shared_ptr<AppliancePlayback> m_appliancePlayback;

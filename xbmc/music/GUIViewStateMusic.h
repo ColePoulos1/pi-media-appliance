@@ -66,9 +66,6 @@ public:
 protected:
   void SaveViewState() override;
   VECSOURCES& GetSources() override;
-
-private:
-  void AddOnlineShares();
 };
 
 class CGUIViewStateWindowMusicPlaylist : public CGUIViewStateWindowMusic

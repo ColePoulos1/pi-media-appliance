@@ -3,7 +3,6 @@ set(SOURCES GUIMediaWindow.cpp
             GUIWindowHome.cpp
             GUIWindowLoginScreen.cpp
             GUIWindowPointer.cpp
-            GUIWindowScreensaver.cpp
             GUIWindowScreensaverDim.cpp
             GUIWindowSplash.cpp
             GUIWindowStartup.cpp)
@@ -14,9 +13,13 @@ set(HEADERS ApplianceSlideshow.h
             GUIWindowHome.h
             GUIWindowLoginScreen.h
             GUIWindowPointer.h
-            GUIWindowScreensaver.h
             GUIWindowScreensaverDim.h
             GUIWindowSplash.h
             GUIWindowStartup.h)
+
+if(TARGET DBus::DBus)
+  list(APPEND SOURCES ApplianceNetworkSettings.cpp)
+  list(APPEND HEADERS ApplianceNetworkSettings.h)
+endif()
 
 core_add_library(windows)

@@ -125,13 +125,7 @@ bool CFileUtils::RemoteAccessAllowed(const std::string &strPath)
     return true;
   else if (StringUtils::StartsWithNoCase(realPath, "special://skin"))
     return true;
-  else if (StringUtils::StartsWithNoCase(realPath, "special://profile/addon_data"))
-    return true;
-  else if (StringUtils::StartsWithNoCase(realPath, "addons://sources"))
-    return true;
   else if (StringUtils::StartsWithNoCase(realPath, "upnp://"))
-    return true;
-  else if (StringUtils::StartsWithNoCase(realPath, "plugin://"))
     return true;
   else
   {

@@ -76,7 +76,6 @@ option(ENABLE_INCLUDEWHATYOUUSE "Enable include-what-you-use support?" OFF)
 option(ENABLE_UPNP        "Enable UPnP support?" ON)
 option(ENABLE_AIRTUNES    "Enable AirTunes support?" ON)
 option(ENABLE_OPTICAL     "Enable optical support?" ON)
-option(ENABLE_PYTHON      "Enable python support?" ON)
 option(ENABLE_TESTING     "Enable testing support?" ON)
 
 # Internal Depends - supported on all platforms
@@ -126,7 +125,6 @@ if(NOT WIN32)
 endif()
 if(CORE_SYSTEM_NAME STREQUAL linux)
   option(ENABLE_EVENTCLIENTS    "Enable event clients support?" OFF)
-  option(ADDONS_CONFIGURE_AT_STARTUP "Configure binary addons at startup?" ON)
 endif()
 
 # set scope of INTERNAL_DEPS
@@ -243,7 +241,6 @@ set(optional_deps Alsa
                   Pipewire>=0.3.50
                   Plist
                   PulseAudio
-                  Python
                   SmbClient
                   Sndio
                   UDEV
@@ -290,12 +287,6 @@ if(ENABLE_AIRTUNES)
   endif()
 endif()
 
-# find all folders containing addon.xml.in
-# used to define ADDON_XML_OUTPUTS, ADDON_XML_DEPENDS and ADDON_INSTALL_DATA
-# Function defined in ./cmake/scripts/common/Macros.cmake
-set(outputFilterRegex "addons/xbmc.json")
-find_addon_xml_in_files(${outputFilterRegex})
-
 if(TARGET ALSA::ALSA AND TARGET PulseAudio::PulseAudio)
   list(APPEND AUDIO_BACKENDS_LIST "alsa+pulseaudio")
 endif()
@@ -314,13 +305,11 @@ add_custom_command(OUTPUT ${CORE_BUILD_DIR}/xbmc/CompileInfo.cpp
                                             -DAPP_COPYRIGHT_YEARS=${APP_COPYRIGHT_YEARS}
                                             -DAPP_BUILD_DATE=${APP_BUILD_DATE}
                                             -DAPP_SHARED_LIBRARY_SUFFIX="${APP_SHARED_LIBRARY_SUFFIX}"
-                                            -DPYTHON_VERSION=${PYTHON_VERSION}
                                             -Dprefix=${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}
                                             -DKODI_WEBSERVER_EXTRA_WHITELIST="${KODI_WEBSERVER_EXTRA_WHITELIST}"
                                             -P ${CMAKE_SOURCE_DIR}/cmake/scripts/common/GenerateCompileInfo.cmake
                    DEPENDS ${CMAKE_SOURCE_DIR}/version.txt
                            ${CMAKE_SOURCE_DIR}/xbmc/CompileInfo.cpp.in)
-list(APPEND install_data ${ADDON_INSTALL_DATA})
 add_library(compileinfo OBJECT ${CORE_BUILD_DIR}/xbmc/CompileInfo.cpp)
 set_target_properties(compileinfo PROPERTIES FOLDER "Build Utilities")
 target_compile_options(compileinfo PRIVATE ${SYSTEM_DEFINES} ${ARCH_DEFINES})
@@ -356,8 +345,6 @@ mark_as_advanced(test_sources)
 # copy files to build tree
 copy_files_from_filelist_to_buildtree(${CMAKE_SOURCE_DIR}/cmake/installdata/common/*.txt
                                       ${CMAKE_SOURCE_DIR}/cmake/installdata/${CORE_SYSTEM_NAME}/*.txt)
-
-list(APPEND SKINS "${CMAKE_SOURCE_DIR}/addons/skin.estuary\;${CMAKE_SOURCE_DIR}")
 
 if(NOT ${CORE_SYSTEM_NAME} MATCHES "windows")
   file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/system/players/VideoPlayer)
@@ -443,24 +430,8 @@ else()
   set(_bundle_dir ${CMAKE_BINARY_DIR})
 endif()
 
-# These are skins that are copied into place from the source tree
-set(XBT_SOURCE_FILELIST "")
-foreach(skin ${SKINS})
-  list(GET skin 0 dir)
-  list(GET skin 1 relative)
-  copy_skin_to_buildtree(${dir} ${relative})
-endforeach()
-
-# Generate system addons
-add_custom_target(gen_system_addons
-                    COMMAND ${CMAKE_COMMAND} -DCORE_SOURCE_DIR=${CMAKE_SOURCE_DIR}
-                                             -DCORE_SYSTEM_NAME=${CORE_SYSTEM_NAME}
-                                             -DCORE_PLATFORM_NAME_LC="${CORE_PLATFORM_NAME_LC}"
-                                             -DCORE_BUILD_DIR=${CORE_BUILD_DIR}
-                                             -DCMAKE_BINARY_DIR=${CMAKE_BINARY_DIR}
-                                             -DBUNDLEDIR=${_bundle_dir}
-                                             -P ${CMAKE_SOURCE_DIR}/cmake/scripts/common/GenerateSystemAddons.cmake
-                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+# One fixed appliance interface. Pack its textures once.
+copy_skin_to_buildtree(${CMAKE_SOURCE_DIR}/media/ui)
 
 if(_multiconfig_generator)
   # Generator expressions in add_custom_command(OUTPUT) are only available in cmake 3.20+
@@ -484,11 +455,11 @@ add_custom_command(
 )
 add_custom_target(gen_skin_pack DEPENDS ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/${CONFIG_VAR}/gen_skin.timestamp)
 
-# Packaging target. This generates system addon, xbt creation, copy files to build tree
+# Packaging target. Pack textures and copy the runtime files
 add_custom_target(generate-packaging ALL
-                  DEPENDS TexturePacker::TexturePacker::Executable export-files gen_skin_pack gen_system_addons)
+                  DEPENDS TexturePacker::TexturePacker::Executable export-files gen_skin_pack)
 # Make sure we build any libs before we look to export-files.
-# We may need to export some shared libs/data (eg Python)
+# We may need to export shared libraries and data
 add_dependencies(export-files ${GLOBAL_TARGET_DEPS})
 
 # Add to lib${APP_NAME_LC} solely for Win UWP. msix building doesnt seem to pick up the
@@ -600,41 +571,6 @@ if(CMAKE_GENERATOR MATCHES Makefile)
   add_custom_target(uninstall COMMAND ${CMAKE_COMMAND} -P ${CMAKE_SOURCE_DIR}/cmake/scripts/common/Uninstall.cmake)
   set_target_properties(uninstall PROPERTIES FOLDER "Build Utilities")
 endif()
-
-# Create target that allows to build binary-addons.
-# Use make binary-addons ADDONS="visualization.spectrum" to select the addons to build.
-if(CMAKE_GENERATOR STREQUAL "Unix Makefiles")
-  if(CMAKE_CROSSCOMPILING)
-    set(_cross_args CROSS_COMPILING=yes)
-  endif()
-  if(NOT CORE_SYSTEM_NAME STREQUAL android)
-    set(_prefix ${CMAKE_BINARY_DIR}/addons)
-    set(_extra "CMAKE_EXTRA=-DPACKAGE_ZIP=ON")
-  else()
-    set(_prefix ${CMAKE_INSTALL_PREFIX})
-  endif()
-  add_custom_target(binary-addons
-    COMMAND $(MAKE) -C ${CMAKE_SOURCE_DIR}/tools/depends/target/binary-addons clean
-    COMMAND $(MAKE) -C ${CMAKE_SOURCE_DIR}/tools/depends/target/binary-addons VERBOSE=1 V=99
-                    PREFIX=${_prefix} INSTALL_PREFIX=${_prefix} ${_cross_args} ${_extra})
-  unset(_cross_args)
-  unset(_prefix)
-endif()
-
-# Prepare add-on build env
-include(${CORE_SOURCE_DIR}/xbmc/addons/AddonBindings.cmake)
-file(COPY ${CORE_ADDON_BINDINGS_FILES} ${CORE_ADDON_BINDINGS_DIRS}/
-     DESTINATION ${CORE_BUILD_DIR}/include/${APP_NAME_LC}
-     REGEX ".txt" EXCLUDE)
-
-set(APP_LIB_DIR ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/lib/${APP_NAME_LC})
-set(APP_INCLUDE_DIR ${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/include/${APP_NAME_LC})
-configure_file(${CMAKE_SOURCE_DIR}/cmake/KodiConfig.cmake.in
-               ${CORE_BUILD_DIR}/lib/${APP_NAME_LC}/${APP_NAME}Config.cmake @ONLY)
-configure_file(${CMAKE_SOURCE_DIR}/cmake/scripts/common/AddonHelpers.cmake
-               ${CORE_BUILD_DIR}/lib/${APP_NAME_LC}/AddonHelpers.cmake COPYONLY)
-configure_file(${CMAKE_SOURCE_DIR}/cmake/scripts/common/AddOptions.cmake
-               ${CORE_BUILD_DIR}/lib/${APP_NAME_LC}/AddOptions.cmake COPYONLY)
 
 # Status
 message(STATUS "#---- CONFIGURATION ----#")

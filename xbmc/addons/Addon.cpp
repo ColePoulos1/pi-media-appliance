@@ -10,7 +10,6 @@
 
 #include "ServiceBroker.h"
 #include "addons/AddonManager.h"
-#include "addons/RepositoryUpdater.h"
 #include "addons/addoninfo/AddonInfo.h"
 #include "addons/addoninfo/AddonType.h"
 #include "addons/settings/AddonSettings.h"
@@ -28,10 +27,6 @@
 #include <string.h>
 #include <utility>
 #include <vector>
-
-#ifdef HAS_PYTHON
-#include "interfaces/python/XBPython.h"
-#endif
 
 using XFILE::CDirectory;
 using XFILE::CFile;
@@ -397,11 +392,6 @@ bool CAddon::SaveSettings(AddonInstanceId id /* = ADDON_SETTINGS_ID */)
 
   data.m_hasUserSettings = true;
 
-  //push the settings changes to the running addon instance
-  CServiceBroker::GetAddonMgr().ReloadSettings(ID(), id);
-#ifdef HAS_PYTHON
-  CServiceBroker::GetXBPython().OnSettingsChanged(ID());
-#endif
   return success;
 }
 

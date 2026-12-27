@@ -42,7 +42,6 @@
 #ifdef TARGET_POSIX
 #include "PlatformDefs.h" // for __stat64
 #endif
-#include "CompileInfo.h"
 #include "FileItem.h"
 #include "ServiceBroker.h"
 #include "URL.h"
@@ -101,7 +100,6 @@ extern "C" void __stdcall init_emu_environ()
 {
   memset(dll__environ, 0, EMU_MAX_ENVIRONMENT_ITEMS + 1);
 
-  // python
 #if defined(TARGET_WINDOWS_DESKTOP)
   using KODI::PLATFORM::WINDOWS::FromW;
   // fill our array with the windows system vars
@@ -129,49 +127,11 @@ extern "C" void __stdcall init_emu_environ()
   dll_putenv("OS=unknown");
 #endif
 
-  // check if we are running as real xbmc.app or just binary
-  if (!CUtil::GetFrameworksPath(true).empty())
-  {
-    // using external python, it's build looking for xxx/lib/python(VERSIONMAJOR.MINOR)
-    // so point it to frameworks which is where python is located
-    dll_putenv(("PYTHONPATH=" +
-      CSpecialProtocol::TranslatePath("special://frameworks")).c_str());
-    dll_putenv(("PYTHONHOME=" +
-      CSpecialProtocol::TranslatePath("special://frameworks")).c_str());
-    dll_putenv(("PATH=.;" +
-      CSpecialProtocol::TranslatePath("special://xbmc") + ";" +
-      CSpecialProtocol::TranslatePath("special://frameworks")).c_str());
-  }
-  else
-  {
-    dll_putenv(("PYTHONPATH=" +
-      CSpecialProtocol::TranslatePath("special://xbmc/system/python/DLLs") + ";" +
-      CSpecialProtocol::TranslatePath("special://xbmc/system/python/Lib")).c_str());
-    dll_putenv(("PYTHONHOME=" +
-      CSpecialProtocol::TranslatePath("special://xbmc/system/python")).c_str());
-    dll_putenv(("PATH=.;" + CSpecialProtocol::TranslatePath("special://xbmc") + ";" +
-      CSpecialProtocol::TranslatePath("special://xbmc/system/python")).c_str());
-  }
-
-#if defined(TARGET_ANDROID)
-  std::string apkPath = getenv("KODI_ANDROID_APK");
-  apkPath += "/assets/python" + CCompileInfo::GetPythonVersion();
-  dll_putenv(("PYTHONHOME=" + apkPath).c_str());
-  dll_putenv("PYTHONOPTIMIZE=");
-  dll_putenv("PYTHONNOUSERSITE=1");
-  dll_putenv("PYTHONPATH=");
-#else
-  dll_putenv("PYTHONOPTIMIZE=1");
-#endif
-
-  //dll_putenv("PYTHONCASEOK=1");
-  //dll_putenv("PYTHONDEBUG=1");
-  //dll_putenv("PYTHONVERBOSE=2"); // "1" for normal verbose, "2" for more verbose ?
-  //dll_putenv("PYTHONDUMPREFS=1");
-  //dll_putenv("THREADDEBUG=1");
-  //dll_putenv("PYTHONMALLOCSTATS=1");
-  //dll_putenv("PYTHONY2K=1");
-  dll_putenv("TEMP=special://temp/temp"); // for python tempdir
+  std::string path = "PATH=.;" + CSpecialProtocol::TranslatePath("special://xbmc");
+  if (!CUtil::GetFrameworksPath().empty())
+    path += ";" + CSpecialProtocol::TranslatePath("special://frameworks");
+  dll_putenv(path.c_str());
+  dll_putenv("TEMP=special://temp/temp");
 
   // libdvdnav
   dll_putenv("DVDREAD_NOKEYS=1");

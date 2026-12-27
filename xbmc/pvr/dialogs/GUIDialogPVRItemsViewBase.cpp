@@ -118,13 +118,6 @@ bool CGUIDialogPVRItemsViewBase::ContextMenu(int itemIdx)
   for (const auto& menu : globalMenu)
     buttons.emplace_back(~buttons.size(), menu->GetLabel(*item));
 
-  // Add addon menus
-  const ContextMenuView addonMenu =
-      CServiceBroker::GetContextMenuManager().GetAddonItems(*item, CContextMenuManager::MAIN);
-  auto addonMenuRange = std::make_pair(buttons.size(), buttons.size() + addonMenu.size());
-  for (const auto& menu : addonMenu)
-    buttons.emplace_back(~buttons.size(), menu->GetLabel(*item));
-
   if (buttons.empty())
     return true;
 
@@ -137,7 +130,7 @@ bool CGUIDialogPVRItemsViewBase::ContextMenu(int itemIdx)
   if (InRange(idx, globalMenuRange))
     return CONTEXTMENU::LoopFrom(*globalMenu[idx - globalMenuRange.first], item);
 
-  return CONTEXTMENU::LoopFrom(*addonMenu[idx - addonMenuRange.first], item);
+  return false;
 }
 
 void CGUIDialogPVRItemsViewBase::Init()

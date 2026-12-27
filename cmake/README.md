@@ -58,32 +58,6 @@ Code coverage (with Gcov, LCOV and Gcovr) can be built on Linux:
 * `make coverage` generates an HTML code coverage report.
 * `make coverage_xml` generates an XML code coverage report.
 
-## Building binary addons
-Kodi's CMake build system integrates with the add-on build system if the GNU Makefile generator is used. This offers an easy way to build add-ons for packagers or Kodi developers who don't work on add-ons.
-
-Build all add-ons:
-```
-make binary-addons
-```
-
-Build specific add-ons:
-```
-make binary-addons ADDONS="visualization.spectrum pvr.demo"
-```
-
-Add-on developers can build single add-ons into the Kodi build directory so that the add-on can be tested with self-compiled specific versions of Kodi.
-```
-mkdir pvr.demo-build
-cd pvr.demo-build
-cmake -DCMAKE_BUILD_TYPE=Debug -DCMAKE_PREFIX_PATH=<KODI_BUILD_DIR>/build -DKODI_BUILD_DIR=<KODI_BUILD_DIR> <pvr.demo-SRC>
-make
-```
-
-It is recommended to specify the directories as absolute paths. If relative paths are used, they are considered relative to the build directory in which `cmake` was executed (the current working directory).
-
-Both methods work only for already existing add-ons. See this **[forum thread](https://forum.kodi.tv/showthread.php?tid=219166&pid=1934922)** and add-ons **[README](cmake/addons/README.md)**
-for add-on development and detailed documentation about the add-on build system.
-
 ## Sanitizers
 Clang and GCC support different kinds of sanitizers. To enable a sanitizer, call CMake with the option `-DECM_ENABLE_SANITIZERS='san1;san2;...'`. For more information about enabling the
 sanitizers, read the module **[documentation](modules/extra/ECMEnableSanitizers.cmake)**.

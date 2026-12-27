@@ -7,7 +7,6 @@
  */
 #include "Builtins.h"
 
-#include "AddonBuiltins.h"
 #include "ApplicationBuiltins.h"
 #include "CECBuiltins.h"
 #include "GUIBuiltins.h"
@@ -39,7 +38,6 @@
 
 CBuiltins::CBuiltins()
 {
-  RegisterCommands<CAddonBuiltins>();
   RegisterCommands<CApplicationBuiltins>();
   RegisterCommands<CGUIBuiltins>();
   RegisterCommands<CGUIContainerBuiltins>();

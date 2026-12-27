@@ -23,22 +23,18 @@
 #define ENV_PARTIAL_PATH \
                  "special://xbmcbin/;" \
                  "special://xbmcbin/system/;" \
-                 "special://xbmcbin/system/python/;" \
                  "special://xbmc/;" \
-                 "special://xbmc/system/;" \
-                 "special://xbmc/system/python/"
+                 "special://xbmc/system/"
 #else
 #define ENV_PARTIAL_PATH \
                  "special://xbmcbin/system/;" \
                  "special://xbmcbin/system/players/mplayer/;" \
                  "special://xbmcbin/system/players/VideoPlayer/;" \
                  "special://xbmcbin/system/players/paplayer/;" \
-                 "special://xbmcbin/system/python/;" \
                  "special://xbmc/system/;" \
                  "special://xbmc/system/players/mplayer/;" \
                  "special://xbmc/system/players/VideoPlayer/;" \
-                 "special://xbmc/system/players/paplayer/;" \
-                 "special://xbmc/system/python/"
+                 "special://xbmc/system/players/paplayer/"
 #endif
 #if defined(TARGET_DARWIN)
 #define ENV_PATH ENV_PARTIAL_PATH \

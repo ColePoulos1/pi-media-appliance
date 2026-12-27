@@ -11,11 +11,8 @@
 #include "ServiceBroker.h"
 #include "addons/AddonManager.h"
 #include "addons/AddonSystemSettings.h"
-#include "addons/gui/GUIDialogAddonSettings.h"
-#include "addons/gui/GUIWindowAddonBrowser.h"
 #include "dialogs/GUIDialogKaiToast.h"
 #include "dialogs/GUIDialogSelect.h"
-#include "filesystem/AddonsDirectory.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
@@ -237,34 +234,6 @@ void CGUIDialogContentSettings::OnSettingAction(const std::shared_ptr<const CSet
       SetFocusToSetting(SETTING_CONTENT_TYPE);
     }
   }
-  else if (settingId == SETTING_SCRAPER_LIST)
-  {
-    ADDON::AddonType type = ADDON::ScraperTypeFromContent(m_content);
-    std::string currentScraperId;
-    if (m_scraper != nullptr)
-      currentScraperId = m_scraper->ID();
-    std::string selectedAddonId = currentScraperId;
-
-    if (CGUIWindowAddonBrowser::SelectAddonID(type, selectedAddonId, false) == 1
-        && selectedAddonId != currentScraperId)
-    {
-      AddonPtr scraperAddon;
-      if (CServiceBroker::GetAddonMgr().GetAddon(selectedAddonId, scraperAddon,
-                                                 ADDON::OnlyEnabled::CHOICE_YES))
-      {
-        m_scraper = std::dynamic_pointer_cast<CScraper>(scraperAddon);
-        SetupView();
-        SetFocusToSetting(SETTING_SCRAPER_LIST);
-      }
-      else
-      {
-        CLog::Log(LOGERROR, "{} - Could not get settings for addon: {}", __FUNCTION__,
-                  selectedAddonId);
-      }
-    }
-  }
-  else if (settingId == SETTING_SCRAPER_SETTINGS)
-    CGUIDialogAddonSettings::ShowForAddon(m_scraper, false);
 }
 
 bool CGUIDialogContentSettings::Save()
