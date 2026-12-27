@@ -533,6 +533,14 @@ void CSelectionStreams::Update(const std::shared_ptr<CDVDInputStream>& input,
         s.stereo_mode = vstream->stereo_mode;
         s.bitrate = vstream->iBitRate;
         s.hdrType = vstream->hdr_type;
+        s.bitDepth = vstream->bitDepth;
+        // A demuxer may know the AVC profile before the pixel format is available.
+        if (vstream->codec == AV_CODEC_ID_H264 &&
+            (vstream->profile == FF_PROFILE_H264_HIGH_10 ||
+             vstream->profile == FF_PROFILE_H264_HIGH_10_INTRA))
+          s.bitDepth = std::max(s.bitDepth, 10);
+        if (vstream->iFpsScale > 0)
+          s.frameRate = static_cast<double>(vstream->iFpsRate) / vstream->iFpsScale;
       }
       if(stream->type == STREAM_AUDIO)
       {
@@ -5303,6 +5311,8 @@ void CVideoPlayer::GetVideoStreamInfo(int streamId, VideoStreamInfo& info) const
   info.stereoMode = s.stereo_mode;
   info.flags = s.flags;
   info.hdrType = s.hdrType;
+  info.bitDepth = s.bitDepth;
+  info.frameRate = s.frameRate;
 }
 
 int CVideoPlayer::GetVideoStreamCount() const

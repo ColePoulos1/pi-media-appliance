@@ -2,7 +2,7 @@
 
 Start with the [product requirements](docs/appliance/requirements.md), the [playback contract](docs/appliance/stream-selection.md), and the [engineering handoff](docs/appliance/handoff.md). The handoff records the upstream pins, source paths, current status, test commands and acceptance runs. These files are sufficient on a fresh clone.
 
-- The active project is a Pi 5 microSD image built with LibreELEC and this Kodi application fork. Keep appliance UI and business logic here. Reuse LibreELEC's board packages. The native/libVLC experiment is a separate alternative.
+- The active project is a pair of Pi 3B/3B+ and Pi 5 microSD images built with LibreELEC and this Kodi application fork. Keep appliance UI and business logic here. Reuse LibreELEC's board packages. The native/libVLC experiment is a separate alternative.
 - Use the existing Kodi input, player, rendering, audio, library and remote interfaces. Keep normal playback of ordinary Kodi file items working. Scope the automatic selector to appliance title playback and make TV, Saved, Continue Watching, episode and iOS entry points agree.
 - Follow the source call chain before editing. In this base, the error callback also posts a stopped event. Distinguish explicit Stop, normal completion, cancellation and failure. Guard retries against stale callbacks. A signed URL is transient and a bookmark belongs to the title.
 - Keep the approved source-selection behavior intact across tuning. Start with deterministic rules and synthetic movie/episode fixtures. Use the smallest relevant upstream test target. Measure Pi-specific behavior on the named OS build, TV and device. Desktop results prove desktop behavior.

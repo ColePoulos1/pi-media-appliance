@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "ApplianceHardware.h"
 #include "utils/Variant.h"
 
 #include <atomic>
@@ -21,6 +22,7 @@
 #include <string>
 #include <vector>
 
+struct VideoStreamInfo;
 class CFileItem;
 class CApplicationPlayer;
 
@@ -167,6 +169,8 @@ struct FileEvidence
   TrackEvidence audio;
   TrackEvidence subtitles;
   std::set<std::string> forcedSubtitles;
+  unsigned int bitDepth{0};
+  double frameRate{0.0};
 };
 
 struct FileCandidate
@@ -194,6 +198,7 @@ struct DeviceCapabilities
   std::optional<std::set<std::string>> codecs;
   std::optional<std::set<std::string>> hdrFormats;
   std::optional<bool> supports3D{};
+  Hardware hardware{Hardware::Desktop};
 };
 
 struct SelectionPreferences
@@ -249,6 +254,8 @@ bool MatchMediaFile(const std::string& folder,
 Profile GetQualityProfile();
 void ApplySelectionSettings(SelectionPreferences& preferences);
 DeviceCapabilities GetPlaybackDevice();
+bool CompatibleVideo(const VideoStreamInfo& video, Hardware hardware);
+bool CompatibleSource(const FileCandidate& file, Hardware hardware);
 std::string PreferredAudio(const CVariant& entry, bool preferSub);
 int AudioPriority(const std::string& language, const std::string& preferred);
 bool EnableSubtitles(const std::string& audio, bool always);

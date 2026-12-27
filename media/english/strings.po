@@ -24986,3 +24986,7 @@ msgstr ""
 msgctxt "#42256"
 msgid "Couldn’t load all rows. Retry"
 msgstr ""
+
+msgctxt "#42257"
+msgid "No compatible video found. Pi 3 needs 8-bit SDR H.264 up to 1080p."
+msgstr ""

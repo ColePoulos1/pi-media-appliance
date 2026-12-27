@@ -196,6 +196,8 @@ struct SelectionStream
   CRect VideoRect;
   std::string stereo_mode;
   float aspect_ratio = 0.0f;
+  int bitDepth = 0;
+  double frameRate = 0.0;
   StreamHdrType hdrType = StreamHdrType::HDR_TYPE_NONE;
 };
 

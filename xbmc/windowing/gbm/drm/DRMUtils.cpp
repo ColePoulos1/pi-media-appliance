@@ -13,6 +13,7 @@
 #include "utils/DRMHelpers.h"
 #include "utils/StringUtils.h"
 #include "utils/log.h"
+#include "video/ApplianceHardware.h"
 #include "windowing/GraphicContext.h"
 
 #include "PlatformDefs.h"
@@ -648,6 +649,9 @@ RESOLUTION_INFO CDRMUtils::GetResolutionInfo(drmModeModeInfoPtr mode)
 
   int limit = CServiceBroker::GetSettingsComponent()->GetSettings()->GetInt(
       SETTING_VIDEOSCREEN_LIMITGUISIZE);
+  // The settings file can come from a Pi 5 backup with Match Display selected.
+  if (KODI::APPLIANCE::GetHardware() == KODI::APPLIANCE::Hardware::Pi3)
+    limit = 3;
   if (limit > 0 && res.iScreenWidth > 1920 && res.iScreenHeight > 1080)
   {
     switch (limit)

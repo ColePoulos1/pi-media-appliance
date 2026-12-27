@@ -1,4 +1,4 @@
 interface:
   display_name: "Release Pi Update"
-  short_description: "Publish, count or stop Pi appliance updates"
-  default_prompt: "Use $release-pi-update to check how many Pis received the latest update."
+  short_description: "Publish, count or stop Coldi updates for Pi 3 and Pi 5"
+  default_prompt: "Use $release-pi-update to check how many Pi 3 devices received the latest update."

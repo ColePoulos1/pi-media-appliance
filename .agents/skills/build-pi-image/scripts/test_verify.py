@@ -1,13 +1,17 @@
 """Exercise the image gates with tiny synthetic FAT, SquashFS and update payloads on Linux."""
 import gzip
+import hashlib
 from pathlib import Path
 import struct
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from verify import check_packages, partitions, verify_image
+from targets import TARGETS
+from verify import check_boot, check_packages, partitions, verify_image
 
 
 APPLIANCE_FILES = {
@@ -31,6 +35,16 @@ APPLIANCE_FILES = {
 
 
 class ImageVerification(unittest.TestCase):
+    def test_target_selection(self):
+        script = Path(__file__).with_name("targets.py")
+        for name, expected in (("pi3", "RPi RPi2 arm"), ("pi5", "RPi RPi5 aarch64")):
+            self.assertEqual(subprocess.check_output(
+                [sys.executable, "-B", script, name, "0.2.0"], text=True).strip(), expected)
+        for args in ((), ("both", "0.2.0"), ("pi3", "0.1.2"), ("pi5", "0.2.0-pi5")):
+            with self.subTest(args=args):
+                self.assertNotEqual(subprocess.run(
+                    [sys.executable, "-B", script, *args], capture_output=True).returncode, 0)
+
     def test_package_selection(self):
         for path in ("usr/lib/libsmbclient.so", "usr/sbin/connmand", "usr/sbin/seedrng",
                      "usr/share/kodi/media/english/strings.po", "usr/share/kodi/media/metadata/local.xml",
@@ -73,7 +87,45 @@ class ImageVerification(unittest.TestCase):
     def test_ssh_release(self):
         self.check_release(True)
 
-    def check_release(self, ssh):
+    def test_pi3_release(self):
+        fixture = {name: hashlib.sha256(name.encode()).hexdigest() for name in TARGETS["pi3"].firmware}
+        with patch.dict(TARGETS["pi3"].firmware, fixture):
+            self.check_release(False, "pi3")
+
+    def test_wrong_board(self):
+        for profile in TARGETS:
+            with self.subTest(profile=profile), self.assertRaisesRegex(ValueError, "appliance Kodi"):
+                fixture = {name: hashlib.sha256(name.encode()).hexdigest() for name in TARGETS[profile].firmware}
+                with patch.dict(TARGETS[profile].firmware, fixture):
+                    self.check_release(False, profile, wrong_elf=True)
+
+    def test_boot_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            board = TARGETS["pi3"]
+            self.boot_files(directory, "pi3")
+            with self.assertRaisesRegex(ValueError, "firmware"):
+                check_boot(directory, board)
+            (directory / "bcm2710-rpi-3-b.dtb").write_bytes(
+                (directory / "bcm2710-rpi-3-b-plus.dtb").read_bytes())
+            with self.assertRaisesRegex(ValueError, "device tree"):
+                check_boot(directory, board)
+            (directory / "kernel.img").write_bytes(b"wrong")
+            with self.assertRaisesRegex(ValueError, "zImage"):
+                check_boot(directory, board)
+
+    @staticmethod
+    def boot_files(directory, profile):
+        board = TARGETS[profile]
+        kernel = bytes(36) + bytes.fromhex("18286f01") if profile == "pi3" else gzip.compress(bytes(56) + b"ARMd")
+        (directory / "kernel.img").write_bytes(kernel)
+        for name, model in board.trees.items():
+            (directory / name).write_bytes(bytes.fromhex("d00dfeed") + model + b"\0")
+        for name in ("config.txt", "distroconfig.txt", *board.firmware):
+            (directory / name).write_bytes(name.encode())
+
+    def check_release(self, ssh, profile="pi5", wrong_elf=False):
+        board = TARGETS[profile]
         with tempfile.TemporaryDirectory() as tmp:
             job = Path(tmp)
             tree = job / "rootfs"
@@ -82,7 +134,10 @@ class ImageVerification(unittest.TestCase):
             credential.write_bytes(b"fixture-only")
             settings = "usr/share/kodi/system/"
             ui = "usr/share/kodi/media/ui/"
-            elf = b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00"
+            if (profile == "pi3") != wrong_elf:
+                elf = b"\x7fELF\x01\x01" + bytes(12) + b"\x28\x00"
+            else:
+                elf = b"\x7fELF\x02\x01" + bytes(12) + b"\xb7\x00"
             seed = b"[Service]\nExecStart=/usr/sbin/seedrng -d /storage/.cache/seedrng\n"
             for path, data in {
                 **dict.fromkeys(APPLIANCE_FILES, b"fixture"),
@@ -99,9 +154,11 @@ class ImageVerification(unittest.TestCase):
                 "usr/lib/systemd/system/tz-data.service":
                     b"[Service]\nEnvironment=TIMEZONE=America/Phoenix\n",
                 settings + "settings/appliance.xml":
-                    b'<settings><setting id="videoscreen.limitguisize"><default>0</default></setting></settings>',
+                    (f'<settings><setting id="videoscreen.limitguisize"><default>{board.gui_limit}'
+                     '</default></setting></settings>').encode(),
+                settings + "appliance-target": (profile + "\n").encode(),
                 settings + "appliance-revision": revision.encode(),
-                settings + "appliance-update-version": b"1704067200",
+                settings + "appliance-update-version": b"0.2.0",
                 settings + "appliance-tmdb-token": credential.read_bytes(),
                 "usr/lib/kodi/kodi.bin": elf + b"/trending/all/day appliance-update.conf "
                                          b"net.connman.Manager GetServices RegisterAgent",
@@ -127,50 +184,53 @@ class ImageVerification(unittest.TestCase):
                 subprocess.run(["bash", Path(__file__).with_name("stage-test-ssh.sh"), tree, public],
                                check=True)
             subprocess.run(["mksquashfs", tree, job / "SYSTEM", "-noappend", "-quiet"], check=True)
-            (job / "kernel.img").write_bytes(b"kernel")
-            (job / "bcm2712-rpi-5-b.dtb").write_bytes(b"dtb")
+            self.boot_files(job, profile)
             fat = job / "boot.fat"
             with fat.open("wb") as dest:
                 dest.truncate(8192 * 1024)
             subprocess.run(["mformat", "-i", fat, "::"], check=True)
-            files = ("SYSTEM", "kernel.img", "bcm2712-rpi-5-b.dtb")
+            files = ("SYSTEM", "kernel.img", "config.txt", "distroconfig.txt", *board.trees, *board.firmware)
             subprocess.run(["mcopy", "-i", fat, *(job / f for f in files), "::/"], check=True)
             count = fat.stat().st_size // 512
             mbr = bytearray(512)
             mbr[510:] = b"\x55\xaa"
             struct.pack_into("<B3xII", mbr, 450, 0x0c, 1, count)
             struct.pack_into("<B3xII", mbr, 466, 0x83, count + 1, 1)
-            name = "LibreELEC-RPi5.aarch64-12.2-fixture"
+            name = f"LibreELEC-{board.board}-12.2-fixture"
             with gzip.open(job / (name + ".img.gz"), "wb") as out:
                 out.write(mbr + fat.read_bytes() + bytes(512))
 
             def update():
                 with tarfile.open(job / (name + ".tar"), "w") as out:
-                    for src, dest in zip(files, ("target/SYSTEM", "target/KERNEL",
-                                                 "3rdparty/bootloader/bcm2712-rpi-5-b.dtb")):
+                    for src in files:
+                        dest = {"SYSTEM": "target/SYSTEM", "kernel.img": "target/KERNEL"}.get(
+                            src, f"3rdparty/bootloader/{src}")
                         out.add(job / src, arcname=f"{name}/{dest}")
 
             update()
+            if wrong_elf:
+                verify_image(job, revision, "fixture", True, False, credential, "0.2.0", profile)
+                return
             with self.assertRaisesRegex(ValueError, "wrong release number"):
-                verify_image(job, revision, "fixture", True, False, credential, b"1704067201")
+                verify_image(job, revision, "fixture", True, False, credential, "0.2.1", profile)
             with self.assertRaisesRegex(ValueError, "test SSH mode"):
-                verify_image(job, revision, "fixture", True, False, credential, b"1704067200", None if ssh else public)
-            verify_image(job, revision, "fixture", True, False, credential, b"1704067200", public if ssh else None)
+                verify_image(job, revision, "fixture", True, False, credential, "0.2.0", profile, None if ssh else public)
+            verify_image(job, revision, "fixture", True, False, credential, "0.2.0", profile, public if ssh else None)
             if ssh:
                 public.write_bytes(b"other")
                 with self.assertRaisesRegex(ValueError, "public key"):
-                    verify_image(job, revision, "fixture", True, False, credential, b"1704067200", public)
+                    verify_image(job, revision, "fixture", True, False, credential, "0.2.0", profile, public)
                 return
             self.assertEqual(len((job / "SHA256SUMS.appliance").read_text().splitlines()), 2)
             with self.assertRaisesRegex(ValueError, "catalog build mode"):
-                verify_image(job, revision, "fixture", False, False, credential, b"1704067200")
+                verify_image(job, revision, "fixture", False, False, credential, "0.2.0", profile)
             credential.write_bytes(b"different-fixture")
             with self.assertRaisesRegex(ValueError, "credential differs"):
-                verify_image(job, revision, "fixture", True, False, credential, b"1704067200")
+                verify_image(job, revision, "fixture", True, False, credential, "0.2.0", profile)
             (job / "kernel.img").write_bytes(b"other kernel")
             update()
             with self.assertRaisesRegex(ValueError, "disagree"):
-                verify_image(job, revision, "fixture", True, False, credential, b"1704067200")
+                verify_image(job, revision, "fixture", True, False, credential, "0.2.0", profile)
 
 
 if __name__ == "__main__":

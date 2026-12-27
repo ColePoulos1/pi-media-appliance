@@ -72,6 +72,8 @@ struct VideoStreamInfo : StreamInfo
   CRect VideoRect;
   std::string stereoMode;
   int angles = 0;
+  int bitDepth = 0;
+  double frameRate = 0.0;
   StreamHdrType hdrType = StreamHdrType::HDR_TYPE_NONE;
 };
 

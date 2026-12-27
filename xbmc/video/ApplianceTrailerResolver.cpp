@@ -30,7 +30,9 @@ std::string MediaURL(const CVariant& format)
 
 namespace KODI::APPLIANCE
 {
-TrailerStreams SelectTrailerStreams(const CVariant& response, const std::string& videoId)
+TrailerStreams SelectTrailerStreams(const CVariant& response,
+                                    const std::string& videoId,
+                                    Hardware hardware)
 {
   if (response["playabilityStatus"]["status"].asString() != "OK" ||
       response["videoDetails"]["videoId"].asString() != videoId)
@@ -76,6 +78,22 @@ TrailerStreams SelectTrailerStreams(const CVariant& response, const std::string&
       if (!StringUtils::StartsWith(mime, "video/") || height <= 0 || height > 1080 ||
           (!avc && mime.find("vp9") == std::string::npos && mime.find("vp09") == std::string::npos))
         continue;
+      if (hardware == Hardware::Pi3)
+      {
+        const auto transfer = (*it)["colorInfo"]["transferCharacteristics"].asString();
+        const bool hdr = transfer.find("2084") != std::string::npos ||
+                         transfer.find("HLG") != std::string::npos ||
+                         transfer.find("ARIB") != std::string::npos ||
+                         (*it)["qualityLabel"].asString().find("HDR") != std::string::npos;
+        // AVC High 10, High 4:2:2 and High 4:4:4 profiles are outside the Pi 3 baseline.
+        const bool highDepth = mime.find("avc1.6e") != std::string::npos ||
+                               mime.find("avc1.7a") != std::string::npos ||
+                               mime.find("avc1.f4") != std::string::npos;
+        if (highDepth ||
+            !SupportsVideo(hardware, (*it)["width"].asInteger(), height, (*it)["fps"].asDouble(),
+                           (*it)["bitDepth"].asInteger(), hdr, !avc))
+          continue;
+      }
       const auto rank = std::make_tuple(height, combined, avc);
       const auto url = MediaURL(*it);
       if (!url.empty() && rank > bestVideo)

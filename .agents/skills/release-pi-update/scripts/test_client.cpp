@@ -11,9 +11,21 @@ int main()
   using namespace std::chrono_literals;
   assert(Enabled());
   const Device device;
+  assert(InstalledVersion() == "0.2.9-" + device.image.target);
+  for (const auto& entry : fs::directory_iterator("invalid"))
+  {
+    try
+    {
+      Release invalid(device, Read(entry.path()));
+      assert(false);
+    }
+    catch (const std::runtime_error&)
+    {
+    }
+  }
   auto manifest = Request(device, "latest");
   Release release(device, manifest);
-  assert(release.version == "0.1.0");
+  assert(release.version == "0.2.10");
   manifest.back() ^= 1;
   try
   {
@@ -38,7 +50,7 @@ int main()
   worker.wait();
   assert(!Process(false, 0, 12));
   assert(CanInstall() && Busy());
-  assert(Status().find("Downloading 0.1.0") != std::string::npos);
+  assert(Status().find("Downloading 0.2.10") != std::string::npos);
   InstallNow();
   assert(Status().find("Will restart when ready") != std::string::npos);
   assert(!CanInstall());
@@ -66,6 +78,15 @@ int main()
   Restore();
   assert(CanInstall());
   assert(Run(Job::STAGE, "different manifest").manifest.empty());
+  for (const std::string target : {"", "pi4", device.image.target == "pi3" ? "pi5" : "pi3"})
+  {
+    Save(SYSTEM / "appliance-target", target);
+    assert(Run(Job::STAGE, manifest).manifest.empty());
+    Restore();
+    assert(!CanInstall());
+  }
+  Save(SYSTEM / "appliance-target", device.image.target);
+  Restore();
   Save(CACHE / "partial", "abcdeg");
   assert(Run(Job::STAGE, manifest).manifest.empty()); // Recheck hash even after verification.
   Save(CACHE / "partial", "abcdef");
@@ -103,11 +124,12 @@ int main()
   Save(CACHE / "attempt", release.Id());
   Restore(); // Offline first boot records the date before the first online check.
   assert(!CanInstall());
-  assert(Status().find("Version 0.1.0") != std::string::npos);
+  assert(Status().find("Version 0.2.10") != std::string::npos);
   assert(Status().find("Last installed unknown") == std::string::npos);
   Save(CACHE / "installed", "1704067201");
   assert(Run(Job::CHECK, {}).message == "Up to date");
   assert(Read(CACHE / "installed") == "1704067201");
-  Save(SYSTEM / "appliance-update-version", std::to_string(release.number + 1));
+  Save(SYSTEM / "appliance-update-version", "0.2.11");
+  Save(SYSTEM / "appliance-revision", std::string(40, 'd'));
   assert(Run(Job::CHECK, {}).delay < 24h);
 }

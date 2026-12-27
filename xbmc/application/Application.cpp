@@ -45,6 +45,7 @@
 #include "cores/DataCacheCore.h"
 #include "cores/FFmpeg.h"
 #include "cores/IPlayer.h"
+#include "cores/VideoPlayer/Interface/StreamInfo.h"
 #include "cores/playercorefactory/PlayerCoreFactory.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogCache.h"
@@ -2343,6 +2344,8 @@ struct CApplication::AppliancePlayback
   std::optional<KODI::APPLIANCE::RankedFile> audioFallback;
   int fallbackScore{-1};
   bool acceptAudio{false};
+  std::string manualFile;
+  bool incompatibleVideo{false};
   static constexpr auto FALLBACK_RESERVE = 10s;
 
   KODI::APPLIANCE::PlaybackClock::time_point SearchDeadline() const
@@ -2355,6 +2358,26 @@ struct CApplication::AppliancePlayback
     return budget.CanTry(now) &&
            (!audioFallback || (budget.attempts + 1 < KODI::APPLIANCE::MAX_SOURCE_ATTEMPTS &&
                                now < SearchDeadline()));
+  }
+
+  bool RejectVideo(CApplicationPlayer& player)
+  {
+    using namespace KODI::APPLIANCE;
+    if (device.hardware != Hardware::Pi3 ||
+        (!manualFile.empty() && manualFile == StableFileKey(opening)))
+      return false;
+    VideoStreamInfo video;
+    player.GetVideoStreamInfo(CURRENT_STREAM, video);
+    if (CompatibleVideo(video, device.hardware))
+      return false;
+
+    // A fresh URL or alternate resolver points to exactly the same stream.
+    incompatibleVideo = true;
+    failed.insert(opening);
+    if (opening.tier == Tier::Remote)
+      SkipRemoteFile();
+    budget.Start(PlaybackClock::now());
+    return true;
   }
 
   bool DeferAudioMismatch(CApplicationPlayer& player)
@@ -2432,6 +2455,7 @@ struct CApplication::AppliancePlayback
     audioFallback.reset();
     fallbackScore = -1;
     acceptAudio = false;
+    manualFile.clear();
     local = Rank(localFiles);
     remote = Rank(remoteFiles);
     nextLocal = nextRemote = nextRoute = routeResolutions = 0;
@@ -2729,10 +2753,26 @@ void CApplication::ShowApplianceExhaustion()
   const bool skipped = !attempt->preferences.skipped.empty();
   attempt->preferences.skipped.clear();
   attempt->ResetQueue();
+  // Only manual file choices may bypass the board filter. Keep Retry and the
+  // remainder of a manual attempt on the original automatic queues.
+  std::vector<RankedFile> manualLocal, manualRemote;
+  const bool pi3 = attempt->device.hardware == Hardware::Pi3;
+  if (pi3)
+  {
+    auto manual = attempt->device;
+    manual.hardware = Hardware::Desktop;
+    manualLocal = RankFiles(attempt->localFiles, attempt->context, attempt->preferences, manual);
+    manualRemote = RankFiles(attempt->remoteFiles, attempt->context, attempt->preferences, manual);
+    if (attempt->local.empty() && attempt->remote.empty() &&
+        (!manualLocal.empty() || !manualRemote.empty()))
+      attempt->incompatibleVideo = true;
+  }
   dialog->Reset();
   dialog->SetProperty("Retrieving", false);
   dialog->SetProperty("Detail", attempt->entry["query"].asString());
-  int heading = ProviderMessage(attempt->providerIssue);
+  int heading = attempt->incompatibleVideo && !attempt->offer
+                    ? 42257
+                    : ProviderMessage(attempt->providerIssue);
   if (!heading)
     heading = attempt->budget.CanTry(PlaybackClock::now()) ? 42021 : 42022;
   dialog->SetHeading(CVariant{heading});
@@ -2779,8 +2819,8 @@ void CApplication::ShowApplianceExhaustion()
       dialog->Add(URIUtils::GetFileName(identity.member));
     }
   };
-  addFiles(attempt->local, Tier::Local);
-  addFiles(attempt->remote, Tier::Remote);
+  addFiles(pi3 ? manualLocal : attempt->local, Tier::Local);
+  addFiles(pi3 ? manualRemote : attempt->remote, Tier::Remote);
   attempt->selecting = true;
   dialog->Open();
   attempt->selecting = false;
@@ -2796,6 +2836,7 @@ void CApplication::ShowApplianceExhaustion()
   attempt->budget = {};
   attempt->failed.clear();
   attempt->failedRoutes.clear();
+  attempt->incompatibleVideo = false;
   if (selected == 0)
   {
     attempt->discovered = false;
@@ -2830,15 +2871,21 @@ void CApplication::ShowApplianceExhaustion()
   {
     attempt->acceptAudio = true; // Respect an explicit file choice.
     const auto [tier, index] = choices.at(selected - firstFile);
-    if (tier == Tier::Local)
-      std::rotate(attempt->local.begin(), attempt->local.begin() + index,
-                  attempt->local.begin() + index + 1);
-    else
-    {
+    auto& queue = tier == Tier::Local ? attempt->local : attempt->remote;
+    if (tier == Tier::Remote)
       attempt->nextLocal = attempt->local.size();
-      std::rotate(attempt->remote.begin(), attempt->remote.begin() + index,
-                  attempt->remote.begin() + index + 1);
+    if (pi3)
+    {
+      auto& selectedFile = (tier == Tier::Local ? manualLocal : manualRemote).at(index);
+      attempt->manualFile = StableFileKey(selectedFile.file.identity);
+      queue.erase(std::remove_if(queue.begin(), queue.end(),
+                                 [&](const auto& file)
+                                 { return StableFileKey(file.file.identity) == attempt->manualFile; }),
+                  queue.end());
+      queue.insert(queue.begin(), std::move(selectedFile));
     }
+    else
+      std::rotate(queue.begin(), queue.begin() + index, queue.begin() + index + 1);
   }
   CGUIMessage retry(GUI_MSG_APPLIANCE_RETRY, 0, 0, token);
   windows.SendThreadMessage(retry);
@@ -2881,6 +2928,8 @@ void CApplication::AcceptApplianceSource()
   attempt->audioFallback.reset();
   attempt->fallbackScore = -1;
   attempt->acceptAudio = false;
+  attempt->manualFile.clear();
+  attempt->incompatibleVideo = false;
   attempt->avStarted = true;
   attempt->recovering = false;
   attempt->openingUntil.reset();
@@ -3380,6 +3429,15 @@ bool CApplication::OnMessage(CGUIMessage& message)
         }
         attempt->offer = KODI::APPLIANCE::ChooseCacheOffer(
             result->offers, attempt->context, attempt->preferences, attempt->device);
+        if (!attempt->offer && attempt->device.hardware == KODI::APPLIANCE::Hardware::Pi3 &&
+            !result->offers.empty() && result->files.empty())
+        {
+          auto manual = attempt->device;
+          manual.hardware = KODI::APPLIANCE::Hardware::Desktop;
+          if (KODI::APPLIANCE::ChooseCacheOffer(result->offers, attempt->context,
+                                                attempt->preferences, manual))
+            attempt->incompatibleVideo = true;
+        }
         attempt->discovered = true;
         attempt->providers = std::move(result->providers);
         attempt->remoteFiles = std::move(result->files);
@@ -3719,7 +3777,8 @@ bool CApplication::OnMessage(CGUIMessage& message)
         FailApplianceSource(true);
         return true;
       }
-      if (attempt->DeferAudioMismatch(*GetComponent<CApplicationPlayer>()))
+      const auto player = GetComponent<CApplicationPlayer>();
+      if (attempt->RejectVideo(*player) || attempt->DeferAudioMismatch(*player))
       {
         CloseApplianceSource();
         m_playerEvent.Set();

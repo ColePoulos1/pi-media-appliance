@@ -69,3 +69,24 @@ TEST(TestApplianceTrailerResolver, RejectsUntrustedAndIncompleteStreams)
   EXPECT_TRUE(ResolveTrailer("https://example.invalid/movie.mp4", std::atomic_bool{false}).video.empty());
   EXPECT_TRUE(ResolveTrailer("/movie-trailer.mp4", std::atomic_bool{true}).video.empty());
 }
+
+TEST(TestApplianceTrailerResolver, Pi3SelectsOnlyCompatibleAvc)
+{
+  CVariant response;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({
+    "playabilityStatus":{"status":"OK"}, "videoDetails":{"videoId":"aaaaaaaaaaa"},
+    "streamingData":{"formats":[
+      {"height":1080,"mimeType":"video/webm; codecs=vp09",
+       "url":"https://test.googlevideo.com/videoplayback?vp9"},
+      {"height":1080,"fps":60,"mimeType":"video/mp4; codecs=avc1.64002a",
+       "url":"https://test.googlevideo.com/videoplayback?fast"},
+      {"height":720,"fps":60,"mimeType":"video/mp4; codecs=avc1.4d401f",
+       "url":"https://test.googlevideo.com/videoplayback?sdr"}]}
+  })", response));
+  const auto select = [&] { return SelectTrailerStreams(response, "aaaaaaaaaaa", Hardware::Pi3); };
+  EXPECT_EQ(select().video, "https://test.googlevideo.com/videoplayback?sdr");
+  EXPECT_EQ(SelectTrailerStreams(response, "aaaaaaaaaaa", Hardware::Pi5).video,
+            "https://test.googlevideo.com/videoplayback?fast");
+  response["streamingData"]["formats"][2]["qualityLabel"] = "720p HDR";
+  EXPECT_TRUE(select().video.empty());
+}

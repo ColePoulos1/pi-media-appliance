@@ -17,6 +17,8 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 
+from targets import TARGETS
+
 
 def require(condition, message):
     if not condition:
@@ -99,8 +101,26 @@ def check_packages(paths, test_ssh):
     require(not excluded & paths, f"Unexpected appliance files: {sorted(excluded & paths)}")
 
 
-def verify_image(target, revision, version, online, evaluation, credential, epoch, public=None):
-    images = list(target.glob(f"LibreELEC-RPi5.aarch64-*-{version}.img.gz"))
+def check_boot(directory, board):
+    kernel = directory / "kernel.img"
+    if board.arch == "arm":
+        with kernel.open("rb") as source:
+            require(source.read(40)[36:] == b"\x18\x28\x6f\x01", "Wrong ARM zImage")
+    else:
+        with gzip.open(kernel, "rb") as source:
+            require(source.read(60)[56:] == b"ARM\x64", "Wrong ARM64 Image")
+    for name, model in board.trees.items():
+        tree = (directory / name).read_bytes()
+        require(tree.startswith(b"\xd0\x0d\xfe\xed") and model + b"\0" in tree,
+                f"Wrong device tree: {name}")
+    for name, expected in board.firmware.items():
+        with (directory / name).open("rb") as source:
+            require(digest(source) == expected, f"Wrong boot firmware: {name}")
+
+
+def verify_image(target, revision, version, online, evaluation, credential, release, profile, public=None):
+    board = TARGETS[profile]
+    images = list(target.glob(f"LibreELEC-{board.board}-*-{version}.img.gz"))
     require(len(images) == 1, "Missing or ambiguous flash image for this build")
     image, = images
     name = image.name[:-len(".img.gz")]
@@ -116,20 +136,25 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
         fat = f"{raw}@@{offset}"
         system = temp / "SYSTEM"
         with tarfile.open(update) as bundle:
-            for boot_file, member in [("SYSTEM", "target/SYSTEM"), ("kernel.img", "target/KERNEL"),
-                                      ("bcm2712-rpi-5-b.dtb", "3rdparty/bootloader/bcm2712-rpi-5-b.dtb")]:
+            files = {"SYSTEM": "target/SYSTEM", "kernel.img": "target/KERNEL"}
+            for boot_file in ("config.txt", "distroconfig.txt", *board.trees, *board.firmware):
+                files[boot_file] = f"3rdparty/bootloader/{boot_file}"
+            for boot_file, member in files.items():
                 dest = temp / boot_file
                 subprocess.run(["mcopy", "-i", fat, "::/" + boot_file, dest], check=True)
                 with bundle.extractfile(f"{name}/{member}") as archived, dest.open("rb") as actual:
                     require(dest.stat().st_size and digest(archived) == digest(actual),
                             f"Flash and update disagree on {boot_file}")
 
+        check_boot(temp, board)
+
         def content(path):
             return subprocess.check_output(["unsquashfs", "-cat", system, path])
 
         kodi = content("usr/lib/kodi/kodi.bin")
-        require(kodi[:6] == b"\x7fELF\x02\x01" and int.from_bytes(kodi[18:20], "little") == 183
-                and b"/trending/all/day" in kodi, "Missing AArch64 appliance Kodi")
+        require(kodi[:6] == b"\x7fELF" + bytes((board.elf_class, 1)) and
+                int.from_bytes(kodi[18:20], "little") == board.elf_machine and
+                b"/trending/all/day" in kodi, f"Missing {board.board} appliance Kodi")
         require(all(marker in kodi for marker in (b"net.connman.Manager", b"GetServices", b"RegisterAgent")),
                 "Missing native ConnMan support")
         require(b"libpython" not in kodi, "Kodi still references libpython")
@@ -154,12 +179,14 @@ def verify_image(target, revision, version, online, evaluation, credential, epoc
                 "Missing default Phoenix time zone")
         settings = "usr/share/kodi/system/"
         overlay = ElementTree.fromstring(content(settings + "settings/appliance.xml"))
-        require(overlay.findtext(".//setting[@id='videoscreen.limitguisize']/default") == "0",
-                "Pi GUI must default to the display resolution")
+        require(overlay.findtext(".//setting[@id='videoscreen.limitguisize']/default") == board.gui_limit,
+                "Wrong GUI resolution default")
+        require(content(settings + "appliance-target") == (profile + "\n").encode(),
+                "Wrong appliance target in SYSTEM")
         require(content(settings + "appliance-revision").decode().strip() == revision,
                 "Wrong appliance revision in SYSTEM")
         require(b"appliance-update.conf" in kodi and
-                content(settings + "appliance-update-version").strip() == epoch,
+                content(settings + "appliance-update-version").strip() == release.encode(),
                 "Missing appliance updater or wrong release number")
         with subprocess.Popen(["unsquashfs", "-ls", system], stdout=subprocess.PIPE, text=True) as proc:
             paths = {line.strip().removeprefix("squashfs-root/") for line in proc.stdout}
@@ -207,7 +234,8 @@ if __name__ == "__main__":
             verify_image(Path("/build/target"), os.environ["APPLIANCE_REVISION"],
                          os.environ["CUSTOM_VERSION"], os.environ["APPLIANCE_CATALOG"] == "online",
                          os.environ["APPLIANCE_EVALUATION"] == "yes", Path("/run/secrets/appliance-tmdb"),
-                         Path("/job-tools/update-version").read_bytes().strip(), public if public.is_file() else None)
+                         os.environ["APPLIANCE_VERSION"], os.environ["APPLIANCE_TARGET"],
+                         public if public.is_file() else None)
         elif len(sys.argv) == 3 and sys.argv[1] == "credential":
             check_credential(Path(sys.argv[2]))
         else:

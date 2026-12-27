@@ -7,6 +7,7 @@
  */
 
 #include "FileItem.h"
+#include "cores/VideoPlayer/Interface/StreamInfo.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/JSONVariantParser.h"
 #include "video/ApplianceBackup.h"
@@ -1171,4 +1172,112 @@ TEST(TestAppliancePlayback, AutomaticBackupWindow)
   EXPECT_FALSE(BACKUP::Due(scheduled, now, now - 1, true));
   EXPECT_FALSE(BACKUP::Due(scheduled - 1, now, now, false));
   EXPECT_FALSE(BACKUP::Due(scheduled + 1, now, now, false));
+}
+
+TEST(TestAppliancePlayback, Pi3FiltersLocalNamesBeforeScoringOrRemembering)
+{
+  const Title title{"/test/anchor.mkv", "movie:tmdb:900000001", {}};
+  DeviceCapabilities pi3;
+  pi3.hardware = Hardware::Pi3;
+  SelectionPreferences preferences;
+  preferences.capabilityOverrides = {2160, std::nullopt, std::set<std::string>{"hdr10"}};
+  CVariant entry;
+  entry["local"] = CVariant(CVariant::VariantTypeArray);
+  for (const auto* name : {"1080p.HEVC", "1080p.h.265", "x265", "av01", "AV1", "VP09", "vp9",
+                           "H264.10-bit", "H264.Hi10P", "H264.[10bit]", "2160p", "4K", "UHD",
+                           "H264.HDR", "HDR10+", "HLG", "DoVi", "DV", "Dolby.Vision",
+                           "1080p60.AVC", "1080p.H264.30.5fps", "1080p.H264.59.94fps", "1080p.50.fps", "XviD",
+                           "MPEG-2", "VC-1"})
+    entry["local"].push_back(std::string("/test/Example.") + name + ".mkv");
+  auto files = LocalFiles(entry, title);
+  ASSERT_EQ(files.size(), entry["local"].size());
+  for (const auto& file : files)
+    EXPECT_FALSE(CompatibleSource(file, pi3.hardware)) << file.localPath;
+  const auto remembered = StableFileKey(files.front().identity);
+  for (const auto* name : {"Unknown", "1080p", "480p.x264", "720p60.AVC1", "1080p.29.97fps.H.264"})
+    entry["local"].push_back(std::string("/test/Example.") + name + ".mkv");
+  files = LocalFiles(entry, title);
+  const TitleContext movie{title.key, 120min};
+  for (const auto profile : {Profile::Balanced, Profile::HighQuality, Profile::DataSaver})
+  {
+    preferences.profile = profile;
+    auto ranked = RankFiles(files, movie, preferences, pi3);
+    PreferWorkingFile(ranked, remembered);
+    ASSERT_EQ(ranked.size(), 5u);
+    EXPECT_EQ(ranked[0].file.evidence.front().resolution, 1080u);
+    EXPECT_EQ(ranked[1].file.evidence.front().resolution, 720u);
+    EXPECT_EQ(ranked[2].file.evidence.front().resolution, 480u);
+    EXPECT_TRUE(ranked[3].file.evidence.front().codec.empty());
+    EXPECT_TRUE(ranked[4].file.evidence.front().codec.empty());
+  }
+}
+
+TEST(TestAppliancePlayback, Pi3RemoteCacheAndLargeFiles)
+{
+  const TitleContext title{"episode:tmdb:900000002", 100min};
+  DeviceCapabilities device;
+  device.hardware = Hardware::Pi3;
+  const auto bytes = FileSize::FromMemberBytes(CVariant{uint64_t{6'000'000'000}});
+  auto file = Remote(title, 'a', bytes);
+  auto incompatible = Remote(title, 'b', bytes);
+  incompatible.evidence.front().codec = "hevc";
+  incompatible.evidence.front().resolution = 2160;
+  incompatible.evidence.front().hdr = "hdr10";
+  auto unknown = Remote(title, 'c', bytes);
+  unknown.evidence.front().codec.clear();
+  auto local = unknown;
+  local.identity = {Tier::Local, {}, "/test/unknown.mkv"};
+  auto ranked = RankFiles({incompatible, file, unknown, local}, title, {}, device);
+  ASSERT_EQ(ranked.size(), 3u);
+  EXPECT_EQ(ranked[0].file.identity.tier, Tier::Local);
+  EXPECT_EQ(ranked[1].file.identity.torrentHash, file.identity.torrentHash);
+  ASSERT_TRUE(ranked[1].mbPerMinute);
+  EXPECT_DOUBLE_EQ(*ranked[1].mbPerMinute, 60.0);
+  SelectionPreferences preferences;
+  preferences.maxStreamBytes = 5'000'000'000;
+  EXPECT_TRUE(RankFiles({file}, title, preferences, device).empty());
+  CacheOffer offer{std::string(40, 'a'), "Example", 20, incompatible.evidence.front()};
+  EXPECT_FALSE(ChooseCacheOffer({offer}, title, {}, device));
+  offer.evidence = file.evidence.front();
+  EXPECT_TRUE(ChooseCacheOffer({offer}, title, {}, device));
+  FileEvidence rate;
+  rate.frameRate = 60;
+  file.evidence.push_back(rate);
+  EXPECT_TRUE(RankFiles({file}, title, {}, device).empty());
+  device.hardware = Hardware::Pi5;
+  EXPECT_EQ(RankFiles({file, incompatible}, title, {}, device).size(), 2u);
+}
+
+TEST(TestAppliancePlayback, Pi3ChecksTheOpenedStream)
+{
+  VideoStreamInfo video;
+  video.valid = true;
+  video.codecName = "h264";
+  video.width = 1920;
+  video.height = 1080;
+  video.bitDepth = 8;
+  video.frameRate = 30.0;
+  EXPECT_TRUE(CompatibleVideo(video, Hardware::Pi3));
+  video.frameRate = 30000.0 / 1001;
+  EXPECT_TRUE(CompatibleVideo(video, Hardware::Pi3));
+  video.frameRate = 60000.0 / 1001;
+  EXPECT_FALSE(CompatibleVideo(video, Hardware::Pi3));
+  video.height = 720;
+  video.width = 1280;
+  EXPECT_TRUE(CompatibleVideo(video, Hardware::Pi3));
+  video.bitDepth = 10;
+  EXPECT_FALSE(CompatibleVideo(video, Hardware::Pi3));
+  video.bitDepth = 8;
+  video.hdrType = StreamHdrType::HDR_TYPE_HLG;
+  EXPECT_FALSE(CompatibleVideo(video, Hardware::Pi3));
+  video.hdrType = StreamHdrType::HDR_TYPE_NONE;
+  video.codecName = "hevc";
+  EXPECT_FALSE(CompatibleVideo(video, Hardware::Pi3));
+  video.width = 3840;
+  video.height = 2160;
+  EXPECT_TRUE(CompatibleVideo(video, Hardware::Pi5));
+  EXPECT_TRUE(CompatibleVideo(video, Hardware::Desktop));
+  video.codecName = "h264";
+  video.frameRate = 24;
+  EXPECT_FALSE(CompatibleVideo(video, Hardware::Pi3));
 }

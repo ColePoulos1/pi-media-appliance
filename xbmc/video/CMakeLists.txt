@@ -27,6 +27,7 @@ set(SOURCES ApplianceBackup.cpp
 
 set(HEADERS ApplianceBackup.h
             ApplianceBackupStorage.h
+            ApplianceHardware.h
             AppliancePlayback.h
             ApplianceState.h
             ApplianceTorrent.h

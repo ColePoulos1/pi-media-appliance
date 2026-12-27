@@ -192,10 +192,11 @@ constexpr int LIMIT_1080P = 3;
 bool ChooseGuiResolution(CGUIDialogSelect& dialog)
 {
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
-  const int previous = settings->GetInt(GUI_LIMIT);
+  const bool pi3 = KODI::APPLIANCE::GetHardware() == KODI::APPLIANCE::Hardware::Pi3;
+  const int previous = pi3 ? LIMIT_1080P : settings->GetInt(GUI_LIMIT);
   dialog.Reset();
   dialog.SetHeading(CVariant{"GUI Resolution"});
-  const int match = dialog.Add("Match Display");
+  const int match = pi3 ? -1 : dialog.Add("Match Display");
   const int capped = dialog.Add("Limit to 1080p");
   if (previous == MATCH_DISPLAY || previous == LIMIT_1080P)
     dialog.SetSelected(previous == MATCH_DISPLAY ? match : capped);
@@ -387,13 +388,17 @@ bool EditChoice(CGUIDialogSelect& dialog, const std::shared_ptr<CSettingString>&
   dialog.Reset();
   dialog.SetHeading(CVariant{setting->GetLabel()});
   StringSettingOptions options;
+  const bool pi3Limit = setting->GetId() == "appliance.maxresolution" &&
+                        KODI::APPLIANCE::GetHardware() == KODI::APPLIANCE::Hardware::Pi3;
   for (const auto& [label, value] : setting->GetTranslatableOptions())
-    options.emplace_back(g_localizeStrings.Get(label), value);
+    if (!pi3Limit || value != "2160")
+      options.emplace_back(g_localizeStrings.Get(label), value);
   const auto previous = setting->GetValue();
+  const auto effective = pi3Limit && previous == "2160" ? "1080" : previous;
   for (const auto& option : options)
   {
     const auto index = dialog.Add(option.label);
-    if (option.value == previous)
+    if (option.value == effective)
       dialog.SetSelected(index);
   }
   dialog.Open();
@@ -1836,7 +1841,8 @@ void CGUIWindowHome::OpenApplianceSettings()
   while (IsActive() && !g_application.IsStopping())
   {
     dialog->Reset();
-    dialog->SetHeading(CVariant{5});
+    const auto version = KODI::APPLIANCE::UPDATE::InstalledVersion();
+    dialog->SetHeading(version.empty() ? CVariant{5} : CVariant{"Settings · " + version});
     const int playback = dialog->Add(g_localizeStrings.Get(42000));
     const int folders = dialog->Add(g_localizeStrings.Get(42026));
     const int account = dialog->Add(g_localizeStrings.Get(42033));

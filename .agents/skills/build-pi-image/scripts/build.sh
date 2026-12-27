@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 usage() {
-  echo "Usage: build.sh start JOB_DIR (--tmdb-file FILE | --offline) [--bitsearch-evaluation] [--test-ssh PUBLIC_KEY]" >&2
+  echo "Usage: build.sh start JOB_DIR --target pi3|pi5 [--version VERSION] (--tmdb-file FILE | --offline) [--bitsearch-evaluation] [--test-ssh PUBLIC_KEY]" >&2
   echo "       build.sh resume JOB_DIR" >&2
   exit 2
 }
@@ -20,6 +20,16 @@ le_pin=6209f5a3b067c45fbf527286dd84ee483294b46a
 case "$job/" in "$repo/"*) echo "Use a private job directory outside the source checkout." >&2; exit 1;; esac
 case "$action" in
   start)
+    [[ $# -ge 3 && $1 == --target ]] || usage
+    target=$2
+    shift 2
+    version=0.2.0
+    if [[ ${1:-} == --version ]]; then
+      [[ $# -ge 3 ]] || usage
+      version=$2
+      shift 2
+    fi
+    board=$(python3 -B "$scripts/targets.py" "$target" "$version")
     case "${1:-}" in
       --tmdb-file) [[ $# -ge 2 ]] || usage; key=$(realpath -e -- "$2"); shift 2;;
       --offline) key=""; shift;;
@@ -64,12 +74,13 @@ name=pi-media-$(printf '%s' "$job" | sha256sum | cut -c1-16)
 printf '%s\n' "$name" > container-name
 if [[ $action == start ]]; then
   mkdir sources tools
-  cp "$scripts"/{worker.sh,verify.py,stage-test-ssh.sh,archives.py} tools/
+  cp "$scripts"/{worker.sh,verify.py,targets.py,stage-test-ssh.sh,archives.py} tools/
   if [[ -n "$public" ]]; then
     awk '{print $1, $2}' "$public" > tools/test-ssh.pub
     ssh-keygen -lf tools/test-ssh.pub >/dev/null
   fi
-  git -C "$repo" show -s --format=%ct "$revision" > tools/update-version
+  printf '%s\n' "$version" > tools/update-version
+  printf '%s\n' "$target" > target
   printf '%s\n' "$revision" > revision
   printf '%s\n' "$key" > credential-path
   printf '%s\n' "$evaluation" > evaluation
@@ -115,6 +126,7 @@ if [[ $action == start ]]; then
   [[ -z "$key" ]] || mode=online
   printf '%s\n' "$mode" > catalog-mode
   printf 'Kodi %s\nLibreELEC %s\nKodi archive SHA256 %s\nCatalog %s\nBitSearch evaluation %s\n' "$revision" "$le_pin" "$digest" "$mode" "$evaluation" > provenance
+  printf 'Target %s\nVersion %s\nBoard %s\n' "$target" "$version" "$board" >> provenance
   if [[ -n "$public" ]]; then
     echo "Test SSH $(ssh-keygen -lf tools/test-ssh.pub | cut -d' ' -f2)" >> provenance
   else
@@ -124,6 +136,12 @@ if [[ $action == start ]]; then
 else
   key=$(cat credential-path)
   revision=$(cat revision)
+  target=$(cat target)
+  version=$(cat tools/update-version)
+  board=$(python3 -B tools/targets.py "$target" "$version")
+  for field in "Kodi $revision" "Target $target" "Version $version" "Board $board"; do
+    grep -Fxq "$field" provenance || { echo "Job identity changed." >&2; exit 1; }
+  done
   if docker container inspect "$name" >/dev/null 2>&1; then
     state=$(docker inspect -f '{{.State.Status}} {{.State.ExitCode}}' "$name")
     case "$state" in
@@ -143,9 +161,11 @@ cache="$HOME/.cache/pi-media-appliance/archives"
 mkdir -p "$cache"
 mounts+=(--volume "$cache:/archive-cache")
 if [[ -n "$key" ]]; then mounts+=(--volume "$key:/run/secrets/appliance-tmdb:ro"); fi
+read -r project device arch <<< "$board"
 docker run -d --name "$name" --cpus=2 --cpu-shares=128 --memory=6g --memory-swap=6g \
   --pids-limit=2048 --security-opt=no-new-privileges --cap-drop=ALL --log-driver=local \
-  --user "$(id -u):$(id -g)" -e HOME=/build/.builder-home -e PROJECT=RPi -e DEVICE=RPi5 -e ARCH=aarch64 \
+  --user "$(id -u):$(id -g)" -e HOME=/build/.builder-home -e "PROJECT=$project" -e "DEVICE=$device" -e "ARCH=$arch" \
+  -e "APPLIANCE_TARGET=$target" -e "APPLIANCE_VERSION=$version" \
   -e THREADCOUNT=2 -e CONCURRENCY_MAKE_LEVEL=2 -e BUILDER_NAME=pi-media-appliance \
   -e "APPLIANCE_REVISION=$revision" -e "APPLIANCE_EVALUATION=$(cat evaluation)" \
   -e "CUSTOM_VERSION=12.2.1-field-${revision:0:12}" -e "APPLIANCE_CATALOG=$(cat catalog-mode)" \

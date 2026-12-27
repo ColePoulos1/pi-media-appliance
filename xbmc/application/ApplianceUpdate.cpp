@@ -2,8 +2,11 @@
 #include "ApplianceUpdate.h"
 
 #if defined(TARGET_LINUX)
+#include "video/ApplianceHardware.h"
+
 #include <array>
 #include <atomic>
+#include <charconv>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -16,6 +19,7 @@
 
 #include <curl/curl.h>
 #include <openssl/evp.h>
+#include <rapidjson/document.h>
 
 namespace KODI::APPLIANCE::UPDATE
 {
@@ -67,13 +71,58 @@ std::string Hex(const std::string& value, size_t bytes)
   return result;
 }
 
+using Version = std::array<unsigned, 3>;
+
+Version Numeric(const std::string& text)
+{
+  Version result{};
+  const char* cursor = text.data();
+  const char* end = cursor + text.size();
+  for (size_t index = 0; index < result.size(); ++index)
+  {
+    if (index)
+      Require(cursor != end && *cursor++ == '.');
+    const auto [next, error] = std::from_chars(cursor, end, result[index]);
+    Require(error == std::errc{} && next - cursor <= 9 && (next - cursor == 1 || *cursor != '0'));
+    cursor = next;
+  }
+  Require(cursor == end && result >= Version{0, 2, 0});
+  return result;
+}
+
+std::string Identity(const char* name)
+{
+  auto value = Read(SYSTEM / name);
+  if (!value.empty() && value.back() == '\n')
+    value.pop_back();
+  return value;
+}
+
+struct Image
+{
+  const std::string target = Identity("appliance-target");
+  const Hardware hardware = ParseHardware(target);
+  const std::string version = Identity("appliance-update-version");
+  const Version number = Numeric(version);
+  const std::string revision = Identity("appliance-revision");
+
+  Image()
+  {
+    Require(hardware != Hardware::Unknown);
+    Hex(revision, 20);
+  }
+};
+
 struct Device
 {
+  Image image;
   std::string url, token, key, channel;
   Device()
   {
     std::istringstream input(Read(CONFIG));
-    Require(bool(input >> url >> token >> key >> channel));
+    std::string target, extra;
+    Require(bool(input >> url >> token >> key >> channel >> target) && !(input >> extra) &&
+            target == image.target);
     Require(url.find("https://") == 0 && (channel == "stable" || channel == "testing"));
     Hex(token, 32);
     key = Hex(key, 32);
@@ -82,9 +131,9 @@ struct Device
 
 struct Release
 {
-  int64_t number{};
+  Version number{};
   uint64_t size{};
-  std::string revision, hash, version;
+  std::string revision, hash, version, target;
 
   Release(const Device& device, const std::string& manifest)
   {
@@ -99,20 +148,31 @@ struct Release
     Require(key && ctx && EVP_DigestVerifyInit(ctx.get(), nullptr, nullptr, nullptr, key.get()) == 1 &&
             EVP_DigestVerify(ctx.get(), reinterpret_cast<const unsigned char*>(sig.data()), sig.size(),
                              reinterpret_cast<const unsigned char*>(body.data()), body.size()) == 1);
-    std::string board, channel;
-    std::istringstream input(body);
-    Require(bool(input >> board >> channel >> number >> revision >> size >> hash));
-    Require(board == "RPi5.aarch64" && channel == device.channel && number > 0 && size > 0 &&
-            size <= 1024ULL * 1024 * 1024);
+    rapidjson::Document doc;
+    Require(body.find('\0') == std::string::npos &&
+            !doc.Parse<rapidjson::kParseIterativeFlag>(body.c_str()).HasParseError() &&
+            doc.IsObject() && doc.MemberCount() == 8 && doc.HasMember("schema") &&
+            doc["schema"].IsInt() && doc["schema"].GetInt() == 2 && doc.HasMember("size") &&
+            doc["size"].IsUint64());
+    const auto field = [&](const char* name) {
+      Require(doc.HasMember(name) && doc[name].IsString());
+      return std::string(doc[name].GetString(), doc[name].GetStringLength());
+    };
+    size = doc["size"].GetUint64();
+    target = field("target");
+    Require(target == device.image.target && field("board") == HardwareBoard(device.image.hardware) &&
+            field("channel") == device.channel && size > 0 && size <= 1024ULL * 1024 * 1024);
+    version = field("version");
+    number = Numeric(version);
+    revision = field("revision");
     Hex(revision, 20);
-    hash = Hex(hash, 32);
-    // Older signed manifests end after the hash.
-    if (input >> version)
-      Require(version.size() <= 32 && version.find_first_not_of("0123456789.") == std::string::npos);
+    hash = Hex(field("sha256"), 32);
+    Require((number == device.image.number) == (revision == device.image.revision));
   }
 
-  std::string Label() const { return version.empty() ? revision.substr(0, 12) : version; }
-  std::string Id() const { return std::to_string(number); }
+  std::string Label() const { return version + "-" + target; }
+  std::string Id() const { return version; }
+  std::string Path() const { return "releases/" + version + "/"; }
 };
 
 struct Transfer
@@ -159,7 +219,7 @@ std::string Request(const Device& device,
   std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), curl_easy_cleanup);
   Require(curl && headers);
   auto* handle = curl.get();
-  curl_easy_setopt(handle, CURLOPT_URL, (device.url + "/v1/" + path).c_str());
+  curl_easy_setopt(handle, CURLOPT_URL, (device.url + "/v2/" + path).c_str());
   curl_easy_setopt(handle, CURLOPT_HTTPHEADER, headers.get());
 #ifdef APPLIANCE_UPDATE_FIXTURE
   curl_easy_setopt(handle, CURLOPT_CAINFO, "cert.pem");
@@ -229,10 +289,9 @@ struct Result
   std::chrono::seconds delay{24h};
 };
 
-bool Running(const Release& release)
+bool Running(const Release& release, const Image& image)
 {
-  return release.number == std::stoll(Read(SYSTEM / "appliance-update-version")) &&
-         Read(SYSTEM / "appliance-revision") == release.revision + "\n";
+  return release.number == image.number && release.revision == image.revision;
 }
 
 void RememberRunning(const Release& release)
@@ -244,9 +303,6 @@ void RememberRunning(const Release& release)
     Save(CACHE / "installed", std::to_string(std::time(nullptr)));
     Save(CACHE / "installed-id", release.Id());
   }
-  const auto version = release.revision + " " + release.version;
-  if (!release.version.empty() && Read(CACHE / "version") != version)
-    Save(CACHE / "version", version);
 }
 
 Result Run(Job job, const std::string& expected)
@@ -262,14 +318,14 @@ Result Run(Job job, const std::string& expected)
     if (job == Job::CHECK)
     {
       Save(CACHE / "checked", std::to_string(std::time(nullptr)));
-      if (Running(release))
+      if (Running(release, device.image))
       {
         RememberRunning(release);
-        Request(device, release.Id() + "/installed", true);
+        Request(device, release.Path() + "installed", true);
         return {"Up to date", {}};
       }
     }
-    Require(release.number > std::stoll(Read(SYSTEM / "appliance-update-version")));
+    Require(release.number > device.image.number);
     if (Read(CACHE / "attempt") == release.Id())
       return {"Update failed. Manual recovery required", {}};
     if (job == Job::STAGE)
@@ -290,13 +346,13 @@ Result Run(Job job, const std::string& expected)
       }
       return {"Downloading " + release.Label(), manifest};
     }
-    Request(device, release.Id() + ".tar", false, &release);
+    Request(device, release.Path() + "update.tar", false, &release);
     Require(Verified(release));
     Save(CACHE / "verified", release.Id());
     Result ready{"Update " + release.Label() + " is ready", manifest};
     try
     {
-      Request(device, release.Id() + "/verified", true);
+      Request(device, release.Path() + "verified", true);
     }
     catch (const std::exception&)
     {
@@ -330,10 +386,11 @@ void Restore()
     return;
   try
   {
-    const Release release(Device{}, saved);
-    if (Running(release))
+    const Device device;
+    const Release release(device, saved);
+    if (Running(release, device.image))
       RememberRunning(release);
-    else if (release.number > std::stoll(Read(SYSTEM / "appliance-update-version")) &&
+    else if (release.number > device.image.number &&
              Read(CACHE / "attempt") != release.Id() && Read(CACHE / "verified") == release.Id() &&
              fs::is_regular_file(CACHE / "partial") && fs::file_size(CACHE / "partial") == release.size)
     {
@@ -405,13 +462,22 @@ void InstallNow()
     immediate = offer; // Consent applies only to this exact signed manifest.
 }
 
+std::string InstalledVersion()
+{
+  try
+  {
+    const Image image;
+    return image.version + "-" + image.target;
+  }
+  catch (const std::exception&)
+  {
+    return {};
+  }
+}
+
 std::string Status()
 {
-  const auto revision = Read(SYSTEM / "appliance-revision");
-  std::string saved, version;
-  std::istringstream(Read(CACHE / "version")) >> saved >> version;
-  if (revision != saved + "\n" || version.empty())
-    version = revision.substr(0, 12);
+  const auto version = InstalledVersion();
   return "Version " + version + " · Last check " + LocalTime(CACHE / "checked", "never") +
          "\nLast installed " + LocalTime(CACHE / "installed", "unknown") + "\n" +
          (playing ? "Stop playback to update" : message) +
@@ -522,6 +588,7 @@ void Check() {}
 bool Busy() { return false; }
 bool CanInstall() { return false; }
 void InstallNow() {}
+std::string InstalledVersion() { return {}; }
 std::string Status() { return {}; }
 bool Process(bool, int, int) { return false; }
 } // namespace KODI::APPLIANCE::UPDATE

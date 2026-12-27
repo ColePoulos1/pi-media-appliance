@@ -576,13 +576,21 @@ diff --git a/projects/RPi/devices/RPi5/options b/projects/RPi/devices/RPi5/optio
 index 1377a7e..3a06381 100644
 --- a/projects/RPi/devices/RPi5/options
 +++ b/projects/RPi/devices/RPi5/options
-@@ -9,6 +9,21 @@
+@@ -9,7 +9,4 @@
      NOOBS_SUPPORTED_MODELS='"Pi 5"'
 
 -  # additional Firmware to use (dvb-firmware, misc-firmware, wlan-firmware)
 -    FIRMWARE="${FIRMWARE} rpi-eeprom flashrom"
-+  # Keep boot and Wi-Fi firmware. No tuner or Settings EEPROM editor.
-+    FIRMWARE="${FIRMWARE/dvb-firmware/}"
+-
+   # set the addon project
+     ADDON_PROJECT="ARMv8"
+diff --git a/projects/RPi/options b/projects/RPi/options
+--- a/projects/RPi/options
++++ b/projects/RPi/options
+@@ -66,4 +66,19 @@
+   # e.g. FIRMWARE="dvb-firmware misc-firmware wlan-firmware"
+-    FIRMWARE="misc-firmware wlan-firmware dvb-firmware brcmfmac_sdio-firmware-rpi"
++    FIRMWARE="misc-firmware wlan-firmware brcmfmac_sdio-firmware-rpi"
 +
 +  # The appliance plays files and streams through Kodi. Keep the SMB/NFS
 +  # clients, HTTP remote, Avahi, Bluetooth audio and CEC input.
@@ -599,12 +607,12 @@ index 1377a7e..3a06381 100644
 +    KODI_AIRTUNES_SUPPORT="yes"
 +    KODI_MYSQL_SUPPORT="none"
 
-   # set the addon project
+   # build with installer (yes / no)
 diff --git a/scripts/image b/scripts/image
 index 3d6c6d1..99dedf0 100755
 --- a/scripts/image
 +++ b/scripts/image
-@@ -240,4 +240,25 @@ cp -PR $(get_install_dir linux)/.image/${KERNEL_TARGET} ${TARGET_IMG}/${IMAGE_NA
+@@ -240,4 +240,26 @@ cp -PR $(get_install_dir linux)/.image/${KERNEL_TARGET} ${TARGET_IMG}/${IMAGE_NA
  chmod 0644 ${TARGET_IMG}/${IMAGE_NAME}.kernel
 
 +# Omit developer tools and diagnostic scripts that need a target Python.
@@ -617,6 +625,7 @@ index 3d6c6d1..99dedf0 100755
 +# Stage private appliance assets into the read-only system used by flash and update.
 +install -d "${INSTALL}/usr/share/kodi/system"
 +printf '%s\n' "${APPLIANCE_REVISION:?}" > "${INSTALL}/usr/share/kodi/system/appliance-revision"
++printf '%s\n' "${APPLIANCE_TARGET:?}" > "${INSTALL}/usr/share/kodi/system/appliance-target"
 +install -m 0644 /job-tools/update-version "${INSTALL}/usr/share/kodi/system/appliance-update-version" || exit 1
 +case "${APPLIANCE_CATALOG:?}" in
 +  online) install -m 0644 /run/secrets/appliance-tmdb "${INSTALL}/usr/share/kodi/system/appliance-tmdb-token" || exit 1 ;;

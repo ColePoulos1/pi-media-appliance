@@ -330,7 +330,10 @@ std::string ProwlarrProxy(const CVariant& release, const std::string& base)
 size_t ReleaseSuffix(const std::string& stem)
 {
   static const std::regex suffix(
-      R"( (?:2160p|1080[pi]|720p|576p|480p|web dl|webdl|web rip|webrip|blu ray|bluray|bdrip|brrip|dvdrip|hdtv|remux|x264|x265|hevc)(?: |$))");
+      R"( (?:(?:4320|2160|1440|1080|720|576|480)[pi][0-9]*|[48]k|uhd|[0-9]{3,4}x[0-9]{3,4}|)"
+      R"(web dl|webdl|web rip|webrip|blu ray|bluray|bdrip|brrip|dvdrip|hdtv|remux|)"
+      R"(x264|x265|h ?26[456]|hevc|hev1|hvc1|avc1?|av01|av1|vp0?[89]|xvid|divx|mpeg ?[24]|)"
+      R"(vc ?1|wmv|vvc|hi10p|1[02] ?bit|hdr10(?:[+]|plus)?|hdr|hlg|dovi|dv|dolby ?vision)(?: |$))");
   std::smatch match;
   return std::regex_search(stem, match, suffix) ? match.position() : std::string::npos;
 }
@@ -530,30 +533,62 @@ FileEvidence NameEvidence(const std::string& name, bool containsTitle)
   if (name.size() > 512)
     return evidence;
 
-  const std::string normalized = Words(name);
+  const std::string normalized = TitleWords(name);
   const size_t suffix = containsTitle ? ReleaseSuffix(normalized) : 0;
   if (suffix == std::string::npos)
     return evidence;
 
   const std::string words = " " + normalized.substr(suffix) + " ";
   const auto has = [&](const char* word) { return words.find(word) != std::string::npos; };
-  if (has(" 2160p "))
+  if (has(" 2160p ") || has(" uhd ") || has(" 4k ") || has(" 8k ") || has(" 4320p ") ||
+      has(" 1440p ") || has(" 3840x2160 ") || has(" 4096x2160 "))
     evidence.resolution = 2160;
-  else if (has(" 1080p "))
+  else if (has(" 1080p ") || has(" 1080i ") || has(" 1920x1080 "))
     evidence.resolution = 1080;
-  else if (has(" 720p "))
+  else if (has(" 720p ") || has(" 1280x720 "))
     evidence.resolution = 720;
-  else if (has(" 480p "))
+  else if (has(" 576p ") || has(" 576i "))
+    evidence.resolution = 576;
+  else if (has(" 480p ") || has(" 480i ") || has(" sd "))
     evidence.resolution = 480;
 
-  if (has(" hevc ") || has(" x265 ") || has(" h265 ") || has(" h 265 "))
+  // Words normalizes the decimal point in 29.97fps and 1080p59.94 to a space.
+  static const std::regex rate(
+      R"( (?:(4320|2160|1440|1080|720)[pi]([0-9]{2,3})(?: ([0-9]{1,3}))?(?: ?fps)?|)"
+      R"(([0-9]{2,3})(?: ([0-9]{1,3}))? ?fps) )");
+  std::smatch match;
+  if (std::regex_search(words, match, rate))
+  {
+    if (match[1].matched)
+      evidence.resolution = std::max(evidence.resolution, StringUtils::ToUint32(match[1].str()));
+    const size_t fps = match[1].matched ? 2 : 4;
+    evidence.frameRate = StringUtils::ToUint32(match[fps].str());
+    if (match[fps + 1].matched)
+      evidence.frameRate += StringUtils::ToUint32(match[fps + 1].str()) /
+                            std::pow(10.0, match[fps + 1].length());
+  }
+  if (has(" 12bit ") || has(" 12 bit "))
+    evidence.bitDepth = 12;
+  else if (has(" hi10p ") || has(" hi10 ") || has(" high10 ") || has(" high 10 ") ||
+      has(" 10bit ") || has(" 10 bit "))
+    evidence.bitDepth = 10;
+  else if (has(" 8bit ") || has(" 8 bit "))
+    evidence.bitDepth = 8;
+
+  if (has(" hevc ") || has(" x265 ") || has(" h265 ") || has(" h 265 ") || has(" hev1 ") ||
+      has(" hvc1 "))
     evidence.codec = "hevc";
-  else if (has(" av1 "))
+  else if (has(" av1 ") || has(" av01 "))
     evidence.codec = "av1";
-  else if (has(" vp9 "))
+  else if (has(" vp9 ") || has(" vp09 "))
     evidence.codec = "vp9";
-  else if (has(" x264 ") || has(" h264 ") || has(" h 264 "))
+  else if (has(" x264 ") || has(" h264 ") || has(" h 264 ") || has(" avc ") || has(" avc1 "))
     evidence.codec = "h264";
+  else if (has(" xvid ") || has(" divx ") || has(" mpeg4 ") || has(" mpeg 4 ") ||
+           has(" mpeg2 ") || has(" mpeg 2 ") || has(" vc1 ") || has(" vc 1 ") ||
+           has(" vp8 ") || has(" wmv ") || has(" vvc ") || has(" h266 ") ||
+           has(" h 266 "))
+    evidence.codec = "other";
 
   if (has(" remux "))
     evidence.source = Source::Remux;
@@ -562,7 +597,7 @@ FileEvidence NameEvidence(const std::string& name, bool containsTitle)
   else if (has(" web dl ") || has(" webdl "))
     evidence.source = Source::WebDl;
 
-  if (has(" dolby vision ") || has(" dovi "))
+  if (has(" dolby vision ") || has(" dovi ") || has(" dv ") || has(" dolbyvision "))
     evidence.hdr = "dolbyvision";
   else if (has(" hdr10+ ") || has(" hdr10plus "))
     evidence.hdr = "hdr10plus";
@@ -570,6 +605,8 @@ FileEvidence NameEvidence(const std::string& name, bool containsTitle)
     evidence.hdr = "hdr10";
   else if (has(" hlg "))
     evidence.hdr = "hlg";
+  else if (has(" hdr "))
+    evidence.hdr = "hdr";
   else if (has(" sdr "))
     evidence.hdr = "sdr";
 
@@ -662,6 +699,7 @@ double SizeScore(double mbPerMinute,
 struct OrderedFile
 {
   RankedFile ranked;
+  bool unknownFormat{false};
   std::pair<int, int> tracks;
   double quality{0.0};
   std::array<size_t, 5> sort{};
@@ -672,6 +710,8 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
                                     const SelectionPreferences& preferences,
                                     const DeviceCapabilities& device)
 {
+  if (!CompatibleSource(file, device.hardware))
+    return std::nullopt;
   const auto& overrides = preferences.capabilityOverrides;
   const auto& codecs = overrides.codecs ? overrides.codecs : device.codecs;
   const auto& hdrFormats = overrides.hdrFormats ? overrides.hdrFormats : device.hdrFormats;
@@ -699,7 +739,7 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
         (report.resolution && preferences.excludedResolutions.count(report.resolution)) ||
         (!report.codec.empty() && preferences.excludedCodecs.count(report.codec)) ||
         IsExcluded(report.codec, codecs) ||
-        (IsHdr(report.hdr) && IsExcluded(report.hdr, hdrFormats)))
+        (IsHdr(report.hdr) && report.hdr != "hdr" && IsExcluded(report.hdr, hdrFormats)))
       return std::nullopt;
 
     matched |= !report.titleKey.empty();
@@ -732,6 +772,13 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
   }
   if (!matched || !available)
     return std::nullopt;
+
+  if (device.hardware == Hardware::Pi3)
+  {
+    result.unknownFormat = !resolution || codecFactor == 0.0;
+    if (preferences.resolutionOrder.empty())
+      result.sort[0] = resolution;
+  }
 
   if (file.identity.tier == Tier::Remote)
   {
@@ -770,6 +817,34 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
   return result;
 }
 } // namespace
+
+bool CompatibleSource(const FileCandidate& file, Hardware hardware)
+{
+  if (hardware != Hardware::Pi3)
+    return true;
+
+  // Frame rate and resolution may come from different reports of the same member.
+  unsigned int resolution = 0;
+  double frameRate = 0.0;
+  for (const auto& report : file.evidence)
+  {
+    resolution = std::max(resolution, report.resolution);
+    frameRate = std::max(frameRate, report.frameRate);
+    if (resolution > 1080 || report.bitDepth > 8 ||
+        !SupportsVideo(hardware, 0, resolution, frameRate, report.bitDepth, IsHdr(report.hdr),
+                       !report.codec.empty() && report.codec != "h264"))
+      return false;
+  }
+  return true;
+}
+
+bool CompatibleVideo(const VideoStreamInfo& video, Hardware hardware)
+{
+  return !video.valid ||
+         SupportsVideo(hardware, video.width, video.height, video.frameRate, video.bitDepth,
+                       video.hdrType != StreamHdrType::HDR_TYPE_NONE,
+                       !video.codecName.empty() && video.codecName != "h264");
+}
 
 bool FileIdentity::operator<(const FileIdentity& other) const
 {
@@ -901,6 +976,8 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
                      const auto& b = right.ranked.file.identity;
                      if (a.tier != b.tier)
                        return a.tier < b.tier;
+                     if (left.unknownFormat != right.unknownFormat)
+                       return !left.unknownFormat;
                      if (left.tracks != right.tracks)
                        return left.tracks > right.tracks;
                      if (a.tier == Tier::Local && left.sort != right.sort)
@@ -1925,6 +2002,7 @@ void ApplySelectionSettings(SelectionPreferences& preferences)
 DeviceCapabilities GetPlaybackDevice()
 {
   DeviceCapabilities device;
+  device.hardware = GetHardware();
   if (const auto* window = CServiceBroker::GetWinSystem())
   {
     const auto hdr = window->GetDisplayHDRCapabilities();
@@ -3029,7 +3107,8 @@ std::vector<FileCandidate> LocalFiles(const CVariant& entry, const Title& title)
       continue;
 
     const std::string canonical = URIUtils::GetRealPath(url.GetWithoutUserDetails());
-    FileEvidence evidence = NameEvidence((*it)["format"].asString(), false);
+    const auto format = (*it)["format"].asString();
+    FileEvidence evidence = NameEvidence(format.empty() ? URIUtils::GetFileName(path) : format, false);
     evidence.titleKey = title.key;
     evidence.reportedBy = "local index";
     evidence.size = FileSize::FromMemberBytes((*it)["bytes"]);
@@ -3100,8 +3179,14 @@ FileCandidate ConfirmedCandidate(const std::string& titleKey,
   file.size = FileSize::FromMemberBytes(selected["size"]);
   file.availability = Availability::Available;
 
+  // The account listing can carry a format hint even when the member has a generic name.
+  evidence.push_back(NameEvidence(torrent["name"].asString(), true));
   for (auto& report : evidence)
   {
+    if (file.bitDepth)
+      report.bitDepth = 0;
+    if (file.frameRate)
+      report.frameRate = 0;
     if (file.resolution)
       report.resolution = 0;
     if (!file.codec.empty())

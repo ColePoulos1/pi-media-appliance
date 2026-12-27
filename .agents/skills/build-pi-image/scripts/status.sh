@@ -2,6 +2,7 @@
 set -euo pipefail
 cd -- "${1:?Usage: status.sh JOB_DIR}"
 if [[ ! -s container-name ]]; then echo "No build job has been initialized here."; exit 1; fi
+if [[ -s provenance ]]; then grep -E '^(Target|Version|Kodi|Board) ' provenance; fi
 name=$(cat container-name)
 docker info >/dev/null
 if ! docker container inspect "$name" >/dev/null 2>&1; then

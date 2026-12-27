@@ -26,6 +26,23 @@ Adapters should supply only what they can establish. Keep unknown values explici
 
 Apply explicit exclusions before ranking. Default to excluding known 3D releases. Honor device and display capabilities, viewer-set resolution or codec exclusions, applicable size or bandwidth caps, and files already rejected in this playback attempt. Use a viewer override when capability detection is inconclusive. User preferences for resolution, source, provider, or format can guide sorting within the eligible tier. A score or automatic rescrape cannot override eligibility rules.
 
+## Hardware limits from 0.2.0
+
+The read-only system file `/usr/share/kodi/system/appliance-target` selects the board profile. Pi 5 keeps display-aware 4K and HDR selection. Desktop development without a board identity has no Pi restrictions. A viewer can narrow the selection on a Pi 3B or 3B+ but restoring a Pi 5 profile cannot enable a format outside these limits.
+
+| Pi 3 evidence | Automatic behavior |
+| --- | --- |
+| H.264 / AVC, 8-bit SDR | Prefer 1080p up to 30 fps, then 720p and SD when otherwise comparable. Keep the three quality profiles and track preferences. |
+| Width over 1920, height over 1080, or more than 30 fps above the 1280×720 class | Skip. Check both dimensions so a cropped film still counts. |
+| HEVC, AV1, VP9, another known non-AVC codec, Hi10P, greater than eight bits, HDR including HDR10+, Dolby Vision or HLG | Skip regardless of saved settings. |
+| Unknown codec or resolution | Try after known formats in the same tier. Check the actual stream when it opens. |
+
+Apply the same exclusions to local files, confirmed torrent members, previous successes and cache proposals. Prefer the selected member's tags over pack hints. Local copies still precede remote files. Do not add a fixed bandwidth cap. Online trailers on Pi 3 require AVC and use the same video limits.
+
+At AV start compare the selected demux stream with the board limits before accepting it, recording a working file or writing watch state. A confirmed mismatch uses the existing retry budget and proceeds to the next distinct file without refreshing a link to the same member. Preserve the title bookmark and pick number. If the board limits leave no compatible source, explain the Pi 3 format requirement. Ordinary Kodi items and a viewer's explicit file choice remain outside automatic board filtering.
+
+The desktop `--pi3-playback` scenario in [the loopback driver](test_appliance_playback.py) requires a disposable install with the system target file containing `pi3`, a fresh profile and FFmpeg with 8-bit and 10-bit libx264. Check a mislabeled MPEG-4 video, a Hi10P video, two AVC fallbacks and a changed file at the last working path. The desktop scenario tests routing, retry and resume. Verify hardware decoding and sustained playback on the original Pi 3B separately.
+
 ## Rank eligible remote candidates
 
 **Selected-file size per minute is the primary quality signal among comparable remote releases.** Compute decimal MB/min as file bytes divided by 1,000,000 and by runtime in minutes. Use format and content context to interpret the number. A season pack's total size is never the episode's file size. Use exact episode bytes if the provider has them, a labeled estimate with reduced weight if justified, or an unknown size if neither is available. Missing size alone need not exclude a candidate unless the viewer sets that rule.

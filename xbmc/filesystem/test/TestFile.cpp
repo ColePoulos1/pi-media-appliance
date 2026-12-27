@@ -12,6 +12,7 @@
 
 #include <errno.h>
 #include <future>
+#include <memory>
 #include <string>
 
 #include <gtest/gtest.h>
@@ -108,6 +109,28 @@ TEST(TestFile, Read)
   EXPECT_EQ(-1, file.Seek(-100, SEEK_SET));
   file.Close();
 }
+
+#if defined(TARGET_LINUX)
+TEST(TestFile, SparseFileBeyond4GiB)
+{
+  // Exercise the same POSIX seek/stat/read path on 32-bit ARM without writing 4 GiB.
+  static_assert(sizeof(off_t) >= 8);
+  constexpr int64_t offset = (int64_t{1} << 32) + 73;
+  auto cleanup = [](XFILE::CFile* file) { XBMC_DELETETEMPFILE(file); };
+  std::unique_ptr<XFILE::CFile, decltype(cleanup)> file(XBMC_CREATETEMPFILE(""), cleanup);
+  ASSERT_NE(nullptr, file);
+  ASSERT_EQ(offset, file->Seek(offset));
+  ASSERT_EQ(1, file->Write("x", 1));
+  file->Close();
+  ASSERT_TRUE(file->Open(XBMC_TEMPFILEPATH(file.get())));
+  EXPECT_EQ(offset + 1, file->GetLength());
+  ASSERT_EQ(offset, file->Seek(-1, SEEK_END));
+  char byte{};
+  ASSERT_EQ(1, file->Read(&byte, 1));
+  EXPECT_EQ('x', byte);
+  EXPECT_EQ(offset + 1, file->GetPosition());
+}
+#endif
 
 TEST(TestFile, Write)
 {

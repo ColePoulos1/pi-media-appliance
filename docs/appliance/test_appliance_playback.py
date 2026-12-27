@@ -504,6 +504,55 @@ def video_queue_check(userdata, port):
         print("Remote video queue advanced fullscreen and cleared on paused Back, remote and OSD Stop.")
 
 
+def pi3_playback_check(userdata, port):
+    """Use only in a disposable Kodi install with the Pi 3 system identity."""
+    root = userdata / "appliance"
+    library = root / "library"
+    library.mkdir(parents=True)
+    (root / "index").mkdir()
+    anchor = library / "episode-tmdb-900000021.s01e02.mkv"
+    anchor.touch()
+    write_json(root / "providers.json", {"accountMode": "local"})
+
+    with tempfile.TemporaryDirectory() as folder:
+        def video(name, width, codec="libx264", pixel_format="yuv420p"):
+            path = Path(folder) / name
+            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                            "-i", f"testsrc2=size={width}x90:rate=10", "-t", "40", "-c:v", codec,
+                            "-threads", "1", "-pix_fmt", pixel_format, "-g", "10", str(path)],
+                           check=True)
+            return path
+
+        mislabeled = video("first.1080p.h264.mkv", 160, "mpeg4")
+        ten_bit = video("second.1080p.h264.mkv", 180, pixel_format="yuv420p10le")
+        first = video("third.mkv", 240)
+        second = video("fourth.mkv", 320)
+        write_json(root / "index" / "episode-tmdb-900000021.json",
+                   {"title": "Return", "episode": "s01e02", "runtimeSeconds": 40,
+                    "local": list(map(str, (mislabeled, ten_bit, first, second)))})
+        with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+            kodi = Kodi(connection)
+            player = kodi.play(mislabeled)
+            assert kodi.width(player) == 160
+            kodi.stop(player)
+            player = kodi.play(anchor, timeout=25)
+            assert kodi.width(player) == 240
+            assert kodi.label("VideoPlayer.ApplianceSource").endswith("(1st Pick)")
+            kodi.seek(player, 14)
+            kodi.stop(player)
+            kodi.wait_until(lambda: not kodi.call("Player.GetActivePlayers"))
+            # Keep the last working path but change its contents under the player.
+            shutil.copyfile(mislabeled, first)
+            player = kodi.play(anchor, resume=True, timeout=25)
+            assert kodi.width(player) == 320
+            assert abs(kodi.position(player) - 14) <= 2
+            assert kodi.label("VideoPlayer.ApplianceSource").endswith("(1st Pick)")
+            kodi.stop(player)
+            print("Pi 3 profile skipped mislabeled MPEG-4 and Hi10P, preserved resume on replacement "
+                  "and played the explicit ordinary file.")
+            kodi.call("Application.Quit")
+
+
 def recovery_check(userdata, port, phase):
     root = userdata / "appliance"
     library = root / "library"
@@ -3561,6 +3610,7 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=19090)
     parser.add_argument("--language-phase", choices=["first", "restart", "second-profile"])
     parser.add_argument("--video-queue", action="store_true")
+    parser.add_argument("--pi3-playback", action="store_true")
     parser.add_argument("--recovery-phase", choices=["first", "restart"])
     parser.add_argument("--library-phase", choices=["first", "restart"])
     parser.add_argument("--home-phase", choices=["first", "restart"])
@@ -3585,6 +3635,8 @@ if __name__ == "__main__":
     userdata = args.userdata.resolve(strict=True)
     if args.language_phase:
         language_check(userdata, args.port, args.language_phase)
+    elif args.pi3_playback:
+        pi3_playback_check(userdata, args.port)
     elif args.video_queue:
         video_queue_check(userdata, args.port)
     elif args.recovery_phase:
