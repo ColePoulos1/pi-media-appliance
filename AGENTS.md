@@ -11,4 +11,5 @@ Start with the [product requirements](docs/appliance/requirements.md), the [play
 - Preserve Kodi licensing and notices. The Fen Light+ behavior is a reference. Verify reuse rights before bringing in third-party code or artwork.
 - For Pi image builds, use the [build-pi-image skill](.agents/skills/build-pi-image/SKILL.md) and [build notes](docs/appliance/build-image.md).
 - For sending Pi updates, checking delivery counts or ending a rollout, use the [release-pi-update skill](.agents/skills/release-pi-update/SKILL.md).
+- When finishing a task that includes a requested commit and push, stop the `pi-field-desktop` container if it is running to free system resources.
 - When advancing a milestone, update the status and evidence in the handoff. Record the exact revision, commands or hardware test run, result and next open question. Label proposed budgets and unmeasured behavior. Keep any new agent instructions here or next to the code they govern.
