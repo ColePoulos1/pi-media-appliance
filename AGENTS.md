@@ -10,6 +10,7 @@ Start with the [product requirements](docs/appliance/requirements.md), the [play
 - Keep API keys, SMB credentials, private endpoints, signed URLs, magnets, source captures, watch history, screenshots with personal data and Kodi userdata outside Git. Store the user's account material on their Pi. Use only publishable synthetic evidence in the repo.
 - Preserve Kodi licensing and notices. The Fen Light+ behavior is a reference. Verify reuse rights before bringing in third-party code or artwork.
 - For Pi image builds, use the [build-pi-image skill](.agents/skills/build-pi-image/SKILL.md) and [build notes](docs/appliance/build-image.md).
+- When asked to flash a card, finish the verified write with the [flash procedure](docs/appliance/updates.md#finish-a-fresh-flash). Default to per-card stable OTA enrollment unless the user opts out. Never pre-create `/storage/.config` on unexpanded media.
 - For sending Pi updates, checking delivery counts or ending a rollout, use the [release-pi-update skill](.agents/skills/release-pi-update/SKILL.md).
 - When finishing a task that includes a requested commit and push, stop the `pi-field-desktop` container if it is running to free system resources.
 - When advancing a milestone, update the status and evidence in the handoff. Record the exact revision, commands or hardware test run, result and next open question. Label proposed budgets and unmeasured behavior. Keep any new agent instructions here or next to the code they govern.

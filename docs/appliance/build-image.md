@@ -11,7 +11,7 @@ The repository skill builds a matched flash image and LibreELEC update from a co
 
 The [target definitions](../../.agents/skills/build-pi-image/scripts/targets.py) drive the launcher, image verifier and release tools. Both boards use the RPi project configuration and their own CPU, kernel, device trees, firmware, display and HDMI audio defaults. The Pi 3B is the performance baseline. The 3B+ needs its own physical validation.
 
-Start with a fresh flash for **0.2.0** on both boards. Re-enroll each device with [the new update service](updates.md). The read-only `/usr/share/kodi/system/` directory contains `appliance-target`, `appliance-update-version` (numeric) and `appliance-revision` (full commit). The installed label combines the version and target, for example `0.2.0-pi3`. A standalone build defaults to 0.2.0. Supply the intended version explicitly for later builds. The release runner enforces the single source commit for each numeric version.
+Start with a fresh flash for **0.2.0** on both boards. After writing each card, [verify, expand and enroll it](updates.md#finish-a-fresh-flash) before first boot. The read-only `/usr/share/kodi/system/` directory contains `appliance-target`, `appliance-update-version` (numeric) and `appliance-revision` (full commit). The installed label combines the version and target, for example `0.2.0-pi3`. A standalone build defaults to 0.2.0. Supply the intended version explicitly for later builds. The release runner enforces the single source commit for each numeric version.
 
 ## What ships on the Pi
 

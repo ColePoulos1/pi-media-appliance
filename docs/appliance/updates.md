@@ -17,7 +17,23 @@ python3 "$ota" enroll living-room --target pi5
 
 Use a distinct label for each Pi. The first enrollment or publication creates the shared Ed25519 signing key. Back up `~/.local/share/pi-appliance-updates-v2/` privately, including the key, SQLite state and release directories. The device database holds token hashes. Each temporary LABEL.conf contains a bearer token, pinned public key, endpoint, channel and target. Never paste it into chat or clone it to another device.
 
-Install a [normal online image](build-image.md) with the updater. After initial partition expansion, power down and mount the card's **STORAGE** filesystem on a trusted Linux host. With `mountpoint` set to that mount and `label` set to the enrolled label, run
+## Finish a fresh flash
+
+For an authorized flash, write the verified job’s image to the selected card and let Linux reread its partition table. On the release host, with both partitions unmounted, run the following as the release user. Use the whole card device for `disk`. The script uses sudo for block and mount operations.
+
+```sh
+.agents/skills/release-pi-update/scripts/finish-flash.sh "$job" "$disk"
+```
+
+The script checks the image checksum, compares every image byte with the card, extends partition 2 and grows ext4 in place, then installs a private stable enrollment for the job’s target. It prints a generated label. Supply a distinct label as the third argument to choose one, or `--no-ota` to verify only and leave expansion to LibreELEC. The distributable image never contains a device credential. If enrollment fails after expansion, use the manual procedure below. If a label has already been created, use its pending config file.
+
+### Existing cards and storage errors
+
+Check the capacity reported when enabling Slideshow Folder. A total near 32 MiB means STORAGE never expanded. LibreELEC skips its first-boot expansion when `.config` already exists. **Never recreate `.please_resize_me` on a used card** because the stock resize formats STORAGE. Power down, make a verified private backup of the card, and use a Linux partition editor on the unmounted card to extend the existing second partition and its ext4 filesystem into unallocated space. Preserve its start, UUID and contents. Verify the filesystem and capacity before booting. If full capacity was already available, check the client transfer and SMB logs before changing partitions.
+
+### Manual enrollment
+
+For an already expanded [normal online image](build-image.md) with the updater, power down and mount the card's **STORAGE** filesystem on a trusted Linux host. With `mountpoint` set to that mount and `label` set to the enrolled label, run
 
 ```sh
 config="$HOME/.local/share/pi-appliance-updates-v2/$label.conf"
