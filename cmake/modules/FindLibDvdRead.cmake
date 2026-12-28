@@ -102,6 +102,10 @@ if(NOT TARGET LibDvdRead::LibDvdRead)
 
   BUILD_DEP_TARGET()
 
+  # CMake validates imported include directories during generation, before the
+  # external project installs its headers into this directory.
+  file(MAKE_DIRECTORY "${LIBDVDREAD_INCLUDE_DIR}")
+
   if(TARGET LibDvdCSS::LibDvdCSS)
     add_dependencies(libdvdread LibDvdCSS::LibDvdCSS)
   endif()
