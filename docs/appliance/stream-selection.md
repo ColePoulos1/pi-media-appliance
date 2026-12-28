@@ -61,7 +61,7 @@ Start with deterministic, hand-tuned weights over a few bounded features. Score 
 
 - Prefer English audio and English subtitles for movies and episodes. Do not prompt for a language or use old per-title answers. Prefer verified track matches and keep playable fallbacks when preferred tracks are missing.
 - Before accepting an automatic source, check the actual selected audio. If it has a confirmed language other than the preferred one, try the next distinct file, local copies first. Keep a playable fallback, favoring full English subtitles. Reserve one opening and ten seconds of the existing retry budget for that fallback. Do not treat untagged audio as a mismatch, save a bookmark for a rejected preview, or override an explicit manual file choice.
-- Identified anime, including films, defaults to **Prefer Dub** for English audio. **Prefer Sub** favors original Japanese or Chinese audio with English subtitles.
+- Treat animated films and series as anime when their original language is Japanese or Chinese or they have TMDb’s explicit anime keyword. Identified anime, including films, defaults to **Prefer Dub** for English audio. **Prefer Sub** favors original Japanese or Chinese audio with English subtitles.
 - **Always Enable Subtitles** in Settings starts off. When off, enable subtitles automatically only when the selected audio stream has a confirmed non-English language. Neither an unknown language nor the catalog's original language is sufficient. Prefer full English dialogue over forced-only subtitles.
 - The OSD subtitle switch changes only the current play. Reapply the main preference on the next play.
 

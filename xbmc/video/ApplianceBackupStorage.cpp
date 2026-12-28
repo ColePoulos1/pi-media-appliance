@@ -33,6 +33,7 @@
 #include <sqlite3.h>
 #include <tinyxml2.h>
 #ifndef TARGET_WINDOWS
+#include <pwd.h>
 #include <unistd.h>
 #endif
 
@@ -68,8 +69,23 @@ bool VideoDatabase(const std::string& name, bool includeSidecars)
   return std::regex_match(name, database) || (includeSidecars && std::regex_match(name, sidecar));
 }
 
+// Slideshow is a separate guest-writable tree, never part of the Kodi profile.
+// A trailing slash records a directory, including an intentionally empty share.
+bool SlidePath(const std::string& name)
+{
+  if (name.compare(0, 10, "Slideshow/") != 0 || name.size() >= 4096 ||
+      name.find_first_of("\r\n\\:") != std::string::npos || name.find("//") != std::string::npos)
+    return false;
+  for (const auto& part : fs::u8path(name))
+    if (part == "." || part == "..")
+      return false;
+  return true;
+}
+
 bool Allowed(const std::string& name)
 {
+  if (SlidePath(name))
+    return true;
   if (std::find(std::begin(SETTINGS), std::end(SETTINGS), name) != std::end(SETTINGS))
     return true;
   if (name.compare(0, 9, "Database/") == 0)
@@ -156,7 +172,32 @@ bool ValidDatabase(const fs::path& path)
          sqlite3_exec(handle, "SELECT idFile FROM files LIMIT 0", nullptr, nullptr, nullptr) == SQLITE_OK;
 }
 
-bool Pack(const fs::path& root, const fs::path& scratch)
+bool PackSlides(std::ostream& output, const fs::path& slideshow)
+{
+  const auto status = fs::symlink_status(slideshow);
+  if (!fs::exists(status))
+    return true;
+  if (!fs::is_directory(status))
+    return false;
+
+  output << "0 Slideshow/\n";
+  for (const auto& entry : fs::recursive_directory_iterator(slideshow))
+  {
+    const auto name = "Slideshow/" + entry.path().lexically_relative(slideshow).generic_u8string();
+    const auto type = entry.symlink_status();
+    if (fs::is_directory(type))
+    {
+      if (!SlidePath(name + "/"))
+        return false;
+      output << "0 " << name << "/\n";
+    }
+    else if (fs::is_regular_file(type) && !Append(output, entry.path(), name))
+      return false;
+  }
+  return output.good();
+}
+
+bool Pack(const fs::path& root, const fs::path& scratch, const fs::path& slideshow)
 {
   std::ofstream output(scratch / "archive", std::ios::binary);
   output << "Coldi 1\n";
@@ -184,6 +225,8 @@ bool Pack(const fs::path& root, const fs::path& scratch)
     fs::remove(copy);
     found = true;
   }
+  if (!PackSlides(output, slideshow))
+    return false;
   output << "END\n";
   output.close();
   return found && output.good();
@@ -232,7 +275,7 @@ bool ValidState(const fs::path& root)
 bool Unpack(const fs::path& archive, const fs::path& target)
 {
   std::ifstream input(archive, std::ios::binary);
-  char header[560];
+  char header[4096 + 20];
   if (!input.getline(header, sizeof(header)) || std::string(header) != "Coldi 1")
     return false;
   std::array<char, 65536> buffer;
@@ -240,6 +283,8 @@ bool Unpack(const fs::path& archive, const fs::path& target)
   while (input.getline(header, sizeof(header)))
   {
     const std::string line(header);
+    if (input.gcount() != static_cast<std::streamsize>(line.size() + 1))
+      return false;
     if (line == "END")
       return database && !input.eof() && input.peek() == EOF && ValidState(target);
     const auto space = line.find(' ');
@@ -251,9 +296,15 @@ bool Unpack(const fs::path& archive, const fs::path& target)
     const auto path = target / fs::u8path(name);
     if (fs::exists(path))
       return false;
+    auto remaining = std::stoull(line.substr(0, space));
+    if (name.back() == '/')
+    {
+      if (remaining || !fs::create_directories(path))
+        return false;
+      continue;
+    }
     fs::create_directories(path.parent_path());
     std::ofstream output(path, std::ios::binary);
-    auto remaining = std::stoull(line.substr(0, space));
     while (remaining)
     {
       const auto count = std::min<unsigned long long>(remaining, buffer.size());
@@ -332,7 +383,7 @@ bool ValidFolder(const std::string& folder)
   const auto path = fs::weakly_canonical(fs::u8path(folder), ec);
   if (ec)
     return false;
-  for (const auto& excluded : {Profile(), fs::path("/storage/Slideshow")})
+  for (const auto& excluded : {Profile(), fs::path(SLIDESHOW_FOLDER)})
   {
     const auto parent = fs::weakly_canonical(excluded, ec);
     if (ec || URIUtils::PathEquals(path.u8string(), parent.u8string(), true) ||
@@ -340,6 +391,11 @@ bool ValidFolder(const std::string& folder)
       return false;
   }
   return true;
+}
+
+std::unique_lock<std::mutex> TryLockStorage()
+{
+  return std::unique_lock<std::mutex>(storageMutex, std::try_to_lock);
 }
 
 std::vector<std::string> List(const std::string& folder)
@@ -351,7 +407,7 @@ std::vector<std::string> List(const std::string& folder)
   return names;
 }
 
-bool Create(const std::string& folder)
+bool Create(const std::string& folder, const fs::path& slideshow)
 try
 {
   std::unique_lock lock(storageMutex);
@@ -361,7 +417,7 @@ try
   if (fs::exists(root / ".coldi-pending"))
     return false;
   Scratch scratch(root / ".coldi-backup");
-  if (!ValidState(root) || !Pack(root, scratch.path))
+  if (!ValidState(root) || !Pack(root, scratch.path, slideshow))
     return false;
 
   using namespace std::chrono;
@@ -403,6 +459,41 @@ catch (const std::exception&)
   return false;
 }
 
+namespace
+{
+// The Pi runs Kodi as root but Samba as nobody. Apply owner-only access while
+// still inside private staging, before exposing any restored file to the share.
+bool PrepareSlides(const fs::path& slides)
+{
+  if (!fs::exists(slides))
+    return true;
+#ifndef TARGET_WINDOWS
+  struct passwd guest{};
+  if (geteuid() == 0)
+  {
+    std::array<char, 16384> buffer;
+    struct passwd* result = nullptr;
+    if (getpwnam_r("nobody", &guest, buffer.data(), buffer.size(), &result) != 0 || !result)
+      return false;
+  }
+#endif
+  const auto prepare = [&](const fs::path& path)
+  {
+    if (fs::is_directory(path))
+      fs::permissions(path, fs::perms::owner_all);
+#ifndef TARGET_WINDOWS
+    if (geteuid() == 0 && chown(path.c_str(), guest.pw_uid, guest.pw_gid) != 0)
+      return false;
+#endif
+    return true;
+  };
+  for (const auto& entry : fs::recursive_directory_iterator(slides))
+    if (!prepare(entry.path()))
+      return false;
+  return prepare(slides);
+}
+} // namespace
+
 bool StageRestore(const std::string& folder, const std::string& filename)
 try
 {
@@ -414,7 +505,7 @@ try
   const auto archive = scratch.path / "archive";
   const auto digest = Transfer(URIUtils::AddFileToFolder(folder, filename), archive.u8string());
   if (digest.empty() || !StringUtils::EndsWith(filename, digest + ".coldi") ||
-      !Unpack(archive, scratch.path / "new"))
+      !Unpack(archive, scratch.path / "new") || !PrepareSlides(scratch.path / "new/Slideshow"))
     return false;
 
   // Only validated complete data can become a pending restore. Leave running Kodi untouched.
@@ -450,7 +541,7 @@ void MoveState(const fs::path& from, const fs::path& to)
 }
 } // namespace
 
-bool ApplyPendingRestore()
+bool ApplyPendingRestore(const fs::path& slideshow)
 try
 {
   const auto root = Profile();
@@ -475,6 +566,17 @@ try
     }
     if (!hasDatabase)
       return false;
+    // Old backups without a Slideshow tree must leave current photos alone.
+    if (fs::exists(pending / "Slideshow"))
+    {
+      if (fs::is_symlink(slideshow) || fs::is_symlink(pending / "Slideshow"))
+        return false;
+      if (fs::exists(slideshow))
+      {
+        fs::create_directories(previous);
+        fs::rename(slideshow, previous / "Slideshow");
+      }
+    }
     MoveState(root, previous);
     fs::rename(pending, installing);
   }
@@ -482,6 +584,8 @@ try
   {
     if (fs::is_symlink(installing))
       return false;
+    if (fs::exists(installing / "Slideshow"))
+      fs::rename(installing / "Slideshow", slideshow);
     MoveState(installing, root);
     fs::remove_all(installing);
   }

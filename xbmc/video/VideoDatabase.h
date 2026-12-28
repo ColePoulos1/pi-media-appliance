@@ -468,6 +468,7 @@ public:
   CDateTime SetPlayCount(const CFileItem& item, int count, const CDateTime& date = CDateTime());
 
   // Apply one appliance watch action to all the supplied title anchors in one transaction.
+  bool PruneApplianceTitles(const CFileItemList& titles);
   bool SetApplianceWatched(const std::set<int>& files, bool watched);
   bool SetApplianceWatched(const CFileItem& item, bool watched);
 

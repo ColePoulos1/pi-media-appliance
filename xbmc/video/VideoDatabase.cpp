@@ -6683,6 +6683,49 @@ CDateTime CVideoDatabase::SetPlayCount(const CFileItem& item, int count, const C
   return {};
 }
 
+bool CVideoDatabase::PruneApplianceTitles(const CFileItemList& titles)
+{
+  if (titles.IsEmpty())
+    return true;
+
+  std::vector<std::string> files, shows;
+  for (const auto& item : titles)
+  {
+    const auto* tag = item->GetVideoInfoTag();
+    if (!tag || tag->m_iFileId < 0 || GetFileId(tag->m_strFileNameAndPath) != tag->m_iFileId)
+      return false;
+    files.emplace_back(std::to_string(tag->m_iFileId));
+    if (tag->m_iIdShow >= 0)
+      shows.emplace_back(std::to_string(tag->m_iIdShow));
+  }
+
+  // Recheck history inside the transaction, including resume points that
+  // cannot yet be expressed as a percentage. Kodi's delete triggers clean
+  // up art, versions, stream details and the other dependent rows.
+  const auto ids = "(" + StringUtils::Join(files, ",") + ")";
+  BeginTransaction();
+  if (!m_pDB->in_transaction())
+    return false;
+  if (GetSingleValue("SELECT COUNT(*) FROM files WHERE idFile IN " + ids +
+                     " AND COALESCE(playCount,0)=0 AND NOT EXISTS "
+                     "(SELECT 1 FROM bookmark WHERE bookmark.idFile=files.idFile)") ==
+          std::to_string(files.size()) &&
+      ExecuteQuery("DELETE FROM movie WHERE idFile IN " + ids) &&
+      ExecuteQuery("DELETE FROM episode WHERE idFile IN " + ids) &&
+      ExecuteQuery("DELETE FROM files WHERE idFile IN " + ids) &&
+      (shows.empty() ||
+       ExecuteQuery("DELETE FROM tvshow WHERE idShow IN (" + StringUtils::Join(shows, ",") +
+                    ") AND NOT EXISTS (SELECT 1 FROM episode WHERE episode.idShow=tvshow.idShow)")) &&
+      CDatabase::CommitTransaction())
+  {
+    CUtil::DeleteVideoDatabaseDirectoryCache();
+    CServiceBroker::GetAnnouncementManager()->Announce(ANNOUNCEMENT::VideoLibrary, "OnCleanFinished");
+    return true;
+  }
+  RollbackTransaction();
+  return false;
+}
+
 bool CVideoDatabase::SetApplianceWatched(const CFileItem& item, bool watched)
 {
   const int id = watched ? AddFile(item) : GetFileId(item);

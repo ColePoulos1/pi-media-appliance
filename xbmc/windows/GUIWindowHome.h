@@ -121,4 +121,5 @@ private:
   int m_titleView{0};
   int m_catalogError{0};
   bool m_importing{false};
+  std::chrono::steady_clock::time_point m_nextCleanup{};
 };

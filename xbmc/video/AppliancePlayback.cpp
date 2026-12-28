@@ -8,12 +8,14 @@
 
 #include "AppliancePlayback.h"
 
+#include "ApplianceBackupStorage.h"
 #include "ApplianceState.h"
 #include "ApplianceTorrent.h"
 #include "ApplianceTrailerResolver.h"
 #include "ApplianceWatch.h"
 
 #include "FileItem.h"
+#include "PlayListPlayer.h"
 #include "ServiceBroker.h"
 #include "URL.h"
 #include "Util.h"
@@ -26,6 +28,7 @@
 #include "dialogs/GUIDialogProgress.h"
 #include "dialogs/GUIDialogSelect.h"
 #include "favourites/FavouritesService.h"
+#include "favourites/FavouritesURL.h"
 #include "filesystem/Directory.h"
 #include "filesystem/DirectoryCache.h"
 #include "filesystem/DllLibCurl.h"
@@ -37,6 +40,7 @@
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "platform/Environment.h"
+#include "playlists/PlayList.h"
 #include "profiles/ProfileManager.h"
 #include "settings/Settings.h"
 #include "settings/SettingsComponent.h"
@@ -56,6 +60,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <filesystem>
 #include <future>
 #include <iterator>
 #include <map>
@@ -1233,12 +1238,16 @@ bool CacheSeriesResponse(const std::string& root,
                          int season,
                          const CVariant& response);
 
-HttpReply CatalogRequest(const std::string& route,
+HttpReply CatalogRequest(std::string route,
                          const std::atomic_bool& cancelled,
                          bool& configured)
 {
   const auto fetch = [&](const std::string& url, const std::string& header = {})
   { return Request(url, cancelled, header, {}, nullptr, 5000, MAX_RESPONSE); };
+  // Include keywords in detail responses for both browsing and local scans.
+  static const std::regex detail(R"(/(tv|movie)/[0-9]+)");
+  if (std::regex_match(route, detail))
+    route += "?append_to_response=keywords";
   configured = true;
   const std::string fixture = LoadProviders()["catalogFixture"].asString();
   const CURL url(fixture);
@@ -1578,6 +1587,209 @@ Title GetTitle(const CFileItem& item)
 CVariant LoadIndexEntry(const Title& title)
 {
   return LoadIndexEntry(title, ROOT);
+}
+
+namespace
+{
+bool ExpiredCatalogFile(const std::filesystem::path& path)
+{
+  namespace fs = std::filesystem;
+  std::error_code ec;
+  return fs::is_regular_file(fs::symlink_status(path, ec)) &&
+         fs::last_write_time(path, ec) < fs::file_time_type::clock::now() - std::chrono::hours(24) &&
+         !ec;
+}
+
+struct CatalogCandidates
+{
+  const PlaybackClock::time_point started{PlaybackClock::now()};
+  std::string root;
+  CFileItemList titles;
+  std::map<int, std::string> series;
+  std::set<std::string> retainedShows;
+  std::vector<std::pair<std::string, std::string>> cache;
+};
+
+std::shared_ptr<CatalogCandidates> FindExpiredCatalog(const std::string& root)
+{
+  CVideoDatabase database;
+  CFileItemList movies, episodes, shows;
+  if (!database.Open() || !database.GetMoviesNav("videodb://movies/titles/", movies) ||
+      !database.GetEpisodesNav("videodb://tvshows/titles/-1/-1/", episodes) ||
+      !database.GetTvShowsNav("videodb://tvshows/titles/", shows))
+    return {};
+
+  auto result = std::make_shared<CatalogCandidates>();
+  result->root = root;
+  for (const auto& show : shows)
+  {
+    const auto* tag = show->GetVideoInfoTag();
+    if (URIUtils::PathHasParent(CSpecialProtocol::TranslatePath(tag->m_strPath), root + "library/"))
+      result->series[tag->m_iDbId] = tag->GetUniqueID("tmdb");
+  }
+  for (const auto* items : {&movies, &episodes})
+  {
+    for (const auto& item : *items)
+    {
+      const auto title = GetTitle(*item, root + "library/");
+      if (title.key.empty())
+        continue;
+      const auto* tag = item->GetVideoInfoTag();
+      const auto& show = result->series[tag->m_iIdShow];
+      const auto index = IndexPath(root, title);
+      // A missing or malformed index is not evidence that the viewer has
+      // no local files. Never probe the actual media share.
+      if ((title.episode.empty() || !show.empty()) && !tag->GetPlayCount() &&
+          tag->GetResumePoint().timeInSeconds <= 0 && ExpiredCatalogFile(index))
+      {
+        const auto entry = ReadJson(index);
+        if (entry.isObject() && entry["episode"].isString() &&
+            entry["episode"].asString() == title.episode &&
+            (!entry.isMember("local") || (entry["local"].isArray() && entry["local"].empty())) &&
+            database.GetSingleValue("bookmark", "COUNT(*)", "idFile=" + std::to_string(tag->m_iFileId)) == "0")
+        {
+          result->titles.Add(item);
+          continue;
+        }
+      }
+      if (!show.empty())
+        result->retainedShows.insert(show);
+    }
+  }
+
+  // Browsing a series stores JSON even when no episode was ever opened.
+  static const std::regex pattern(R"(tv-([1-9][0-9]*)(?:-season-[0-9]+)?\.json)");
+  CFileItemList cache;
+  if (XFILE::CDirectory::Exists(root + "catalog/") &&
+      XFILE::CDirectory::GetDirectory(root + "catalog/", cache, ".json", XFILE::DIR_FLAG_NO_FILE_DIRS))
+  {
+    for (const auto& file : cache)
+    {
+      std::smatch match;
+      const auto name = URIUtils::GetFileName(file->GetPath());
+      if (!file->m_bIsFolder && std::regex_match(name, match, pattern) &&
+          !result->retainedShows.count(match[1].str()) && ExpiredCatalogFile(file->GetPath()))
+        result->cache.emplace_back(match[1].str(), file->GetPath());
+    }
+  }
+  return result;
+}
+} // namespace
+
+bool PruneCatalog()
+{
+  namespace fs = std::filesystem;
+  const auto profiles = CServiceBroker::GetSettingsComponent()->GetProfileManager();
+  if (!profiles->GetCurrentProfile().canWriteDatabases() ||
+      profiles->GetMasterProfile().getLockMode() != LOCK_MODE_EVERYONE)
+    return true;
+
+  // The GUI thread owns this future. Read the library and indexes on a worker,
+  // then recheck the profile, queue, favourites and file ages on idle Home.
+  const auto root = CSpecialProtocol::TranslatePath(ROOT);
+  static std::future<std::shared_ptr<CatalogCandidates>> pending;
+  if (!pending.valid())
+  {
+    auto job = std::make_shared<std::packaged_task<std::shared_ptr<CatalogCandidates>()>>(
+        [root] { return FindExpiredCatalog(root); });
+    pending = job->get_future();
+    CServiceBroker::GetJobManager()->Submit([job] { (*job)(); });
+    return false;
+  }
+  if (pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+    return false;
+
+  auto storage = BACKUP::TryLockStorage();
+  std::unique_lock lock(titleIndexMutex, std::try_to_lock);
+  if (!storage || !lock)
+    return false;
+  std::shared_ptr<CatalogCandidates> result;
+  try
+  {
+    result = pending.get();
+  }
+  catch (const std::exception&)
+  {
+    CLog::Log(LOGWARNING, "Appliance: catalog cleanup scan interrupted");
+    return false;
+  }
+  if (!result || result->root != root || PlaybackClock::now() - result->started > std::chrono::minutes(5))
+    return false;
+
+  std::set<std::string> keep, savedShows;
+  // Include older episode shortcuts and remote videodb:// favourites as well
+  // as the current Save Show and Save Movie targets.
+  const auto protect = [&](CFileItem target)
+  {
+    if (const int id = SeriesFavoriteId(target.GetPath()); id > 0)
+      savedShows.insert(std::to_string(id));
+    else
+    {
+      if (target.IsVideoDb())
+        target.LoadDetails();
+      keep.insert(GetTitle(target).key);
+      if (target.HasVideoInfoTag() && target.GetVideoInfoTag()->m_type == MediaTypeTvShow &&
+          !target.GetVideoInfoTag()->GetUniqueID("tmdb").empty())
+        savedShows.insert(target.GetVideoInfoTag()->GetUniqueID("tmdb"));
+    }
+  };
+  CFileItemList saved;
+  CServiceBroker::GetFavouritesService().GetAll(saved);
+  for (const auto& item : saved)
+    protect(CFileItem(CFavouritesURL(item->GetPath()).GetTarget(), false));
+  const auto& queue = CServiceBroker::GetPlaylistPlayer().GetPlaylist(PLAYLIST::TYPE_VIDEO);
+  for (int i = 0; i < queue.size(); ++i)
+    protect(*queue[i]);
+
+  constexpr int batch = 64;
+  bool more = false;
+  CFileItemList stale;
+  for (const auto& item : result->titles)
+  {
+    const auto title = GetTitle(*item);
+    const auto& show = result->series[item->GetVideoInfoTag()->m_iIdShow];
+    std::error_code ec;
+    if (!title.key.empty() && !keep.count(title.key) && !savedShows.count(show) &&
+        ExpiredCatalogFile(IndexPath(root, title)) &&
+        fs::is_regular_file(fs::symlink_status(title.path, ec)) && fs::file_size(title.path, ec) == 0)
+    {
+      if (stale.Size() == batch)
+      {
+        more = true;
+        break;
+      }
+      stale.Add(item);
+    }
+    else if (!show.empty())
+      result->retainedShows.insert(show);
+  }
+
+  CVideoDatabase database;
+  if (!database.Open() || !database.PruneApplianceTitles(stale))
+    return false;
+  for (const auto& item : stale)
+  {
+    const auto title = GetTitle(*item);
+    const auto index = IndexPath(root, title);
+    if (XFILE::CFile::Delete(title.path))
+    {
+      XFILE::CFile::Delete(index);
+      const auto working = root + "working/" + fs::path(index).stem().string();
+      if (XFILE::CFile::Exists(working))
+        XFILE::CFile::Delete(working);
+    }
+  }
+  if (more)
+    return false;
+
+  int removed = 0;
+  for (const auto& [id, path] : result->cache)
+  {
+    if (!savedShows.count(id) && !result->retainedShows.count(id) && ExpiredCatalogFile(path) &&
+        XFILE::CFile::Delete(path) && ++removed == batch)
+      return false;
+  }
+  return true;
 }
 
 bool HasDownloadedCopy(const Title& title, std::string* latestAdded)
@@ -2019,6 +2231,24 @@ DeviceCapabilities GetPlaybackDevice()
       device.hdrFormats = std::move(formats);
   }
   return device;
+}
+
+bool IsAnime(const CVariant& details)
+{
+  const auto& genres = details["genres"];
+  if (std::none_of(genres.begin_array(), genres.end_array(),
+                   [](const CVariant& genre) { return ReadId(genre["id"]) == 16; }))
+    return false;
+  const auto language = NormalizeLanguage(details["original_language"].asString());
+  if (language == "jpn" || language == "chi")
+    return true;
+
+  // TMDb uses results for series and keywords for movies. Some co-productions
+  // have an English original language but carry the explicit anime keyword.
+  const auto& group = details["keywords"];
+  const auto& tags = group["results"].isArray() ? group["results"] : group["keywords"];
+  return std::any_of(tags.begin_array(), tags.end_array(),
+                     [](const CVariant& tag) { return ReadId(tag["id"]) == 210024; });
 }
 
 std::string PreferredAudio(const CVariant& entry, bool preferSub)
@@ -2734,12 +2964,7 @@ std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
                                     [](const CVariant& genre) { return ReadId(genre["id"]) == 10767; });
   }
   if (genres.isArray())
-  {
-    const bool animation = std::any_of(genres.begin_array(), genres.end_array(),
-                                      [](const CVariant& genre) { return ReadId(genre["id"]) == 16; });
-    const auto original = NormalizeLanguage(entry["originalLanguage"].asString());
-    entry["anime"] = animation && (original == "jpn" || original == "chi");
-  }
+    entry["anime"] = IsAnime(origin);
   std::string json;
   if (!CJSONVariantWriter::Write(entry, json, true) || json.size() > MAX_RESPONSE ||
       !WriteState(IndexPath(root, title), json) ||

@@ -137,6 +137,7 @@ public:
                                int track = 0);
   bool PlayFile(CFileItem item, const std::string& player, bool bRestart = false);
   void StopPlaying(bool explicitStop = false);
+  bool HasAppliancePlayback() const { return m_appliancePlayback != nullptr; }
   bool CanTryAnotherApplianceSource() const;
   void TryAnotherApplianceSource();
   void StartTrailer(std::shared_ptr<KODI::APPLIANCE::TrailerPlayback> trailer);

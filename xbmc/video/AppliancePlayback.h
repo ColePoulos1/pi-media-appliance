@@ -239,6 +239,7 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
                                   const DeviceCapabilities& device);
 Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
+bool PruneCatalog();
 bool HasDownloadedCopy(const Title& title, std::string* latestAdded = nullptr);
 //! A zero total reports the directory being enumerated before the file count is known.
 using ScanProgress = std::function<void(int current, int total)>;
@@ -256,6 +257,7 @@ void ApplySelectionSettings(SelectionPreferences& preferences);
 DeviceCapabilities GetPlaybackDevice();
 bool CompatibleVideo(const VideoStreamInfo& video, Hardware hardware);
 bool CompatibleSource(const FileCandidate& file, Hardware hardware);
+bool IsAnime(const CVariant& details);
 std::string PreferredAudio(const CVariant& entry, bool preferSub);
 int AudioPriority(const std::string& language, const std::string& preferred);
 bool EnableSubtitles(const std::string& audio, bool always);

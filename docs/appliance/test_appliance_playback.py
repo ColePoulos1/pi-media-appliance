@@ -790,6 +790,105 @@ def check_video_osd(kodi, player):
     print("OSD row exits, settings navigation, paused seek and Back to stop passed.")
 
 
+def catalog_cleanup_check(userdata, port):
+    """Exercise expiry against real Kodi library rows and the remote's JSON-RPC lists."""
+    root = userdata / "appliance"
+    movies, shows = root / "library/movies", root / "library/shows"
+    index, cache, working = (root / name for name in ("index", "catalog", "working"))
+    for directory in (movies, shows, index, cache, working):
+        directory.mkdir(parents=True)
+    anchors = {}
+
+    def old(path, value):
+        write_json(path, value)
+        os.utime(path, (1_600_000_000, 1_600_000_000))
+
+    def make(title, number, series=0):
+        folder = movies
+        row = {"title": title, "episode": ""}
+        if series:
+            folder = shows / f"tv-tmdb-{series}"
+            folder.mkdir(exist_ok=True)
+            (folder / "tvshow.nfo").write_text(
+                f'<tvshow><title>Series {series}</title><uniqueid type="tmdb" default="true">'
+                f'{series}</uniqueid></tvshow>')
+            old(cache / f"tv-{series}.json", {"id": series})
+            old(cache / f"tv-{series}-season-1.json", {"season_number": 1})
+            row.update(episode=f"s01e{number:02}", seriesId=f"tmdb:{series}")
+        elif title == "Offline":
+            row["local"] = [{"path": "smb://offline.example/films/title.mkv"}]
+        name = f'{"episode" if series else "movie"}-tmdb-{number}'
+        anchor = folder / (name + ("." + row["episode"] if series else "") + ".mkv")
+        anchor.touch()
+        anchors[title] = anchor
+        element = "episodedetails" if series else "movie"
+        extra = f"<season>1</season><episode>{number}</episode>" if series else ""
+        anchor.with_suffix(".nfo").write_text(
+            f'<{element}><title>{title}</title>{extra}<uniqueid type="tmdb" default="true">'
+            f'{number}</uniqueid></{element}>')
+        (write_json if title == "Recent" else old)(index / (name + ".json"), row)
+        (working / name).write_text("a" * 64)
+
+    for number, title in enumerate(("Preview", "Saved", "Watched", "Resume", "Offline",
+                                    "Recent", "Queued", "Real"), start=1):
+        make(title, number)
+    anchors["Real"].write_bytes(b"never delete real media")
+    make("Gone", 11, 101)
+    make("Started", 12, 102)
+    make("Sampled", 13, 102)
+    make("Legacy", 14, 103)
+    make("SavedSeries", 15, 105)
+    old(cache / "tv-104.json", {"id": 104})  # Viewed show, no episode ever opened.
+    database, = (userdata / "Database").glob("MyVideos*.db")
+    with sqlite3.connect(database) as db:
+        db.executemany(
+            "INSERT INTO path (strPath, strContent, strScraper, scanRecursive, useFolderNames, "
+            "strSettings, noUpdate, exclude, allAudio) VALUES (?, ?, 'metadata.local', 0, 0, '', 0, 0, 0)",
+            ((str(movies) + "/", "movies"), (str(shows) + "/", "tvshows")))
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        kodi = Kodi(connection)
+        for folder in (movies, shows):
+            kodi.request("VideoLibrary.Scan", directory=str(folder) + "/", showdialogs=False)
+            kodi.wait_for("VideoLibrary.OnScanFinished", 20)
+        for anchor in anchors.values():
+            anchor.with_suffix(".nfo").unlink()
+        for nfo in shows.glob("tv-tmdb-*/tvshow.nfo"):
+            nfo.unlink()
+
+        def ids(kind):
+            rows = kodi.call("VideoLibrary.Get" + kind + "s", properties=["title"])[kind.lower() + "s"]
+            return {row["title"]: row[kind.lower() + "id"] for row in rows}
+
+        films, episodes = ids("Movie"), ids("Episode")
+        assert len(films) == 8 and len(episodes) == 5, (films, episodes)
+        for title in ("Saved", "Legacy"):
+            kodi.call("Favourites.AddFavourite", type="media", title=title, path=str(anchors[title]))
+        kodi.call("Favourites.AddFavourite", type="window", window="home", title="Saved Series",
+                  windowparameter="appliance://catalog/tv:tmdb:105")
+        kodi.call("VideoLibrary.SetMovieDetails", movieid=films["Watched"], playcount=1)
+        kodi.call("VideoLibrary.SetMovieDetails", movieid=films["Resume"],
+                  resume={"position": 10, "total": 100})
+        kodi.call("VideoLibrary.SetEpisodeDetails", episodeid=episodes["Started"], playcount=1)
+        kodi.call("Playlist.Add", playlistid=1, item={"movieid": films["Queued"]})
+        kodi.wait_until(lambda: kodi.focused(10))
+        kodi.call("Input.Select")
+        kodi.wait_until(lambda: kodi.focused(11))
+        kodi.wait_until(lambda: not (cache / "tv-104.json").exists(), timeout=60)
+        assert ids("Movie") == {k: v for k, v in films.items() if k != "Preview"}
+        assert ids("Episode") == {k: v for k, v in episodes.items() if k not in {"Gone", "Sampled"}}
+        assert len(ids("TVShow")) == 3
+        for title, anchor in anchors.items():
+            retain = title not in {"Preview", "Gone", "Sampled"}
+            name = anchor.name.split(".")[0]
+            assert anchor.exists() == retain, title
+            assert (index / (name + ".json")).exists() == retain, title
+            assert (working / name).exists() == retain, title
+        assert sorted(p.name for p in cache.iterdir()) == [
+            "tv-102-season-1.json", "tv-102.json", "tv-103-season-1.json", "tv-103.json",
+            "tv-105-season-1.json", "tv-105.json"]
+        print("Catalog expiry removed sampled remote titles and retained local, saved, queued and active titles.")
+
+
 def library_check(userdata, port, phase):
     root = userdata / "appliance"
     movies = root / "library" / "movies"
@@ -1838,6 +1937,37 @@ def gui_resolution_check(port, phase):
         kodi.request("Input.Select")  # The harness checks exit code 65 before relaunch.
 
 
+def screensaver_4k_check(port):
+    with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
+        kodi = Kodi(connection)
+        kodi.wait_until(lambda: kodi.focused(10))
+        kodi.call("Input.Select")
+        kodi.wait_until(lambda: kodi.focused(11))
+        assert (kodi.label("System.ScreenWidth"), kodi.label("System.ScreenHeight")) == ("3840", "2160")
+        kodi.call("GUI.ActivateScreenSaver")
+        sleep(3)  # Allow the opening fade to finish under software GL.
+        active = "System.ScreenSaverActive"
+        assert kodi.call("XBMC.GetInfoBooleans", booleans=[active])[active]
+        frame = subprocess.check_output([
+            "ffmpeg", "-v", "error", "-f", "x11grab", "-draw_mouse", "0", "-video_size", "3840x2160",
+            "-i", os.environ["DISPLAY"], "-frames:v", "1", "-pix_fmt", "rgb24", "-f", "rawvideo", "-"])
+
+        # The gradient must be continuous across both edges of the 1080p skin rectangle.
+        def pixel(x, y):
+            offset = (3840 * y + x) * 3
+            return frame[offset:offset + 3]
+
+        def step(a, b):
+            return max(abs(i - j) for i, j in zip(a, b))
+
+        assert all(max(pixel(x, y)) > 8 for x in (1, 3838) for y in (1, 2158))
+        vertical = max(step(pixel(1919, y), pixel(1920, y)) for y in range(50, 1050, 10))
+        horizontal = max(step(pixel(x, 1079), pixel(x, 1080)) for x in range(50, 1900, 10))
+        assert max(vertical, horizontal) <= 5, (vertical, horizontal)
+        print(f"4K screensaver gradient passed, largest RGB steps {vertical} and {horizontal}")
+        kodi.call("Application.Quit")
+
+
 def screensaver_check(userdata, port):
     with socket.create_connection(("127.0.0.1", port), timeout=10) as connection:
         kodi = Kodi(connection)
@@ -2203,7 +2333,12 @@ def catalog_check(userdata, port):
                         response = {"page": 1, "total_pages": 2,
                                     "results": [movie, movie, show, {"media_type": "person"}]}
             else:
-                response = {"/3/movie/900000010": movie, "/3/tv/900000011": show,
+                # An animated co-production can have English as its original language.
+                if url.path in ("/3/movie/900000010", "/3/tv/900000011"):
+                    assert params.get("append_to_response") == ["keywords"]
+                series_detail = dict(show, original_language="en",
+                                     keywords={"results": [{"id": 210024}]})
+                response = {"/3/movie/900000010": movie, "/3/tv/900000011": series_detail,
                             "/3/tv/900000011/season/1": {"season_number": 1, "episodes": episodes}}[url.path]
             self.reply(200, json.dumps(response).encode(), "application/json")
 
@@ -2462,7 +2597,7 @@ def catalog_check(userdata, port):
                 row = json.loads((root / "index" / f"episode-tmdb-{episode['id']}.json").read_text())
                 assert row["seriesId"] == "tmdb:900000011" and row["runtimeSeconds"] == 1440
                 assert row["airDate"] == episode["air_date"]
-                assert row["anime"] is True and row["originalLanguage"] == "ja"
+                assert row["anime"] is True and row["originalLanguage"] == "en"
             make_language_media(root / "language-fixture")
             assert kodi.call("Settings.GetSettingValue", setting="appliance.animelanguage")["value"] == "dub"
             for index, episode in enumerate(sorted(indexed, key=lambda item: item["file"])):
@@ -3617,10 +3752,13 @@ if __name__ == "__main__":
     parser.add_argument("--home-posters", action="store_true",
                         help="verify Local Media and Watched on the same 1280x720x24 Xvfb display as Kodi")
     parser.add_argument("--account-phase", choices=["first", "online-restart", "local-restart"])
+    parser.add_argument("--catalog-cleanup", action="store_true")
     parser.add_argument("--catalog", action="store_true")
     parser.add_argument("--watch-status", action="store_true")
     parser.add_argument("--gui-resolution-phase", choices=["first", "capped", "restored"])
     parser.add_argument("--screensaver", action="store_true")
+    parser.add_argument("--screensaver-4k", action="store_true",
+                        help="check the default gradient on Kodi's 3840x2160x24 Xvfb display")
     parser.add_argument("--smb-folder", action="store_true")
     parser.add_argument("--remote-settings", nargs="?", const="full", choices=["full", "first", "restart"],
                         help="Use first and restart across Kodi launches to verify persistence")
@@ -3649,6 +3787,8 @@ if __name__ == "__main__":
         home_posters_check(userdata, args.port)
     elif args.account_phase:
         account_check(userdata, args.port, args.account_phase)
+    elif args.catalog_cleanup:
+        catalog_cleanup_check(userdata, args.port)
     elif args.catalog:
         catalog_check(userdata, args.port)
     elif args.watch_status:
@@ -3657,6 +3797,8 @@ if __name__ == "__main__":
         gui_resolution_check(args.port, args.gui_resolution_phase)
     elif args.screensaver:
         screensaver_check(userdata, args.port)
+    elif args.screensaver_4k:
+        screensaver_4k_check(args.port)
     elif args.smb_folder:
         smb_folder_check(userdata, args.port)
     elif args.remote_settings:

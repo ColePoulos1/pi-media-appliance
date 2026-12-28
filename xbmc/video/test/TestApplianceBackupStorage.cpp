@@ -40,6 +40,7 @@ protected:
   const std::string original = CSpecialProtocol::TranslatePath("special://masterprofile/");
   const fs::path root = CSpecialProtocol::TranslatePath("special://temp/backup-test/");
   const fs::path profile = root / "profile";
+  const fs::path slides = root / "Slideshow";
   const std::string folder = (root / "backups").u8string();
   const fs::path db = profile / "Database/MyVideos131.db";
   std::unique_ptr<sqlite3, decltype(&sqlite3_close)> connection{nullptr, sqlite3_close};
@@ -98,7 +99,7 @@ TEST_F(TestApplianceBackupStorage, MediaFoldersBlockMutationsAndBackupOverlap)
   EXPECT_FALSE(CDirectory::Create(folder + "/subdir"));
   EXPECT_FALSE(CDirectory::RemoveRecursive(root.u8string()));
   EXPECT_FALSE(ValidFolder(folder));
-  EXPECT_FALSE(Create(folder));
+  EXPECT_FALSE(Create(folder, slides));
   EXPECT_FALSE(ValidFolder(folder + "/nested/"));
   EXPECT_TRUE(ValidFolder(folder + "-other"));
   EXPECT_EQ("unchanged", Read(media));
@@ -121,7 +122,7 @@ TEST_F(TestApplianceBackupStorage, MediaFoldersBlockMutationsAndBackupOverlap)
 
 TEST_F(TestApplianceBackupStorage, RestoresCommittedWALAndReplacesOnlyManagedDataOnRestart)
 {
-  ASSERT_TRUE(Create(folder));
+  ASSERT_TRUE(Create(folder, slides));
   const auto files = List(folder);
   ASSERT_EQ(1u, files.size());
 #ifndef TARGET_WINDOWS
@@ -140,8 +141,8 @@ TEST_F(TestApplianceBackupStorage, RestoresCommittedWALAndReplacesOnlyManagedDat
 
   ASSERT_TRUE(StageRestore(folder, files.front()));
   EXPECT_EQ("{}", Read(profile / "appliance/providers.json"));
-  ASSERT_TRUE(ApplyPendingRestore());
-  EXPECT_TRUE(ApplyPendingRestore());
+  ASSERT_TRUE(ApplyPendingRestore(slides));
+  EXPECT_TRUE(ApplyPendingRestore(slides));
   EXPECT_FALSE(fs::exists(profile / "appliance/folders.json"));
   EXPECT_EQ("keep", Read(profile / "Database/Textures13.db"));
   EXPECT_EQ(R"({"torboxKey":"synthetic"})", Read(profile / "appliance/providers.json"));
@@ -159,12 +160,63 @@ TEST_F(TestApplianceBackupStorage, RestoresCommittedWALAndReplacesOnlyManagedDat
   sqlite3_finalize(statement);
 }
 
+TEST_F(TestApplianceBackupStorage, RestoresTheWholeSlideshowOnlyOnRestart)
+{
+  fs::create_directories(slides / "Holiday/Empty");
+  std::ofstream(slides / "One photo.jpg") << "first";
+  std::ofstream(slides / "Holiday/冬.png") << "second";
+#ifndef TARGET_WINDOWS
+  fs::create_symlink(profile / "passwords.xml", slides / "link.jpg");
+  fs::create_directory_symlink(profile, slides / "link");
+#endif
+  ASSERT_TRUE(Create(folder, slides));
+  const auto files = List(folder);
+  ASSERT_EQ(1u, files.size());
+  connection.reset();
+  fs::remove_all(slides);
+  fs::create_directory(slides);
+  std::ofstream(slides / "new.jpg") << "new";
+  ASSERT_TRUE(StageRestore(folder, files.front()));
+  EXPECT_EQ("new", Read(slides / "new.jpg"));
+  ASSERT_TRUE(ApplyPendingRestore(slides));
+  ASSERT_TRUE(ApplyPendingRestore(slides));
+  EXPECT_FALSE(fs::exists(slides / "new.jpg"));
+  EXPECT_FALSE(fs::exists(slides / "link.jpg"));
+  EXPECT_FALSE(fs::exists(slides / "link"));
+  EXPECT_EQ("first", Read(slides / "One photo.jpg"));
+  EXPECT_EQ("second", Read(slides / "Holiday/冬.png"));
+  EXPECT_TRUE(fs::is_directory(slides / "Holiday/Empty"));
+#ifndef TARGET_WINDOWS
+  EXPECT_EQ(fs::perms::owner_all, fs::status(slides / "Holiday").permissions());
+  EXPECT_EQ(fs::perms::owner_read | fs::perms::owner_write,
+            fs::status(slides / "One photo.jpg").permissions());
+#endif
+}
+
+TEST_F(TestApplianceBackupStorage, RejectsSlideshowPathsOutsideTheShare)
+{
+  ASSERT_TRUE(Create(folder, slides));
+  const auto files = List(folder);
+  ASSERT_EQ(1u, files.size());
+  auto data = Read(fs::path(folder) / files.front());
+  data.resize(data.size() - 4); // Remove END and inject paths into an otherwise valid archive.
+  for (const auto* path : {"../outside", "/escape", "bad/../../outside", "..\\outside"})
+  {
+    const auto modified = data + "1 Slideshow/" + path + "\nxEND\n";
+    const auto name = files.front().substr(0, 29) +
+                      CDigest::Calculate(CDigest::Type::SHA256, modified) + ".coldi";
+    std::ofstream(fs::path(folder) / name, std::ios::binary) << modified;
+    EXPECT_FALSE(StageRestore(folder, name)) << path;
+    EXPECT_FALSE(fs::exists(profile / ".coldi-pending"));
+  }
+}
+
 TEST_F(TestApplianceBackupStorage, KeepsFiveAndRejectsDamagedOrUnsafeBackups)
 {
   const auto unrelated = fs::path(folder) / "other.coldi";
   std::ofstream(unrelated) << "keep";
   for (int n = 0; n < 6; ++n)
-    ASSERT_TRUE(Create(folder));
+    ASSERT_TRUE(Create(folder, slides));
   const auto files = List(folder);
   ASSERT_EQ(5u, files.size());
   EXPECT_EQ("keep", Read(unrelated));
@@ -182,7 +234,7 @@ TEST_F(TestApplianceBackupStorage, KeepsFiveAndRejectsDamagedOrUnsafeBackups)
     std::ofstream(fs::path(folder) / name, std::ios::binary) << data;
     EXPECT_FALSE(StageRestore(folder, name));
   }
-  EXPECT_TRUE(ApplyPendingRestore());
+  EXPECT_TRUE(ApplyPendingRestore(slides));
   EXPECT_FALSE(fs::exists(profile / ".coldi-pending"));
   EXPECT_EQ(R"({"torboxKey":"synthetic"})", Read(profile / "appliance/providers.json"));
 }
@@ -192,22 +244,25 @@ TEST_F(TestApplianceBackupStorage, RestoresLegacyLocalOnlyWithoutAnAccountFile)
   fs::remove(profile / "appliance/providers.json");
   std::ofstream(profile / "guisettings.xml")
       << R"(<settings><setting id="appliance.localonly">true</setting></settings>)";
-  ASSERT_TRUE(Create(folder));
+  ASSERT_TRUE(Create(folder, slides));
   const auto files = List(folder);
   ASSERT_EQ(1u, files.size());
   connection.reset();
   std::ofstream(profile / "appliance/providers.json") << "{}";
   ASSERT_TRUE(StageRestore(folder, files.front()));
-  ASSERT_TRUE(ApplyPendingRestore());
+  fs::create_directory(slides);
+  std::ofstream(slides / "keep.jpg") << "original";
+  ASSERT_TRUE(ApplyPendingRestore(slides));
+  EXPECT_EQ("original", Read(slides / "keep.jpg"));
   EXPECT_FALSE(fs::exists(profile / "appliance/providers.json"));
 }
 
 TEST_F(TestApplianceBackupStorage, BadSettingsDoNotDisplaceExistingBackups)
 {
-  ASSERT_TRUE(Create(folder));
+  ASSERT_TRUE(Create(folder, slides));
   const auto files = List(folder);
   std::ofstream(profile / "guisettings.xml") << "<broken>";
-  EXPECT_FALSE(Create(folder));
+  EXPECT_FALSE(Create(folder, slides));
   EXPECT_EQ(files, List(folder));
 }
 

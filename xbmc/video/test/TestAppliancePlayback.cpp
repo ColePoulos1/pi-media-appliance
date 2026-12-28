@@ -132,7 +132,12 @@ TEST(TestAppliancePlayback, SlideshowRepeatsOneShufflePerSession)
   slides.Start(root, start);
   EXPECT_TRUE(slides.Current().empty());
   fs::create_directories(root / "folder.jpg");
-  for (const char* name : {"notes.txt", "._photo.jpg", "photo.JPG"})
+  fs::create_directories(root / "holiday");
+  std::ofstream(root / "holiday" / "photo.JPG") << "fixture";
+  slides.Start(root, start);
+  EXPECT_TRUE(slides.Current().empty());
+  fs::rename(root / "holiday" / "photo.JPG", root / "photo.JPG");
+  for (const char* name : {"notes.txt", "._photo.jpg"})
     std::ofstream(root / name) << "fixture";
   slides.Start(root, start);
   EXPECT_EQ(slides.Current(), (root / "photo.JPG").string());
@@ -481,6 +486,27 @@ TEST(TestAppliancePlayback, RanksAnimationByProfileWithBoundedBalancedSizeBenefi
   ranked = RankFiles({small, large}, episode, preferences, {});
   ASSERT_EQ(ranked.size(), 2u);
   EXPECT_EQ(ranked.front().file.identity.torrentHash, large.identity.torrentHash);
+}
+
+TEST(TestAppliancePlayback, ExplicitAnimeKeywordForAnimatedCoProductions)
+{
+  CVariant details;
+  ASSERT_TRUE(CJSONVariantParser::Parse(R"({
+    "genres":[{"id":80},{"id":16}], "original_language":"en",
+    "keywords":{"results":[{"id":42},{"id":210024}]}
+  })", details));
+  EXPECT_TRUE(IsAnime(details));
+  details["keywords"]["keywords"] = details["keywords"]["results"];
+  details["keywords"].erase("results");
+  EXPECT_TRUE(IsAnime(details));
+  details.erase("keywords");
+  EXPECT_FALSE(IsAnime(details));
+  details["original_language"] = "ja";
+  EXPECT_TRUE(IsAnime(details));
+  details["original_language"] = "zh";
+  EXPECT_TRUE(IsAnime(details));
+  details.erase("genres");
+  EXPECT_FALSE(IsAnime(details));
 }
 
 TEST(TestAppliancePlayback, EnglishDefaultsAndAnimeOriginalAudio)

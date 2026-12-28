@@ -15,6 +15,8 @@
 
 namespace KODI::APPLIANCE
 {
+inline constexpr char SLIDESHOW_FOLDER[] = "/storage/Slideshow";
+
 class Slideshow
 {
 public:

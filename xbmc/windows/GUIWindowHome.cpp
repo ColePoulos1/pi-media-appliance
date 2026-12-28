@@ -20,6 +20,7 @@
 #include "application/Application.h"
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
+#include "application/ApplicationPowerHandling.h"
 #include "dialogs/GUIDialogApplianceUpdate.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogContextMenu.h"
@@ -271,7 +272,8 @@ bool ChooseBackupToRestore(CGUIDialogSelect& dialog)
             CVariant{"Restore and Restart"},
             CVariant{StringUtils::Format(
                 "Restore the backup from {}? This erases your current settings, accounts, "
-                "watch history and Saved list. Only restore a backup you trust.",
+                "watch history and Saved list. Backed-up Slideshow folders replace current "
+                "photos. Only restore a backup you trust.",
                 BackupLabel(file))}))
       continue;
     if (backup::Restore(file))
@@ -682,6 +684,21 @@ void CGUIWindowHome::FrameMove()
   {
     m_shareCheck = std::chrono::steady_clock::now() + std::chrono::seconds(1);
     UpdateShareToggle(*m_shareToggle);
+  }
+
+  // Wait until the viewer has left details and playback has settled. Run even
+  // in local-only mode, independently of the online shelf refresh.
+  const auto now = std::chrono::steady_clock::now();
+  if (now >= m_nextCleanup && !m_titleView && !m_catalogShow.isObject() && !m_importing &&
+      !m_catalogRequest && GetProperty("ApplianceSetupComplete").asBoolean())
+  {
+    m_nextCleanup = now + std::chrono::seconds(10);
+    auto& components = CServiceBroker::GetAppComponents();
+    if (components.GetComponent<CApplicationPowerHandling>()->GlobalIdleTime() >= 30 &&
+        CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindowOrDialog() == WINDOW_HOME &&
+        !g_application.HasAppliancePlayback() && !components.GetComponent<CApplicationPlayer>()->IsPlaying() &&
+        !CVideoLibraryQueue::GetInstance().IsRunning() && KODI::APPLIANCE::PruneCatalog())
+      m_nextCleanup = now + std::chrono::hours(6);
   }
 
   // Only a completed or failed online request arms the timer. Keep all
@@ -1755,14 +1772,23 @@ void CGUIWindowHome::OpenScreensaverSettings()
       continue;
     }
     if (!enabled)
+    {
+      std::string heading = "Slideshow Folder";
+      std::error_code error;
+      const auto space = std::filesystem::space(KODI::APPLIANCE::SLIDESHOW_FOLDER, error);
+      if (!error)
+        heading += StringUtils::Format("  ·  {} free of {}",
+                                       StringUtils::FormatFileSize(space.available),
+                                       StringUtils::FormatFileSize(space.capacity));
       CGUIDialogOK::ShowAndGetInput(
-          CVariant{"Slideshow Folder"},
+          CVariant{heading},
           CVariant{StringUtils::Format(
-              "On the same network, open Files on your iPhone or iPad. Tap Browse → … → "
-              "Connect to Server. Enter smb://{} and connect as Guest. Copy JPEG or PNG files "
-              "into Slideshow. Anyone on the network can view, edit or delete them. Sharing "
-              "turns off in 15 minutes for security and efficiency. Photos stay on the Pi.",
+              "In Files on your iPhone or iPad, tap Browse → … → Connect to Server. "
+              "Enter smb://{} and connect as Guest. Copy JPEG or PNG files directly into "
+              "Slideshow. Photos in subfolders stay hidden from the slideshow. Anyone on "
+              "this network can view, edit or delete files for 15 minutes.",
               address)});
+    }
   }
 }
 
@@ -1792,8 +1818,9 @@ bool CGUIWindowHome::OpenBackupSettings()
       if (!path || !CGUIDialogYesNo::ShowAndGetInput(
                        CVariant{"Backup Folder"},
                        CVariant{"Use this private folder? Unencrypted backups contain your TorBox "
-                                "key, passwords and watch history. Coldi keeps five backups and "
-                                "runs at 2:30 AM if you played media in the past 24 hours."}))
+                                "key, passwords, watch history and Slideshow files. Coldi keeps "
+                                "five backups and runs at 2:30 AM if you played media in the past "
+                                "24 hours."}))
         continue;
       if (!backup::SetFolder(*path))
         CGUIDialogOK::ShowAndGetInput(CVariant{"Backup Folder"},
@@ -1827,6 +1854,10 @@ bool CGUIWindowHome::OpenBackupSettings()
                                : "Backup failed. Check folder access and available space.";
       CGUIDialogOK::ShowAndGetInput(CVariant{"Backup"}, CVariant{message});
     }
+    else if (selected == restore && SlideshowShared())
+      CGUIDialogOK::ShowAndGetInput(
+          CVariant{"Restore"},
+          CVariant{"Turn off Slideshow folder sharing before restoring a backup."});
     else if (selected == restore && ChooseBackupToRestore(*dialog))
       return true;
   }
@@ -1936,7 +1967,7 @@ bool CGUIWindowHome::OpenMediaFolders()
         continue;
       const auto backup = KODI::APPLIANCE::BACKUP::Folder();
       if (XFILE::READ_ONLY_MEDIA::Overlap(*folder, "special://masterprofile/") ||
-          XFILE::READ_ONLY_MEDIA::Overlap(*folder, "/storage/Slideshow/") ||
+          XFILE::READ_ONLY_MEDIA::Overlap(*folder, KODI::APPLIANCE::SLIDESHOW_FOLDER) ||
           (!backup.empty() && XFILE::READ_ONLY_MEDIA::Overlap(*folder, backup)))
       {
         CGUIDialogOK::ShowAndGetInput(

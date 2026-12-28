@@ -29,7 +29,7 @@ void CGUIWindowScreensaverDim::OnInitWindow()
   CGUIDialog::OnInitWindow();
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   const int minutes = settings->GetInt(KODI::APPLIANCE::Slideshow::DURATION_SETTING);
-  m_slides.Start("/storage/Slideshow", std::chrono::steady_clock::now(),
+  m_slides.Start(KODI::APPLIANCE::SLIDESHOW_FOLDER, std::chrono::steady_clock::now(),
                  std::chrono::minutes(minutes > 0 ? minutes : 5));
   ShowSlide();
 }
@@ -86,13 +86,14 @@ void CGUIWindowScreensaverDim::Process(unsigned int currentTime, CDirtyRegionLis
     if (image && m_slides.Advance(std::chrono::steady_clock::now(), image->GetFileName().empty()))
       ShowSlide();
   }
-  m_renderRegion.SetRect(0, 0, (float)CServiceBroker::GetWinSystem()->GetGfxContext().GetWidth(), (float)CServiceBroker::GetWinSystem()->GetGfxContext().GetHeight());
+  const auto& context = CServiceBroker::GetWinSystem()->GetGfxContext();
+  m_renderRegion.SetRect(0, 0, context.GetWidth(), context.GetHeight());
 }
 
 void CGUIWindowScreensaverDim::Render()
 {
   const auto color = CServiceBroker::GetWinSystem()->GetGfxContext().MergeAlpha(0xff000000);
-  const CRect rect(0, 0, m_coordsRes.iWidth, m_coordsRes.iHeight);
-  CGUITexture::DrawQuad(rect, color);
+  // DrawQuad takes display pixels directly, bypassing the skin's 1920x1080 transform.
+  CGUITexture::DrawQuad(m_renderRegion, color);
   CGUIDialog::Render();
 }
