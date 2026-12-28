@@ -141,6 +141,7 @@
 		</definition>
 	</include>
 	<include name="ApplianceBadge">
+		<param name="focused">false</param>
 		<definition>
 			<control type="group">
 				<left>$PARAM[left]</left>
@@ -150,6 +151,19 @@
 					<width>28</width>
 					<height>28</height>
 					<texture colordiffuse="20FFFFFF">appliance/round.png</texture>
+					<visible>![$PARAM[focused]]</visible>
+				</control>
+				<control type="image">
+					<width>28</width>
+					<height>28</height>
+					<texture>appliance/badge-ring.png</texture>
+					<visible>![$PARAM[focused]]</visible>
+				</control>
+				<control type="image">
+					<width>28</width>
+					<height>28</height>
+					<texture>appliance/round.png</texture>
+					<visible>$PARAM[focused]</visible>
 				</control>
 				<control type="image">
 					<left>5</left>
@@ -157,6 +171,15 @@
 					<width>18</width>
 					<height>18</height>
 					<texture>$PARAM[icon]</texture>
+					<visible>![$PARAM[focused]]</visible>
+				</control>
+				<control type="image">
+					<left>5</left>
+					<top>5</top>
+					<width>18</width>
+					<height>18</height>
+					<texture colordiffuse="FF0C211E">$PARAM[icon]</texture>
+					<visible>$PARAM[focused]</visible>
 				</control>
 			</control>
 		</definition>
@@ -165,18 +188,21 @@
 		<param name="download_x">10</param>
 		<param name="watched_x">186</param>
 		<param name="top">10</param>
+		<param name="focused">false</param>
 		<definition>
 			<include content="ApplianceBadge">
 				<param name="left" value="$PARAM[download_x]" />
 				<param name="top" value="$PARAM[top]" />
 				<param name="property" value="ApplianceDownloaded" />
 				<param name="icon" value="appliance/downloaded.png" />
+				<param name="focused" value="$PARAM[focused]" />
 			</include>
 			<include content="ApplianceBadge">
 				<param name="left" value="$PARAM[watched_x]" />
 				<param name="top" value="$PARAM[top]" />
 				<param name="property" value="ApplianceWatched" />
 				<param name="icon" value="appliance/watched.png" />
+				<param name="focused" value="$PARAM[focused]" />
 			</include>
 		</definition>
 	</include>
@@ -185,6 +211,7 @@
 		<definition>
 			<include content="ApplianceWatchBadges">
 				<param name="watched_x" value="$PARAM[watched_x]" />
+				<param name="focused" value="$PARAM[focused]" />
 			</include>
 			<control type="progress">
 				<top>$PARAM[height]</top>
