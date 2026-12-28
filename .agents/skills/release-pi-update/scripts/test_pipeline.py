@@ -129,6 +129,7 @@ class GitHub(unittest.TestCase):
         self.tip = "a" * 40
         self.tags = {"0.1.2": "legacy", "appliance-123": "legacy", "9.9.9": "legacy"}
         self.releases = {}
+        self.ancestors = set()
         self.enterContext(patch.object(release, "run", self.github))
 
     def github(self, tool, *args):
@@ -145,6 +146,13 @@ class GitHub(unittest.TestCase):
                 return "\n".join(f"{tag}\t{rev}" for tag, rev in self.tags.items())
             if "/git/matching-refs/" in path:
                 return ""
+            if "/compare/" in path:
+                revision, branch = path.split("/")[-1].split("...")
+                self.assertEqual(branch, "appliance")
+                self.assertEqual(args[2:], ("--jq", ".status"))
+                if revision == self.tip:
+                    return "identical"
+                return "ahead" if revision in self.ancestors else "diverged"
             self.assertIn("/commits/", path)
             return self.tip if path.endswith("/appliance") else self.tags[path.split("/")[-1]]
         self.assertEqual(args[0], "release")
@@ -188,6 +196,19 @@ class GitHub(unittest.TestCase):
         self.tags["0.2.10-pi5"] = "b" * 40
         with self.assertRaisesRegex(SystemExit, "Conflicting"):
             versions.check_version(self.tip, None, "pi5")
+
+    def test_publishing_pinned_revision_after_branch_advances(self):
+        version, revision, _ = versions.select(self.tip, None, ["pi5"])
+        self.ancestors.add(revision)
+        self.tip = "b" * 40
+        self.assertEqual(versions.check_version(revision, version, "pi5"), version)
+        self.ancestors.clear()
+        with self.assertRaisesRegex(SystemExit, "no longer on origin/appliance"):
+            versions.publish(revision, version, "pi5", "sums\n")
+        self.assertNotIn(f"{version}-pi5", self.tags)
+        self.ancestors.add(revision)
+        versions.publish(revision, version, "pi5", "sums\n")
+        self.assertEqual(self.tags[f"{version}-pi5"], revision)
 
     def test_retries_and_artifact_identity(self):
         for board in ("pi3", "pi5"):

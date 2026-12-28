@@ -50,8 +50,12 @@ def select(tip, requested, targets):
         if versions:
             major, minor, patch = max(map(numeric, versions))
             version = f"{major}.{minor}.{patch + 1}"
-        release.require(release.run("gh", "api", f"repos/{release.PROJECT}/commits/appliance",
-                                    "--jq", ".sha") == revision, "Pushed tip changed")
+        release.require(re.fullmatch("[a-f0-9]{40}", revision), "Invalid release revision")
+        comparison = release.run("gh", "api",
+                                 f"repos/{release.PROJECT}/compare/{revision}...appliance",
+                                 "--jq", ".status")
+        release.require(comparison in ("identical", "ahead"),
+                        "Release revision is no longer on origin/appliance")
     release.require(requested is None or requested == version,
                     f"Expected {requested}, GitHub selects {version}")
     for target in targets:
