@@ -7,7 +7,8 @@ set(SOURCES GUIMediaWindow.cpp
             GUIWindowSplash.cpp
             GUIWindowStartup.cpp)
 
-set(HEADERS ApplianceSlideshow.h
+set(HEADERS AppliancePosterLayout.h
+            ApplianceSlideshow.h
             GUIMediaWindow.h
             GUIWindowDebugInfo.h
             GUIWindowHome.h

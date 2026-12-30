@@ -30,7 +30,7 @@
 				<height>116</height>
 				<font>font13</font>
 				<textcolor>grey</textcolor>
-				<label>Updates install overnight when idle. Installing takes a while and restarts your Pi. Keep the power on.</label>
+				<label>Updates install overnight when idle. Installation should be quick. Keep the power on until your Pi finishes restarting.</label>
 			</control>
 			<control type="grouplist" id="9000">
 				<orientation>horizontal</orientation>

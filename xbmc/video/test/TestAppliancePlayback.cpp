@@ -8,13 +8,16 @@
 
 #include "FileItem.h"
 #include "cores/VideoPlayer/Interface/StreamInfo.h"
+#include "filesystem/DirectoryCache.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/JSONVariantParser.h"
 #include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
+#include "video/ApplianceState.h"
 #include "video/ApplianceTorrent.h"
 #include "video/ApplianceWatch.h"
 #include "video/VideoInfoTag.h"
+#include "windows/AppliancePosterLayout.h"
 #include "windows/ApplianceSlideshow.h"
 
 #include <algorithm>
@@ -43,6 +46,36 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
   return {{Tier::Remote, std::string(40, hashDigit), "video.mkv"}, {}, {report}};
 }
 } // namespace
+
+TEST(TestAppliancePlayback, ResponsivePosterRows)
+{
+  const auto home = PosterLayout::Calculate(1724, 942, true);
+  EXPECT_EQ(10, home.columns);
+  EXPECT_EQ(9, home.previewColumns);
+  EXPECT_EQ(10, PosterLayout::Calculate(1780, 942, true).previewColumns);
+  EXPECT_EQ(10, PosterLayout::Calculate(1724, 926, false).columns);
+
+  for (const bool shelf : {false, true})
+  {
+    for (const int width : {1200, 1552, 1724, 1780, 2300})
+    {
+      for (int height = 600; height <= 1440; ++height)
+      {
+        const auto layout = PosterLayout::Calculate(width, height, shelf);
+        const int visible = height % layout.pitchY - layout.headerHeight;
+        EXPECT_GE(5 * visible, layout.posterHeight);
+        EXPECT_LT(5 * visible, 4 * layout.posterHeight);
+        EXPECT_GE(layout.posterWidth, 160);
+        EXPECT_EQ(3 * layout.posterWidth, 2 * layout.posterHeight);
+        EXPECT_GE(layout.pitchX - layout.posterWidth, 10);
+        EXPECT_LT(layout.pitchX - layout.posterWidth, 34);
+        EXPECT_LE(layout.left + (layout.columns - 1) * layout.pitchX + layout.posterWidth, width);
+        EXPECT_LE(layout.left + layout.moreLeft + PosterLayout::MORE_SIZE, width);
+        EXPECT_GE(layout.moreLeft, layout.previewColumns * layout.pitchX);
+      }
+    }
+  }
+}
 
 TEST(TestAppliancePlayback, SourceDetails)
 {
@@ -255,6 +288,36 @@ TEST(TestAppliancePlayback, SeriesProgressAndContinueWatching)
   result = SummarizeWatchProgress(episodes, catalog);
   EXPECT_TRUE(result.show.watched);
   EXPECT_EQ(result.card, SeriesProgress::Card::None);
+}
+
+TEST(TestAppliancePlayback, FirstEpisodeProgressAfterCatalogScan)
+{
+  namespace fs = std::filesystem;
+  const auto root = CSpecialProtocol::TranslatePath("special://temp/watch-catalog-test/");
+  fs::remove_all(root);
+  fs::create_directories(root);
+  // An idle cleanup listed the directory before the viewer opened this show.
+  g_directoryCache.SetDirectory(root, CFileItemList{}, XFILE::DIR_CACHE_ONCE);
+  const auto path = root + "tv-123.json";
+  ASSERT_TRUE(WriteState(path, R"({
+    "number_of_seasons": 2, "number_of_episodes": 5,
+    "seasons": [{"season_number": 1, "episode_count": 3},
+                {"season_number": 2, "episode_count": 2}]
+  })"));
+  EpisodeProgress episodes{{1, {{1, {true, 1.0, {}}}}}};
+  auto result = SummarizeWatchProgress(episodes, ReadJson(path));
+  EXPECT_DOUBLE_EQ(result.seasons.at(1).fraction, 1.0 / 3.0);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.2);
+  EXPECT_EQ(result.card, SeriesProgress::Card::Season);
+  // A second completion must reuse the same totals, including unindexed episodes.
+  episodes[1][2] = {true, 1.0, {}};
+  result = SummarizeWatchProgress(episodes, ReadJson(path));
+  EXPECT_DOUBLE_EQ(result.seasons.at(1).fraction, 2.0 / 3.0);
+  EXPECT_DOUBLE_EQ(result.show.fraction, 0.4);
+  EXPECT_FALSE(result.seasons.at(1).watched);
+  EXPECT_FALSE(result.show.watched);
+  g_directoryCache.ClearDirectory(root);
+  fs::remove_all(root);
 }
 
 TEST(TestAppliancePlayback, IncompleteCatalogCannotFinishAGroup)

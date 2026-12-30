@@ -1261,7 +1261,11 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
                                    orientation, useControlCoords, labelInfo.align, scroller);
       static_cast<CGUIControlGroup*>(control)->SetDefaultControl(defaultControl, defaultAlways);
       static_cast<CGUIControlGroup*>(control)->SetRenderFocusedLast(renderFocusedLast);
-      static_cast<CGUIControlGroupList*>(control)->SetMinSize(minWidth, minHeight);
+      auto* list = static_cast<CGUIControlGroupList*>(control);
+      list->SetMinSize(minWidth, minHeight);
+      bool snapToItem{false};
+      XMLUtils::GetBoolean(pControlNode, "snaptoitem", snapToItem);
+      list->SetSnapToItem(snapToItem);
 
       break;
     }

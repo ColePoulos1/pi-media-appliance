@@ -49,6 +49,7 @@ private:
     MovieMenu
   };
 
+  bool Load(TiXmlElement* root) override;
   void OnDeinitWindow(int nextWindowID) override;
   void ShowHomeFeed();
   void RestoreBrowseFocus();
@@ -90,6 +91,11 @@ private:
                    const std::string& movieKey);
 
   CFileItemList m_titles;
+  int m_shelfCapacity{0};
+  int m_previewCount{0};
+  int m_gridPrefetch{0};
+  int m_gridWidth{0};
+  int m_gridInset{0};
   std::map<int, CFileItemList> m_shelves;
   std::map<int, CVariant> m_feeds;
   std::map<std::string, KODI::APPLIANCE::WatchProgress> m_catalogProgress;

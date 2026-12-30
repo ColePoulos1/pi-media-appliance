@@ -56,6 +56,7 @@ public:
   float GetTotalSize() const;
   ORIENTATION GetOrientation() const { return m_orientation; }
 
+  void SetSnapToItem(bool snap) { m_snapToItem = snap; }
   // based on grouplist orientation pick one value as minSize;
   void SetMinSize(float minWidth, float minHeight);
   // shut up warning about hiding an overloaded virtual function
@@ -113,6 +114,7 @@ protected:
   int m_pageControl;
   int m_focusedPosition;
 
+  bool m_snapToItem{false};
   float m_totalSize;
 
   CScroller m_scroller;

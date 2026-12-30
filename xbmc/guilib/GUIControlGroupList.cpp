@@ -185,7 +185,17 @@ bool CGUIControlGroupList::OnMessage(CGUIMessage& message)
           else if (offset < m_scroller.GetValue())
             ScrollTo(offset);
           else if (offset + Size(control) > m_scroller.GetValue() + Size())
-            ScrollTo(offset + Size(control) - Size());
+          {
+            float target = offset + Size(control) - Size();
+            if (m_snapToItem)
+            {
+              // Leave the partial item at the trailing edge of the viewport.
+              const auto first = GetFocusableControlAt(target, 1);
+              if (first.control && first.offset < target)
+                target = std::min(offset, first.offset + Size(first.control) + m_itemGap);
+            }
+            ScrollTo(target);
+          }
           break;
         }
         offset += Size(control) + m_itemGap;

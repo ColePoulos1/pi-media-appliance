@@ -9,6 +9,7 @@
 #include "ApplianceState.h"
 
 #include "filesystem/Directory.h"
+#include "filesystem/DirectoryCache.h"
 #include "filesystem/File.h"
 #include "filesystem/SpecialProtocol.h"
 #include "utils/JSONVariantParser.h"
@@ -24,7 +25,7 @@ namespace KODI::APPLIANCE
 bool WriteState(const std::string& path, const std::string& value, bool privateFile)
 {
   XFILE::CDirectory::Create(URIUtils::GetDirectory(path));
-  const auto target = std::filesystem::u8path(CSpecialProtocol::TranslatePath(path));
+  const auto target = CSpecialProtocol::TranslatePath(path);
   std::string pending = path + ".tmp";
 #ifndef TARGET_WINDOWS
   if (privateFile)
@@ -51,12 +52,17 @@ bool WriteState(const std::string& path, const std::string& value, bool privateF
   std::error_code error;
   if (written)
     std::filesystem::rename(std::filesystem::u8path(CSpecialProtocol::TranslatePath(pending)),
-                            target, error);
+                            std::filesystem::u8path(target), error);
   if (!written || error)
   {
     XFILE::CFile::Delete(pending);
     return false;
   }
+  // The native atomic rename bypasses Kodi's directory cache. A listing from
+  // before the write would make CFile::Open reject the newly published file.
+  g_directoryCache.ClearFile(target);
+  if (path != target)
+    g_directoryCache.ClearFile(path);
   return true;
 }
 

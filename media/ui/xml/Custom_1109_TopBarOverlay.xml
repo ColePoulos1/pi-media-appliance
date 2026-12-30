@@ -178,16 +178,28 @@
 			</control>
 			<control type="group">
 				<animation effect="slide" end="90,0" time="0" condition="Skin.HasSetting(touchmode)">conditional</animation>
-				<control type="label">
+				<control type="group">
 					<visible>!String.IsEmpty(VideoPlayer.ApplianceSource)</visible>
 					<left>20</left>
 					<right>400</right>
 					<top>60</top>
 					<height>40</height>
-					<font>font13</font>
-					<scroll>true</scroll>
-					<shadowcolor>text_shadow</shadowcolor>
-					<label>[COLOR button_focus]$LOCALIZE[42255]:[/COLOR] $INFO[VideoPlayer.ApplianceSource]</label>
+					<control type="label">
+						<width>116</width>
+						<height>40</height>
+						<textcolor>button_focus</textcolor>
+						<shadowcolor>text_shadow</shadowcolor>
+						<label>$LOCALIZE[42255]:</label>
+					</control>
+					<control type="label">
+						<left>116</left>
+						<right>0</right>
+						<height>40</height>
+						<scroll>true</scroll>
+						<scrollspeed>50</scrollspeed>
+						<shadowcolor>text_shadow</shadowcolor>
+						<label>$INFO[VideoPlayer.ApplianceSource]</label>
+					</control>
 				</control>
 				<control type="grouplist">
 					<visible>String.IsEmpty(VideoPlayer.ApplianceSource)</visible>

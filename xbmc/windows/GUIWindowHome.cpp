@@ -9,6 +9,7 @@
 #include "GUIWindowHome.h"
 
 #include "ApplianceNetworkSettings.h"
+#include "AppliancePosterLayout.h"
 #include "ApplianceSlideshow.h"
 #include "GUIUserMessages.h"
 #include "PasswordManager.h"
@@ -56,6 +57,7 @@
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
 #include "utils/Variant.h"
+#include "utils/XBMCTinyXML.h"
 #include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
 #include "video/ApplianceState.h"
@@ -66,12 +68,15 @@
 #include "video/VideoLibraryQueue.h"
 #include "video/VideoUtils.h"
 #include "video/dialogs/GUIDialogVideoInfo.h"
+#include "windowing/WinSystem.h"
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 namespace
@@ -97,11 +102,6 @@ constexpr int WATCHED = 27;
 constexpr int TRENDING = 28;
 constexpr int RETRY_FEEDS = 29;
 constexpr int ANIME = 45;
-// Home.xml fits nine 194px posters per row. Inspect one beyond that to
-// distinguish an exactly full shelf from one that needs a section link.
-constexpr int POSTER_COLUMNS = 9;
-constexpr int SHELF_LOOKAHEAD = POSTER_COLUMNS + 1;
-constexpr int GRID_PREFETCH = 4 * POSTER_COLUMNS;
 struct Feed
 {
   int control;
@@ -483,7 +483,85 @@ struct CatalogResult : public CGUIListItem
   bool configured{true};
   std::shared_ptr<std::atomic_bool> cancelled;
 };
+
+// Resolve dimensions after Kodi has expanded the shared card includes. The same
+// metrics drive list capacity, focus navigation, artwork, badges and overflow.
+using Dimensions = std::map<std::string, int, std::less<>>;
+
+void ApplyDimensions(TiXmlElement& element, const Dimensions& shelf, const Dimensions& grid)
+{
+  const char* type = element.Attribute("type");
+  const auto& values = type && std::string_view(type) == "panel" ? grid : shelf;
+  for (auto* attr = element.FirstAttribute(); attr; attr = attr->Next())
+  {
+    if (const auto it = values.find(attr->Value()); it != values.end())
+      attr->SetIntValue(it->second);
+  }
+  if (auto* text = element.FirstChild(); text && text->ToText())
+  {
+    if (const auto it = values.find(text->Value()); it != values.end())
+      text->SetValue(std::to_string(it->second));
+  }
+  for (auto* child = element.FirstChildElement(); child; child = child->NextSiblingElement())
+    ApplyDimensions(*child, values, grid);
+}
 } // namespace
+
+bool CGUIWindowHome::Load(TiXmlElement* root)
+{
+  if (!root)
+    return false;
+
+  // The skin scales each axis independently. Fit square-pixel artwork in the
+  // calibrated area, keeping at least the original size on both axes.
+  float sx, sy;
+  CServiceBroker::GetWinSystem()->GetGfxContext().GetGUIScaling(GetCoordsRes(), sx, sy);
+  const float x = std::max(1.f, sx / sy);
+  const float y = std::max(1.f, sy / sx);
+  using KODI::APPLIANCE::PosterLayout;
+  // Home.xml starts 98 units from each side. The grid sits 16 units
+  // below the Home shelf origin when the show toolbar is hidden.
+  const int content = GetCoordsRes().iWidth - 196;
+  const int shelfHeight = GetCoordsRes().iHeight - 138;
+  const int gridHeight = shelfHeight - 16;
+  const int available = std::lround(content / x);
+  const auto shelf = PosterLayout::Calculate(available, std::lround(shelfHeight / y), true);
+  const auto grid = PosterLayout::Calculate(available, std::lround(gridHeight / y), false);
+  // Collect one extra eligible title to distinguish overflow from an exact fit.
+  m_shelfCapacity = shelf.columns;
+  m_previewCount = shelf.previewColumns;
+  m_gridPrefetch = 4 * grid.columns;
+  const auto dimensions = [x, y](const PosterLayout& layout) -> Dimensions
+  {
+    const int width = std::lround(layout.posterWidth * x);
+    const int height = std::lround(layout.posterHeight * y);
+    const int pitch = std::lround(layout.pitchX * x);
+    const int row = std::lround(layout.pitchY * y);
+    const int header = std::lround(layout.headerHeight * y);
+    return {{"@pitchX", pitch}, {"@pitchY", row}, {"@headerHeight", header},
+            {"@posterWidth", width}, {"@posterHeight", height}, {"@posterCenter", width / 2},
+            {"@iconCenter", height / 2 - 16}, {"@labelTop", height - 80},
+            {"@labelWidth", width - 20}, {"@watchedLeft", width - 38},
+            {"@inset", std::lround(layout.left * x)}, {"@listWidth", layout.columns * pitch},
+            {"@listHeight", row - header}, {"@moreSize", PosterLayout::MORE_SIZE},
+            {"@moreLeft", std::lround((layout.left + layout.moreLeft) * x)},
+            {"@moreTop", header + (height - PosterLayout::MORE_SIZE) / 2}};
+  };
+  auto homeDimensions = dimensions(shelf);
+  homeDimensions.insert({{"@content", content}, {"@shelfHeight", shelfHeight},
+                         {"@sort", content - 502}, {"@search", content - 322},
+                         {"@searchIcon", content - 292}, {"@settings", content - 80},
+                         {"@scrollbar", content + 46}, {"@actions", content - 290},
+                         {"@playerTop", GetCoordsRes().iHeight - 56},
+                         {"@importTop", GetCoordsRes().iHeight - 86},
+                         {"@screenWidth", GetCoordsRes().iWidth}});
+  auto gridDimensions = dimensions(grid);
+  gridDimensions.emplace("@gridHeight", gridHeight);
+  m_gridWidth = gridDimensions.at("@listWidth");
+  m_gridInset = gridDimensions.at("@inset");
+  ApplyDimensions(*root, homeDimensions, gridDimensions);
+  return CGUIWindow::Load(root);
+}
 
 CGUIWindowHome::CGUIWindowHome(void) : CGUIWindow(WINDOW_HOME, "Home.xml")
 {
@@ -855,7 +933,7 @@ void CGUIWindowHome::PrefetchGrid(bool retry)
 
   CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), TITLE_LIST);
   OnMessage(selected);
-  if (m_titles.Size() - std::max(0, selected.GetParam1()) >= GRID_PREFETCH)
+  if (m_titles.Size() - std::max(0, selected.GetParam1()) >= m_gridPrefetch)
     return;
 
   const std::string route = feed ? feed->route : "/search/multi?query=" + CURL::Encode(m_search);
@@ -869,6 +947,13 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceAtHome", home);
   SetProperty("ApplianceExpandedShelf", m_titleView != 0 && m_titleView != SEARCH);
   SetProperty("ApplianceBrowsingShow", browsing);
+  SetProperty("AppliancePagedCatalog", !browsing && (m_titleView == SEARCH || FindFeed(m_titleView)));
+  if (auto* panel = GetControl(TITLE_LIST))
+  {
+    panel->SetPosition(browsing ? 0 : m_gridInset, panel->GetYPosition());
+    panel->SetWidth(browsing ? GetCoordsRes().iWidth - 170 : m_gridWidth);
+    panel->SetHeight(browsing ? 832 : GetCoordsRes().iHeight - 154);
+  }
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
   m_browseFavorite.reset();
   if (browsing && !unmatchedShow)
@@ -961,7 +1046,7 @@ void CGUIWindowHome::ShowTitles()
         SetWatchProperties(*item, progress);
         m_catalogProgress.emplace("appliance://catalog/" + title.key, progress);
         const bool needLocal = listLocal && !folders.empty() &&
-                               (!home || local.Size() < SHELF_LOOKAHEAD);
+                               (!home || local.Size() <= m_shelfCapacity);
         if (!title.episode.empty())
         {
           // Episodes only contribute to the parent show outside its own browser.
@@ -1085,7 +1170,7 @@ void CGUIWindowHome::ShowTitles()
         const auto key = StringUtils::ToLower(episode->series);
         if (!unmatchedShow)
         {
-          if ((!listLocal && !search) || (home && local.Size() >= SHELF_LOOKAHEAD) ||
+          if ((!listLocal && !search) || (home && local.Size() > m_shelfCapacity) ||
               (search && StringUtils::FindWords(key.c_str(), query.c_str()) == std::string::npos))
             continue;
           auto& card = unmatchedGroups[key];
@@ -1131,7 +1216,7 @@ void CGUIWindowHome::ShowTitles()
       unmatchedByDirectory[URIUtils::GetDirectory(path)].Add(item);
       if (search || unmatchedShow)
         grid.Add(item);
-      else if (listLocal && (!home || local.Size() < SHELF_LOOKAHEAD))
+      else if (listLocal && (!home || local.Size() <= m_shelfCapacity))
         local.Add(item);
     }
   }
@@ -1162,7 +1247,7 @@ void CGUIWindowHome::ShowTitles()
     // Defer artwork and index lookups until the newest cards are known.
     for (const auto& [time, card] : activity)
     {
-      if (home && cards.Size() == SHELF_LOOKAHEAD)
+      if (home && cards.Size() > m_shelfCapacity)
         break;
       if (!card->HasProperty("ApplianceDownloaded") && SeriesFavoriteId(card->GetPath()) <= 0)
         decorateMovie(*card, HasDownloadedCopy(GetTitle(*card)));
@@ -1362,8 +1447,8 @@ void CGUIWindowHome::ShowTitles()
 void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
 {
   CFileItemList preview;
-  const bool overflow = cards.Size() > POSTER_COLUMNS;
-  const int count = overflow ? POSTER_COLUMNS - 1 : cards.Size();
+  const bool overflow = cards.Size() > m_shelfCapacity;
+  const int count = overflow ? m_previewCount : cards.Size();
   for (int i = 0; i < count; ++i)
   {
     // Local movies can also appear in Continue Watching or Watched. Kodi caches
@@ -1455,7 +1540,7 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
       item->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy({{}, key, marker}));
     }
     cards.Add(item);
-    if (preview && cards.Size() == SHELF_LOOKAHEAD)
+    if (preview && cards.Size() > m_shelfCapacity)
       break;
   }
 }
@@ -2655,7 +2740,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           CFileItemList preview;
           std::set<std::string> keys;
           AddCatalogCards(m_pendingShelf["results"], preview, keys, control, false);
-          if (preview.Size() <= POSTER_COLUMNS)
+          if (preview.Size() <= m_shelfCapacity)
           {
             RequestCatalog(CatalogRequest::Shelf, NextPage(feed.route, m_pendingShelf));
             return true;

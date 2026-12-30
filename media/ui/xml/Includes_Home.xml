@@ -243,17 +243,17 @@
 		<param name="focused">false</param>
 		<definition>
 			<include content="AppliancePosterPlaceholder">
-				<param name="width" value="160" />
-				<param name="height" value="240" />
-				<param name="cx" value="80" />
-				<param name="cy" value="104" />
+				<param name="width" value="@posterWidth" />
+				<param name="height" value="@posterHeight" />
+				<param name="cx" value="@posterCenter" />
+				<param name="cy" value="@iconCenter" />
 				<param name="size" value="92" />
 			</include>
 			<!-- Keep artless and offline items identifiable behind the poster. -->
 			<control type="label">
 				<left>10</left>
-				<top>160</top>
-				<width>140</width>
+				<top>@labelTop</top>
+				<width>@labelWidth</width>
 				<height>60</height>
 				<font>font25_narrow</font>
 				<align>center</align>
@@ -262,15 +262,15 @@
 				<label>$INFO[ListItem.Label]</label>
 			</control>
 			<control type="image">
-				<width>160</width>
-				<height>240</height>
+				<width>@posterWidth</width>
+				<height>@posterHeight</height>
 				<texture background="true">$VAR[ApplianceCardArt]</texture>
 				<aspectratio>scale</aspectratio>
 			</control>
 			<include content="ApplianceCardOverlay">
-				<param name="width" value="160" />
-				<param name="height" value="240" />
-				<param name="watched_x" value="122" />
+				<param name="width" value="@posterWidth" />
+				<param name="height" value="@posterHeight" />
+				<param name="watched_x" value="@watchedLeft" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
 		</definition>
@@ -351,12 +351,11 @@
 		</definition>
 	</include>
 	<include name="ApplianceCardLayouts">
-		<param name="pitch">266</param>
 		<definition>
-			<itemlayout width="194" height="$PARAM[pitch]">
+			<itemlayout width="@pitchX" height="@pitchY">
 				<include>ApplianceTitleCard</include>
 			</itemlayout>
-			<focusedlayout width="194" height="$PARAM[pitch]">
+			<focusedlayout width="@pitchX" height="@pitchY">
 				<include content="ApplianceTitleCard">
 					<param name="scroll" value="true" />
 					<param name="focused" value="Control.HasFocus($PARAM[id])" />
@@ -367,19 +366,20 @@
 	<include name="ApplianceShelf">
 		<definition>
 			<control type="group" id="1$PARAM[id]">
-				<width>1750</width>
-				<height>300</height>
+				<width>@content</width>
+				<height>@pitchY</height>
 				<visible>Integer.IsGreater(Container($PARAM[id]).NumItems,0)</visible>
 				<control type="label">
 					<width>1724</width>
-					<height>44</height>
+					<height>@headerHeight</height>
 					<label>$LOCALIZE[$PARAM[label]]</label>
-					<font>font32_title</font>
+					<font>font25_title</font>
 				</control>
 				<control type="list" id="$PARAM[id]">
-					<top>46</top>
-					<width>1750</width>
-					<height>254</height>
+					<left>@inset</left>
+					<top>@headerHeight</top>
+					<width>@listWidth</width>
+					<height>@listHeight</height>
 					<scrolltime tween="cubic" easing="out">180</scrolltime>
 					<orientation>horizontal</orientation>
 					<onleft>noop</onleft>
@@ -389,19 +389,19 @@
 					</include>
 				</control>
 				<control type="group">
-					<left>1587</left>
-					<top>121</top>
+					<left>@moreLeft</left>
+					<top>@moreTop</top>
 					<visible>String.IsEqual(Window.Property(ApplianceMore$PARAM[id]),true)</visible>
 					<control type="image">
-						<width>90</width>
-						<height>90</height>
+						<width>@moreSize</width>
+						<height>@moreSize</height>
 						<texture colordiffuse="20FFFFFF">appliance/round.png</texture>
 					</control>
 					<control type="image">
-						<left>21</left>
-						<top>21</top>
-						<width>48</width>
-						<height>48</height>
+						<left>12</left>
+						<top>12</top>
+						<width>32</width>
+						<height>32</height>
 						<texture>appliance/more.png</texture>
 					</control>
 				</control>

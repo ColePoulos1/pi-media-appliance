@@ -1661,7 +1661,8 @@ std::shared_ptr<CatalogCandidates> FindExpiredCatalog(const std::string& root)
   static const std::regex pattern(R"(tv-([1-9][0-9]*)(?:-season-[0-9]+)?\.json)");
   CFileItemList cache;
   if (XFILE::CDirectory::Exists(root + "catalog/") &&
-      XFILE::CDirectory::GetDirectory(root + "catalog/", cache, ".json", XFILE::DIR_FLAG_NO_FILE_DIRS))
+      XFILE::CDirectory::GetDirectory(root + "catalog/", cache, ".json",
+                                      XFILE::DIR_FLAG_NO_FILE_DIRS | XFILE::DIR_FLAG_BYPASS_CACHE))
   {
     for (const auto& file : cache)
     {

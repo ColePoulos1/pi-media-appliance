@@ -1061,7 +1061,7 @@ def home_posters_check(userdata, port):
     root.mkdir()
     folder = userdata.parent / "Local Films"
     folder.mkdir()
-    files = [folder / f"Film {i:02}.mkv" for i in range(1, 14)]
+    files = [folder / f"Film {i:02}.mkv" for i in range(1, 42)]
     for path in files:
         path.touch()
     write_json(root / "folders.json", {str(folder) + "/": {"unmatched": {str(p): True for p in files}}})
@@ -1069,7 +1069,7 @@ def home_posters_check(userdata, port):
         kodi = Kodi(connection)
         kodi.wait_until(lambda: kodi.focused(10))
         kodi.call("Input.Select")
-        kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "8")
+        kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "9")
         kodi.navigate("Down", lambda: kodi.focused(26))
         for index in range(1, 4):
             kodi.navigate("Right", lambda: kodi.label() == files[index].stem)
@@ -1086,10 +1086,10 @@ def home_posters_check(userdata, port):
         frame = subprocess.check_output([
             "ffmpeg", "-v", "error", "-f", "x11grab", "-video_size", "1280x720",
             "-i", os.environ["DISPLAY"], "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
-        for index in range(8):
-            x = (98 + index * 194) * 2 // 3  # 1920-wide skin on a 1280-wide Xvfb screen
+        for index in range(9):
+            x = (101 + index * 173) * 2 // 3  # 1920-wide skin on a 1280-wide Xvfb screen
             assert any(max(frame[y * 1280 + x + 7:y * 1280 + x + 98]) > 180
-                       for y in range(230, 254)), f"Blank Local Media slot {index + 1}"
+                       for y in range(222, 246)), f"Blank Local Media slot {index + 1}"
 
         # Watched has only three cards. Reversing direction restores column
         # five, while moving left on the shorter row establishes a new column.
@@ -1110,8 +1110,9 @@ def home_posters_check(userdata, port):
         kodi.navigate("Right", lambda: kodi.focused(20))
         assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "true"
         assert kodi.label("Container(20).NumItems") == str(len(files))
+        kodi.wait_until(lambda: kodi.visible(49))
         kodi.call("Input.Back")
-        kodi.wait_until(lambda: kodi.focused(26) and kodi.label() == files[7].stem)
+        kodi.wait_until(lambda: kodi.focused(26) and kodi.label() == files[8].stem)
         assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "false"
         kodi.call("Application.Quit")
 
@@ -1134,8 +1135,8 @@ def home_check(userdata, port, phase):
             '900000004</uniqueid></movie>', encoding="utf-8")
         shutil.copyfile(media, duplicate)
         shutil.copyfile(media, unmatched)
-        # Ten titles overflow the nine slots on Home, making Sort available.
-        for number in range(7):
+        # Eleven titles overflow the ten slots on Home, making Sort available.
+        for number in range(8):
             (folder / f"Z Extra {number}.mkv").touch()
         series = folder / "Fixture Show"
         series.mkdir()
@@ -1341,7 +1342,7 @@ def home_check(userdata, port, phase):
                           lastplayed="2026-01-01 12:00:00")
                 kodi.wait_until(lambda: kodi.visible(126))
                 kodi.navigate("Down", lambda: kodi.focused(26))
-                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "8")
+                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "9")
                 assert kodi.label("Container(26).ListItem.Label") == title
                 kodi.navigate("Right", lambda: kodi.focused(20))
                 assert not kodi.visible(47)
@@ -1360,7 +1361,7 @@ def home_check(userdata, port, phase):
                 press(window=10000)
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(20))
-                assert kodi.label("Container(20).NumItems") == "10"
+                assert kodi.label("Container(20).NumItems") == "11"
                 assert kodi.label("Container(20).ListItem.Label") == "Fixture Show"
                 kodi.call("VideoLibrary.SetEpisodeDetails", episodeid=recent, lastplayed="",
                           playcount=0)
@@ -2261,12 +2262,12 @@ def catalog_check(userdata, port):
                     cards.extend({"id": 900002000 + i, "title": f"Popular {i}",
                                   "original_language": "en"} for i in range(1, 20))
                 if feed == 25:
-                    # Two sparse pages with one duplicate make exactly nine real
+                    # Two sparse pages with one duplicate make exactly ten real
                     # titles. The last one fits in place of the section link.
                     if page == 2:
                         cards[1] = dict(card, id=card["id"] - 1)
                     cards.extend(dict(card, id=900003000 + i, name=f"Last show {i}")
-                                 for i in range(4 * page - 3, 4 * page + 1))
+                                 for i in range(4 * page - 3, 4 * page + page))
                 if feed == 40:
                     cards.extend(dict(card, id=900004000 + page * 100 + i, name=f"Show {page}.{i}")
                                  for i in range(1, 20))
@@ -2370,7 +2371,7 @@ def catalog_check(userdata, port):
             kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == label)
 
         def expand_shelf(control, last_title):
-            assert kodi.label(f"Container({control}).NumItems") == "8"
+            assert kodi.label(f"Container({control}).NumItems") == "9"
             assert kodi.label(f"Window.Property(ApplianceMore{control})") == "true"
             kodi.navigate("Right", lambda: kodi.label(f"Container({control}).ListItem.Label") == last_title)
             assert kodi.focused(control)
@@ -2406,68 +2407,68 @@ def catalog_check(userdata, port):
                 kodi.wait_until(lambda: kodi.focused(control))
                 if control == 24:
                     assert kodi.label("Container(24).ListItem.Label") == "Shelf 24 page 1"
-                    expand_shelf(24, "Popular 7")
+                    expand_shelf(24, "Popular 8")
                     assert kodi.label("Container(20).NumItems") == "20"
-                    # A 20-title catalog spans three visible rows in the compact grid.
+                    # A 20-title catalog spans two visible rows in the compact grid.
                     assert kodi.label("Container(20).NumPages") == "1"
                     assert not kodi.visible(49)
                     kodi.call("Input.Back")
                     kodi.wait_until(lambda: kodi.focused(24))
-            # Down follows the eighth poster. Move left so Up must override the
+            # Down follows the ninth poster. Move left so Up must override the
             # previous selection in Popular Movies, then change column again.
-            assert kodi.label("Container(25).NumItems") == "9"
-            assert kodi.label("Container(25).ListItem.Label") == "Last show 7"
+            assert kodi.label("Container(25).NumItems") == "10"
+            assert kodi.label("Container(25).ListItem.Label") == "Last show 8"
             kodi.call("Input.Left")
-            kodi.wait_until(lambda: kodi.label("Container(25).ListItem.Label") == "Last show 6")
+            kodi.wait_until(lambda: kodi.label("Container(25).ListItem.Label") == "Last show 7")
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(24))
-            assert kodi.label("Container(24).ListItem.Label") == "Popular 6"
+            assert kodi.label("Container(24).ListItem.Label") == "Popular 7"
             kodi.call("Input.Right")
-            kodi.wait_until(lambda: kodi.label("Container(24).ListItem.Label") == "Popular 7")
+            kodi.wait_until(lambda: kodi.label("Container(24).ListItem.Label") == "Popular 8")
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(25))
-            assert kodi.label("Container(25).ListItem.Label") == "Last show 7"
-            kodi.navigate("Right", lambda: kodi.label("Container(25).ListItem.Label") == "Last show 8")
+            assert kodi.label("Container(25).ListItem.Label") == "Last show 8"
+            kodi.navigate("Right", lambda: kodi.label("Container(25).ListItem.Label") == "Last show 9")
             kodi.call("Input.Right")
             assert kodi.focused(25)
             assert not kodi.visible(126)
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(28))
             assert kodi.label("Container(28).ListItem.Label") == "Catalog Movie"
-            kodi.wait_until(lambda: kodi.visible(48))
+            assert not kodi.visible(48)
 
-            # Stay in column nine through short rows and an empty genre. The
-            # last shelf has only eight posters, followed by the ellipsis.
+            # Stay in column ten through short rows and an empty genre. The
+            # last shelf has only nine posters, followed by the ellipsis.
             for control in (33, 34, 36, 37, 38, 39, 40):
                 kodi.wait_until(lambda: kodi.visible(100 + control))
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(control))
-                expected = "Show 1.7" if control == 40 else f"Shelf {control} page 1"
+                expected = "Show 1.8" if control == 40 else f"Shelf {control} page 1"
                 assert kodi.label(f"Container({control}).ListItem.Label") == expected
             assert provider.empty_requested.is_set() and not kodi.visible(135)
-            expand_shelf(40, "Show 1.7")
+            expand_shelf(40, "Show 1.8")
             assert kodi.label("Container(20).ListItem.Label") == "Shelf 40 page 1"
             # Fetch beyond the first screen immediately. The next Down starts
             # another page without stealing focus or requiring a paging card.
             kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "40")
-            kodi.wait_until(lambda: kodi.visible(49))
+            assert not kodi.visible(49)
             assert page_requests[3] == 0
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.label("Container(20).NumItems") == "60")
-            assert kodi.label("Container(20).ListItem.Label") == "Show 1.9"
-            # Append two more pages after the scrollbar has moved off the top.
-            kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Label") == "Show 5.19")
+            assert kodi.label("Container(20).ListItem.Label") == "Show 1.10"
+            # Append two more pages while scrolling down the grid.
+            kodi.navigate("Down", lambda: kodi.label("Container(20).ListItem.Label") == "Show 5.10")
             kodi.call("Input.Down")
-            assert kodi.label("Container(20).ListItem.Label") == "Show 5.19"
+            assert kodi.label("Container(20).ListItem.Label") == "Show 5.10"
             assert page_requests == Counter(range(1, 6))
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.focused(40))
-            assert kodi.label("Container(40).ListItem.Label") == "Show 1.7"
+            assert kodi.label("Container(40).ListItem.Label") == "Show 1.8"
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(39))
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(40))
-            assert kodi.label("Container(40).ListItem.Label") == "Show 1.7"
+            assert kodi.label("Container(40).ListItem.Label") == "Show 1.8"
             kodi.wait_until(lambda: kodi.visible(145))
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(45))
@@ -2714,7 +2715,7 @@ def watch_status_check(userdata, port):
     root = userdata / "appliance"
     providers = root / "providers.json"
     movie = {"id": 900000101, "title": "Watch Fixture Movie", "media_type": "movie",
-             "original_language": "en"}
+             "original_language": "en", "release_date": "2000-01-01"}
     series = {"id": 900000102, "name": "Watch Fixture Show", "media_type": "tv",
               "original_language": "en",
               "number_of_seasons": 2, "number_of_episodes": 5,
