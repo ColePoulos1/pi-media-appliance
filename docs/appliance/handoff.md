@@ -1,5 +1,13 @@
 # Engineering handoff
 
+### Responsive browsing and series progress, 30 December 2026
+
+Revision `fee88a8adb9cc22949be258802dbf880d51aa2fc` sizes posters from the active Kodi skin resolution and calibrated aspect ratio. Home snaps to whole shelves until the final row. Search and paginated collections hide the scrollbar. The OSD keeps Source fixed and scrolls the value at 50 units per second. Update guidance now says installation should be quick.
+
+- **Desktop checks** on Ubuntu X11 passed `ninja -C /build -j5 kodi-test kodi-x11` and all 70 enabled [focused checks](#desktop-checks). Before the fix, `TestAppliancePlayback.FirstEpisodeProgressAfterCatalogScan` reported 0% instead of 20% after publishing a show into a previously listed directory. Invalidating the listing after atomic writes and bypassing it during cleanup restored the expected season and show totals.
+- **Synthetic UI** under Xvfb passed the loopback driver with `--home-posters`, `--home-phase first`, `--home-phase restart`, `--watch-status` and `--catalog` at 1280×720. During development `--catalog` also passed at 1920×1080. Two 720p captures of a long local filename showed the value scrolling independently. Additional catalog captures at 1024×768 and 1920×800 revealed unused space with fixed skin bounds. After switching to the active bounds, both showed a partial row at the screen edge before and after moving down.
+- **Next hardware check** on each Pi and TV is to verify overscan, CEC focus during repeated Down presses, long source names and the first episode completed after idle cleanup. No Pi image was built or distributed.
+
 ### Slideshow, catalog retention and new cards, 28 December 2026
 
 Revision `6afa32873f6ab1a1706d3547e0e7f1535c36757a` includes the badge changes from `c122c63` and the [fresh flash procedure](updates.md#finish-a-fresh-flash) from `4466496`. Anime audio preferences now also apply to animated films and shows tagged with TMDb keyword 210024. Existing entries get the new classification when title details are stored again. Idle Home starts a cleanup scan after 30 seconds, rechecks eligibility in batches of 64, and schedules the next completed sweep six hours later. Age is measured from the index or series cache file’s last write. An old title can become eligible at the next sweep after Unsave or Reset.
@@ -145,7 +153,7 @@ For other scenarios replace `--home-phase first` with one of these options. Matc
 
 | Option | Setup and coverage |
 | --- | --- |
-| `--home-posters` | Run Kodi and the driver on the same 1280×720×24 Xvfb display with a fresh profile. Checks eight Local Media slots after marking three movies watched, expansion to 13 titles and Back to the eighth poster. |
+| `--home-posters` | Run Kodi and the driver on the same 1280×720×24 Xvfb display with a fresh profile. Checks nine Local Media slots after marking three movies watched, expansion to 41 titles with a scrollbar and Back to the ninth poster. |
 | `--catalog` | Before launch create `userdata/appliance/providers.json` containing `{"accountMode":"online"}`. The driver supplies the catalog endpoint and checks rows, pagination, search cancellation, saved titles and episode navigation. |
 | `--catalog-cleanup` | Use a fresh profile at Initial Setup. Allow a minute for the idle scan. Verify movie, show and episode retention through JSON-RPC, including offline local copies, Saved, queue, history and resume. |
 | `--watch-status` | Use the same initial online profile as `--catalog`. The driver starts with five episodes, adds a season and specials, switches the disposable profile offline, and checks watch actions, title-only results, refresh, resume and focus through JSON-RPC remote input. |
@@ -180,7 +188,7 @@ python3 -B .agents/skills/build-pi-image/scripts/test_archives.py
 
 ## Browsing and local sorting
 
-- Home fits nine posters. With ten or more eligible titles, Right on the eighth poster opens the section. The ninth slot shows a non-focusable ellipsis. Search and catalog grids prefetch when fewer than four rows remain from the selected card. Page requests keep the existing focus and skip duplicate IDs. Down retries after a failed request or three empty pages. Scrollbars are passive and hidden for one page. Process the expanded grid before its scrollbar so appending a page restores the offset in the same frame. The 832-unit grid shows three 256-unit rows and 64 units of the next 240-unit poster.
+- On a 16:9 display, Home fits ten posters. With eleven or more eligible titles, Right on the ninth poster opens the section. The last slot shows a non-focusable ellipsis. The [layout calculation](../../xbmc/windows/AppliancePosterLayout.h) uses the calibrated aspect ratio. Home and the title grid show 56 and 122 units of the next 240-unit poster respectively at 16:9. Search and catalog grids prefetch when fewer than four rows remain from the selected card. Page requests keep the existing focus and skip duplicate IDs. Down retries after a failed request or three empty pages. Only finite lists have a passive scrollbar when they overflow.
 - Browse Shares displays the open folder above the list. A connected network location remains a bookmark if the viewer backs out. Only the designation action selects it for media or backup. Media folders are protected across profiles by [Kodi's file and directory checks](../../xbmc/filesystem/ReadOnlyMedia.cpp). Keep backup folders separate. Give the Pi a read-only account or export on the NAS to enforce access outside Kodi and through any server aliases.
 - For a single video in a subfolder, a failed filename lookup can retry with the parent title and year. Explicit IDs, conflicting years, sample clips and episodes do not use that fallback. If multiple exact title matches satisfy the supplied year, the scan chooses the highest TMDb popularity across result pages, breaking ties in result order. Manual corrections stay in the profile. The source file and its sidecars are never edited.
 
