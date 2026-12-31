@@ -4,6 +4,8 @@ Coldi ships one fixed Kodi interface for [two LibreELEC targets](build-image.md#
 
 ## Verification status
 
+- At `4dd2a16cc774246e7137e6f94e4003d94a7eecf5`, Ubuntu X11 passed `kodi-test --gtest_filter=TestAppliancePlayback.ResponsivePosterRows` and the staged driver with `--home-posters` and `--catalog` at 1280×720 under Xvfb. Pixel checks covered the 60% bottom and active right edges, single corner tint, circle, four tiles and clearing the cue on Left or a row change. At 1920×1080, captured posters nine and ten focused, then verified Right opened the grid and Back restored poster ten. Check the circle and right margin on Pi hardware with TV overscan.
+
 - At `2b8a6c06ccca4efccef25bba7106c13e4be60339`, Ubuntu X11 passed `kodi-test --gtest_filter=TestAppliancePlayback.ResponsivePosterRows` and the staged playback driver with `--home-posters`, `--catalog` and `--watch-status`. The final skin also passed `--home-posters` at 1280×720 under Xvfb. A 1920×1080 Xvfb capture showed ten full posters and a clipped eleventh. The same art at the right and bottom-right matched pixel for pixel over 89×56 pixels. Right opened the grid and Back restored poster ten. Verify contrast and overscan on both Pi targets. Separately, check vertical navigation after the previous Home reorder. `CGUIWindowHome::OnAction` walks the numeric shelf IDs, which can differ from the displayed XML order.
 
 - Home row ordering change based on `87758ac6c530b8d2473eebeabf39f9e81bea4ed5`: parsed `media/ui/xml/Home.xml` with Python ElementTree and checked the full shelf ID sequence; passed. On-device navigation for this change remains unmeasured.
@@ -96,7 +98,7 @@ For other scenarios replace `--home-phase first` with one of these options. Matc
 
 | Option | Setup and coverage |
 | --- | --- |
-| `--home-posters` | Run Kodi and the driver on the same 1280×720×24 Xvfb display with a fresh profile. Checks ten Local Media slots after marking three movies watched, expansion to 41 titles with a scrollbar and Back to the tenth poster. Compares bottom, right and corner brightness with full artwork, checks the grid icon and verifies that scrolling restores full brightness. |
+| `--home-posters` | Run Kodi and the driver on the same 1280×720×24 Xvfb display with a fresh profile. Checks ten Local Media slots after marking three movies watched, expansion to 41 titles with a scrollbar and Back to the tenth poster. Compares bottom, right and corner brightness with full artwork, checks that the circular grid cue follows focus and verifies that scrolling restores full brightness. |
 | `--catalog` | Before launch create `userdata/appliance/providers.json` containing `{"accountMode":"online"}`. The driver supplies the catalog endpoint and checks rows, pagination, search cancellation, saved titles and episode navigation. |
 | `--catalog-cleanup` | Use a fresh profile at Initial Setup. Allow a minute for the idle scan. Verify movie, show and episode retention through JSON-RPC, including offline local copies, Saved, queue, history and resume. |
 | `--watch-status` | Seed a new online profile as for `--catalog`. The driver starts with five episodes, adds a season and specials, switches the disposable profile offline, and checks watch actions, title-only results, refresh, resume and focus through JSON-RPC remote input. |
