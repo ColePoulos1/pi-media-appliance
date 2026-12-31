@@ -1,5 +1,6 @@
 set(SOURCES ApplianceBackup.cpp
             ApplianceBackupStorage.cpp
+            ApplianceCatalogCache.cpp
             AppliancePlayback.cpp
             ApplianceState.cpp
             ApplianceTorrent.cpp
@@ -10,6 +11,8 @@ set(SOURCES ApplianceBackup.cpp
             ContextMenus.cpp
             GUIViewStateVideo.cpp
             PlayerController.cpp
+            RecommendationRanking.cpp
+            RecommendationService.cpp
             Teletext.cpp
             VideoChapterImageFileLoader.cpp
             VideoDatabase.cpp
@@ -27,6 +30,7 @@ set(SOURCES ApplianceBackup.cpp
 
 set(HEADERS ApplianceBackup.h
             ApplianceBackupStorage.h
+            ApplianceCatalogCache.h
             ApplianceHardware.h
             AppliancePlayback.h
             ApplianceState.h
@@ -39,6 +43,8 @@ set(HEADERS ApplianceBackup.h
             Episode.h
             GUIViewStateVideo.h
             PlayerController.h
+            RecommendationRanking.h
+            RecommendationService.h
             Teletext.h
             TeletextDefines.h
             VideoChapterImageFileLoader.h

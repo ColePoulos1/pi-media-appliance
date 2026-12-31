@@ -1,6 +1,9 @@
 set(SOURCES TestApplianceBackupStorage.cpp
+            TestApplianceCatalogCache.cpp
             TestAppliancePlayback.cpp
             TestApplianceTrailerResolver.cpp
+            TestRecommendationRanking.cpp
+            TestRecommendationService.cpp
             TestStacks.cpp
             TestVideoInfoScanner.cpp)
 

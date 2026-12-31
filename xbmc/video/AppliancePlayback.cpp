@@ -13,6 +13,7 @@
 #include "ApplianceTorrent.h"
 #include "ApplianceTrailerResolver.h"
 #include "ApplianceWatch.h"
+#include "RecommendationService.h"
 
 #include "FileItem.h"
 #include "PlayListPlayer.h"
@@ -1155,6 +1156,8 @@ std::string IndexPath(const std::string& root, const Title& title)
   return root + "index/" + name + ".json";
 }
 
+} // namespace
+
 CVariant LoadIndexEntry(const Title& title, const std::string& root)
 {
   CVariant entry = ReadJson(IndexPath(root, title));
@@ -1169,6 +1172,8 @@ CVariant LoadIndexEntry(const Title& title, const std::string& root)
   return entry;
 }
 
+namespace
+{
 std::string LocalPath(const CVariant& item)
 {
   return item.isObject() ? item["path"].asString() : item.asString();
@@ -1237,6 +1242,10 @@ bool CacheSeriesResponse(const std::string& root,
                          int showId,
                          int season,
                          const CVariant& response);
+
+// Serialize Home feed and recommendation transfers, including a cancelled
+// transfer that has not yet returned from curl. Interactive work bypasses this.
+std::mutex backgroundCatalog;
 
 HttpReply CatalogRequest(std::string route,
                          const std::atomic_bool& cancelled,
@@ -2394,9 +2403,31 @@ void IdentifyUniqueAirDates(CVariant& season)
   }
 }
 
-CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured)
+CVariant QueryCatalog(const std::string& route,
+                      const std::atomic_bool& cancelled,
+                      bool& configured,
+                      bool background)
 {
+  std::unique_lock lock(backgroundCatalog, std::defer_lock);
+  if (background)
+    lock.lock();
   return CatalogJson(CatalogRequest(route, cancelled, configured));
+}
+
+RecommendationResponse QueryRecommendations(const std::string& route,
+                                             const std::atomic_bool& cancelled)
+{
+  std::lock_guard lock(backgroundCatalog);
+  if (cancelled || IsLocalOnly())
+    return {};
+
+  bool configured = false;
+  const auto reply = CatalogRequest(route, cancelled, configured);
+  // A title removed from TMDb has no recommendations. Don't let it block
+  // every other source in the refresh.
+  if (reply.status == 404)
+    return {CVariant::VariantTypeArray, 0};
+  return {CatalogJson(reply)["results"], reply.retryAfter};
 }
 
 std::vector<std::string> LocalTrailerPaths(const CFileItem& item, int season)
@@ -2965,7 +2996,11 @@ std::shared_ptr<CFileItem> StoreCatalogTitle(const CVariant& details,
                                     [](const CVariant& genre) { return ReadId(genre["id"]) == 10767; });
   }
   if (genres.isArray())
+  {
     entry["anime"] = IsAnime(origin);
+    if (!episode)
+      entry["genres"] = genres;
+  }
   std::string json;
   if (!CJSONVariantWriter::Write(entry, json, true) || json.size() > MAX_RESPONSE ||
       !WriteState(IndexPath(root, title), json) ||

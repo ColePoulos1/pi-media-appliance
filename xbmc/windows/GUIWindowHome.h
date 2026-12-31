@@ -13,7 +13,9 @@
 #include "favourites/FavouritesService.h"
 #include "interfaces/IAnnouncer.h"
 #include "utils/Variant.h"
+#include "video/ApplianceCatalogCache.h"
 #include "video/ApplianceWatch.h"
+#include "video/RecommendationService.h"
 #include "video/dialogs/ApplianceTrailerButton.h"
 
 #include <atomic>
@@ -97,6 +99,10 @@ private:
   int m_gridWidth{0};
   int m_gridInset{0};
   std::map<int, CFileItemList> m_shelves;
+  KODI::APPLIANCE::CatalogCache m_catalogCache;
+  KODI::APPLIANCE::RecommendationService m_recommendations;
+  std::chrono::steady_clock::time_point m_nextRecommendationCheck{};
+  bool m_cacheLoaded{false};
   std::map<int, CVariant> m_feeds;
   std::map<std::string, KODI::APPLIANCE::WatchProgress> m_catalogProgress;
   std::map<std::string, CFileItemPtr> m_libraryTitles;

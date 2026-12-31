@@ -73,6 +73,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <ctime>
 #include <cstdlib>
 #include <filesystem>
 #include <optional>
@@ -99,7 +100,8 @@ constexpr int NETWORK_SETTINGS = 17;
 constexpr int TITLE_LIST = 20;
 // Shelf IDs follow the vertical order in Home.xml for m_shelves navigation.
 constexpr int LOCAL_MEDIA = 26;
-constexpr int WATCHED = 27;
+constexpr int RECOMMENDED = 27;
+constexpr int WATCHED = 53;
 constexpr int TRENDING = 28;
 constexpr int RETRY_FEEDS = 29;
 constexpr int ANIME = 45;
@@ -127,6 +129,26 @@ constexpr std::array FEEDS{
     Feed{40, 42186, "/discover/tv?with_genres=9648&with_original_language=en", "tv"},
     Feed{ANIME, 42190, "/discover/tv?with_genres=16&with_original_language=ja", "tv"},
 };
+
+constexpr char FEED_CACHE[] = "special://profile/appliance/home.json";
+
+const KODI::APPLIANCE::CatalogCache::Routes FEED_ROUTES = []
+{
+  KODI::APPLIANCE::CatalogCache::Routes routes;
+  for (const auto& feed : FEEDS)
+    routes.emplace(feed.control, feed.route);
+  return routes;
+}();
+
+std::vector<int> GenreIds(const CVariant& details)
+{
+  std::vector<int> ids;
+  const auto& genres = details["genres"];
+  for (auto it = genres.begin_array(); it != genres.end_array(); ++it)
+    if (const auto id = (*it)["id"].asInteger(); id > 0)
+      ids.emplace_back(id);
+  return ids;
+}
 
 const Feed* FindFeed(int control)
 {
@@ -744,6 +766,7 @@ void CGUIWindowHome::OnDeinitWindow(int nextWindowID)
 {
   CancelCatalog();
   CancelShelves();
+  m_recommendations.Cancel();
   // Keep the header action visible while fullscreen temporarily owns focus.
   if (nextWindowID != WINDOW_FULLSCREEN_VIDEO || GetFocusedControlID() != PLAY_TRAILER)
     m_trailer.Bind(*this, nullptr);
@@ -789,6 +812,18 @@ void CGUIWindowHome::FrameMove()
     m_nextShelf = 0;
     RequestNextShelf();
   }
+
+  if (now >= m_nextRecommendationCheck && !m_titleView && !m_catalogShow.isObject())
+  {
+    m_nextRecommendationCheck = now + std::chrono::seconds(1);
+    const bool available = !m_importing && !m_shelfRequest && !m_catalogRequest &&
+                           GetProperty("ApplianceSetupComplete").asBoolean() &&
+                           !GetProperty("ApplianceLocalOnly").asBoolean() &&
+                           CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindowOrDialog() ==
+                               WINDOW_HOME;
+    if (m_recommendations.Poll(available))
+      BindCatalogShelf(RECOMMENDED);
+  }
 }
 
 void CGUIWindowHome::ShowHomeFeed()
@@ -802,6 +837,8 @@ void CGUIWindowHome::ShowHomeFeed()
   if (KODI::APPLIANCE::IsLocalOnly())
   {
     CancelShelves();
+    m_recommendations.Cancel();
+    m_cacheLoaded = false;
     m_feeds.clear();
     m_failedFeeds.clear();
     m_feedRetries = 0;
@@ -809,11 +846,19 @@ void CGUIWindowHome::ShowHomeFeed()
     SetProperty("ApplianceRetryFeeds", false);
     m_feedExpiry = {};
   }
-  else if (!m_shelfRequest &&
-           (m_trendingError == 42086 || std::chrono::steady_clock::now() >= m_feedExpiry))
+  else if (!m_shelfRequest)
   {
-    m_nextShelf = 0;
-    RequestNextShelf();
+    if (!m_cacheLoaded)
+    {
+      const auto delay = m_catalogCache.Restore(FEED_CACHE, FEED_ROUTES, m_feeds, std::time(nullptr));
+      m_feedExpiry = std::chrono::steady_clock::now() + delay;
+      m_cacheLoaded = true;
+    }
+    if (m_trendingError == 42086 || std::chrono::steady_clock::now() >= m_feedExpiry)
+    {
+      m_nextShelf = 0;
+      RequestNextShelf();
+    }
   }
   ShowTitles();
 }
@@ -852,18 +897,19 @@ void CGUIWindowHome::RequestNextShelf()
       SetProperty("ApplianceTrendingEmpty", g_localizeStrings.Get(42062));
     return;
   }
-  const auto now = std::chrono::steady_clock::now();
+  std::chrono::seconds retry{};
   if (m_failedFeeds.empty())
   {
     m_feedRetries = 0;
-    m_feedExpiry = now + std::chrono::hours(6);
   }
   else
   {
     SetProperty("ApplianceRetryFeeds", true);
-    m_feedExpiry = now + std::chrono::seconds(std::min(900u, 5u << m_feedRetries));
+    retry = std::chrono::seconds(std::min(900u, 5u << m_feedRetries));
     m_feedRetries = std::min(8u, m_feedRetries + 1);
   }
+  const auto delay = m_catalogCache.Save(FEED_CACHE, FEED_ROUTES, m_feeds, std::time(nullptr), retry);
+  m_feedExpiry = std::chrono::steady_clock::now() + delay;
   if (!m_titleView && !m_catalogShow.isObject())
     BindCatalogShelf(TRENDING);
 }
@@ -877,7 +923,8 @@ void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileI
   const auto previous = index < current.Size() ? current.Get(index) : nullptr;
   const std::string path = !restore.empty() ? restore : previous ? previous->GetPath() : "";
   const bool keepIndex = previous && (control == FAVORITES || m_titleView == FAVORITES ||
-                                      control == WATCHED || m_titleView == WATCHED);
+                                      control == WATCHED || m_titleView == WATCHED ||
+                                      control == RECOMMENDED || m_titleView == RECOMMENDED);
   DecorateCards(cards);
   current.Assign(cards);
   index = keepIndex ? std::min(index, std::max(0, current.Size() - 1)) : 0;
@@ -1039,13 +1086,17 @@ void CGUIWindowHome::ShowTitles()
   };
   m_catalogProgress.clear();
   const bool localShow = browsing && m_catalogShow.isMember("localShowId");
-  const bool catalogOnly = browsing || FindFeed(m_titleView);
+  const bool recommended = !browsing && m_titleView == RECOMMENDED;
+  const bool catalogOnly = browsing || recommended || FindFeed(m_titleView);
+  const bool collectHistory = !browsing;
+  bool historyValid = false;
+  std::vector<RecommendationSeed> history;
   if (database.Open())
   {
     CFileItemList movies, episodes;
-    if (!browsing)
-      database.GetMoviesNav("videodb://movies/titles/", movies);
-    database.GetEpisodesNav("videodb://tvshows/titles/-1/-1/", episodes);
+    const bool moviesRead = !browsing && database.GetMoviesNav("videodb://movies/titles/", movies);
+    const bool episodesRead = database.GetEpisodesNav("videodb://tvshows/titles/-1/-1/", episodes);
+    historyValid = moviesRead && episodesRead;
     for (const auto* items : {&movies, &episodes})
     {
       for (const auto& item : *items)
@@ -1100,6 +1151,13 @@ void CGUIWindowHome::ShowTitles()
           }
           continue;
         }
+        if (collectHistory && (inProgress || progress.watched))
+        {
+          // GetTitle has validated the decimal TMDb ID in the anchor filename.
+          const auto id = title.key.substr(sizeof("movie:tmdb:") - 1);
+          if (id.size() <= 9)
+            history.push_back({"movie", std::stoi(id), progress, {}});
+        }
         if (catalogOnly)
           continue;
         const bool match = search &&
@@ -1141,7 +1199,10 @@ void CGUIWindowHome::ShowTitles()
     }
     if (!group.started)
       continue;
-    const auto summary = SummarizeWatchProgress(group.progress, CachedSeries(id));
+    const auto catalog = CachedSeries(id);
+    const auto summary = SummarizeWatchProgress(group.progress, catalog);
+    if (collectHistory && id > 0)
+      history.push_back({"tv", id, summary.show, GenreIds(catalog)});
     auto path = group.card->GetPath();
     URIUtils::RemoveSlashAtEnd(path);
     m_catalogProgress.emplace(path, summary.show);
@@ -1161,6 +1222,10 @@ void CGUIWindowHome::ShowTitles()
       card->SetProperty("ApplianceContinueSeason", summary.season);
     (summary.show.watched ? completed : ongoing).emplace_back(summary.show.activity, card);
   }
+
+  if (collectHistory && historyValid)
+    m_recommendations.SetHistory(CSpecialProtocol::TranslatePath("special://profile/appliance/"),
+                                 std::move(history));
 
   // Unmatched files keep their real paths and independent bookmarks. Group
   // recognizable episodes for browsing without assigning a guessed provider ID.
@@ -1382,6 +1447,8 @@ void CGUIWindowHome::ShowTitles()
         grid.Add(card);
     }
   }
+  else if (recommended)
+    AddCatalogCards(m_recommendations.Feed()["results"], grid, m_gridKeys, RECOMMENDED, false);
   else if (browsing || m_titleView == SEARCH || feed)
   {
     const CVariant& rows = episodes ? m_catalogSeason["episodes"] :
@@ -1404,6 +1471,7 @@ void CGUIWindowHome::ShowTitles()
     BindShelf(FAVORITES, favorites);
     BindShelf(CONTINUE_WATCHING, watching);
     BindShelf(LOCAL_MEDIA, local);
+    BindCatalogShelf(RECOMMENDED);
     BindShelf(WATCHED, watched);
     for (const auto& entry : FEEDS)
       BindCatalogShelf(entry.control);
@@ -1437,7 +1505,8 @@ void CGUIWindowHome::ShowTitles()
     grid.Assign(favorites);
   const int heading = m_titleView == FAVORITES ? 42110 : feed ? feed->label :
                       m_titleView == CONTINUE_WATCHING ? 42025 :
-                      m_titleView == LOCAL_MEDIA ? 42160 : m_titleView == WATCHED ? 16102 : 283;
+                      m_titleView == LOCAL_MEDIA ? 42160 : m_titleView == WATCHED ? 16102 :
+                      recommended ? 42259 : 283;
   auto section = browsing ? m_catalogShow["name"].asString() : g_localizeStrings.Get(heading);
   if (episodes)
     section += " - " + SeasonLabel(m_catalogSeason["season_number"].asInteger());
@@ -1479,7 +1548,9 @@ void CGUIWindowHome::BindCatalogShelf(int control)
   CFileItemList cards;
   std::set<std::string> keys;
   const auto it = m_feeds.find(control);
-  if (it != m_feeds.end())
+  if (control == RECOMMENDED && !GetProperty("ApplianceLocalOnly").asBoolean())
+    AddCatalogCards(m_recommendations.Feed()["results"], cards, keys, control, false);
+  else if (it != m_feeds.end())
     AddCatalogCards(it->second["results"], cards, keys, control, false);
   BindShelf(control, cards);
   if (cards.IsEmpty() && GetFocusedControlID() == control)
@@ -1501,6 +1572,7 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
   const bool episodes = m_catalogSeason.isObject() && browsing;
   const bool preview = !browsing && m_titleView == 0;
   const auto* feed = FindFeed(control);
+  const bool generated = !browsing && (feed || control == RECOMMENDED);
   const auto cutoff = (CDateTime::GetCurrentDateTime() - CDateTimeSpan(7, 0, 0, 0)).GetAsDBDate();
   std::string episodePoster;
   if (episodes)
@@ -1515,10 +1587,10 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     const int id = row["id"].asInteger();
     const std::string type = episodes ? "episode" : browsing ? "season" :
                              feed && *feed->mediaType ? feed->mediaType : row["media_type"].asString();
-    if (feed && !browsing && type == "movie" &&
+    if (generated && type == "movie" &&
         !KODI::APPLIANCE::ReleasedBy(row["release_date"].asString(), cutoff))
       continue;
-    if (feed && !browsing && !KODI::APPLIANCE::IsHomeCatalogTitle(row, control == ANIME))
+    if (generated && !KODI::APPLIANCE::IsHomeCatalogTitle(row, control == ANIME))
       continue;
     const auto key = type + ":tmdb:" + std::to_string(id);
     if (id <= 0 || (!browsing && type != "movie" && type != "tv") ||
@@ -1573,6 +1645,7 @@ void CGUIWindowHome::RequestCatalog(CatalogRequest request,
                                     int showId,
                                     int season)
 {
+  m_recommendations.Cancel();
   auto& active = request == CatalogRequest::Shelf ? m_shelfRequest : m_catalogRequest;
   if (active)
     *active = true;
@@ -1587,15 +1660,18 @@ void CGUIWindowHome::RequestCatalog(CatalogRequest request,
         auto result = std::make_shared<CatalogResult>();
         result->showId = showId;
         result->season = season;
-        result->response = showId > 0 ? KODI::APPLIANCE::QuerySeries(showId, season, *cancelled)
-                                     : KODI::APPLIANCE::QueryCatalog(route, *cancelled, result->configured);
+        if (showId > 0)
+          result->response = KODI::APPLIANCE::QuerySeries(showId, season, *cancelled);
+        else
+          result->response = KODI::APPLIANCE::QueryCatalog(
+              route, *cancelled, result->configured, request == CatalogRequest::Shelf);
         if (*cancelled)
           return;
         result->cancelled = cancelled;
         CGUIMessage message(CATALOG_FINISHED, 0, 0, profile, static_cast<int>(request), result);
         CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(message, WINDOW_HOME);
       },
-      CJob::PRIORITY_NORMAL);
+      request == CatalogRequest::Shelf ? CJob::PRIORITY_LOW : CJob::PRIORITY_NORMAL);
 }
 
 bool CGUIWindowHome::BrowseLocalShow(int id, int season, bool downloadedOnly)
@@ -2879,6 +2955,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       {
         CancelCatalog();
         CancelShelves();
+        m_cacheLoaded = false;
+        m_recommendations.SetHistory({}, {});
         m_trailer.Bind(*this, nullptr);
         m_feedExpiry = {};
         m_feeds.clear();

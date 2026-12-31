@@ -3990,9 +3990,10 @@ void CApplication::ProcessSlow()
   if (KODI::APPLIANCE::UPDATE::Enabled() && !IsStopping())
   {
     const auto player = GetComponent<CApplicationPlayer>();
+    const auto local = CDateTime::GetCurrentDateTime();
+    const int date = local.GetYear() * 10000 + local.GetMonth() * 100 + local.GetDay();
     if (KODI::APPLIANCE::UPDATE::Process(player->IsPlaying() || player->IsPausedPlayback(),
-                                         appPower->GlobalIdleTime(),
-                                         CDateTime::GetCurrentDateTime().GetHour()))
+                                         appPower->GlobalIdleTime(), date, local.GetMinuteOfDay()))
       CServiceBroker::GetAppMessenger()->PostMsg(TMSG_RESTART);
   }
 

@@ -4,6 +4,7 @@
 #include "application/ApplianceUpdate.cpp"
 
 #include <cassert>
+#include <set>
 
 int main()
 {
@@ -36,6 +37,31 @@ int main()
   {
   }
   fs::create_directories(CACHE);
+  constexpr int today = 20261231;
+  constexpr int tomorrow = 20270101;
+  const auto scheduleFile = CACHE / "install-minute";
+  std::set<int> minutes;
+  for (int i = 0; i < 100; ++i)
+  {
+    fs::remove(scheduleFile);
+    InstallSchedule pi;
+    assert(!pi.Due(today, 179));
+    assert(!fs::exists(scheduleFile));
+    int target = 180;
+    while (target < 300 && !pi.Due(today, target))
+      ++target;
+    assert(target < 300);
+    minutes.insert(target);
+    InstallSchedule reboot;
+    assert(!reboot.Due(today, target - 1));
+    assert(reboot.Due(today, target));
+    assert(!reboot.Due(today, 300));
+    assert(reboot.Due(tomorrow, 299));
+    assert(Read(scheduleFile).find("20270101 ") == 0);
+  }
+  assert(minutes.size() > 40);
+
+  Save(scheduleFile, "20261231 257");
   manifest = Request(device, "latest");
   Save(CACHE / "manifest", manifest);
   Save(CACHE / "partial", "bad");
@@ -46,18 +72,18 @@ int main()
   assert(Status().find("Last installed unknown") != std::string::npos);
   Check();
   assert(Busy());
-  assert(!Process(false, 0, 12));
+  assert(!Process(false, 0, today, 720));
   worker.wait();
-  assert(!Process(false, 0, 12));
+  assert(!Process(false, 0, today, 720));
   assert(CanInstall() && Busy());
   assert(Status().find("Downloading 0.2.10") != std::string::npos);
   InstallNow();
   assert(Status().find("Will restart when ready") != std::string::npos);
   assert(!CanInstall());
   worker.wait();
-  assert(!Process(false, 0, 12));
+  assert(!Process(false, 0, today, 720));
   worker.wait();
-  assert(Process(false, 0, 12)); // Explicit approval bypasses both idle and window.
+  assert(Process(false, 0, today, 720)); // Explicit approval bypasses both idle and window.
   assert(!CanInstall());
   assert(Read(INSTALL / "appliance.tar") == "abcdef");
   assert(Run(Job::CHECK, {}).message.find("failed") != std::string::npos);
@@ -91,28 +117,38 @@ int main()
   assert(Run(Job::STAGE, manifest).manifest.empty()); // Recheck hash even after verification.
   Save(CACHE / "partial", "abcdef");
   InstallNow();
-  assert(!Process(false, 0, 12));
+  assert(!Process(false, 0, today, 720));
   worker.wait();
-  assert(!Process(true, 0, 12)); // Playback invalidates immediate approval.
+  assert(!Process(true, 0, today, 720)); // Playback invalidates immediate approval.
   assert(!CanInstall());
-  assert(!Process(false, 1799, 3));
-  assert(!Process(false, 3600, 5));
+  assert(!Process(false, 3600, today, 179));
+  assert(!Process(false, 3600, today, 256));
+  assert(!Process(false, 1799, today, 257));
+  assert(!Process(true, 3600, today, 257));
   assert(!worker.valid());
   fs::remove(CONFIG);
   nextInstall = Clock::now();
-  assert(!Process(false, 3600, 3));
+  assert(!Process(false, 3600, today, 257));
   worker.wait();
-  assert(!Process(false, 3600, 3));
+  assert(!Process(false, 3600, today, 257));
   fs::rename("device.conf", CONFIG);
   Restore();
   nextInstall = Clock::now();
-  assert(!Process(false, 3600, 3));
+  assert(!Process(false, 3600, today, 257));
   worker.wait();
-  assert(!Process(true, 3600, 3)); // Playback resumed during verification.
-  nextInstall = Clock::now();
-  assert(!Process(false, 3600, 3));
+  assert(!Process(true, 3600, today, 257)); // Playback resumed during verification.
+  assert(!Process(false, 1800, today, 258));
   worker.wait();
-  assert(Process(false, 3600, 3));
+  assert(!Process(false, 0, today, 258)); // Remote input interrupted staging.
+  assert(!Process(false, 1800, today, 299));
+  worker.wait();
+  assert(!Process(false, 1800, today, 300)); // Verification ran past the deadline.
+  assert(!fs::exists(CACHE / "attempt") && !fs::exists(INSTALL / "appliance.tar"));
+  assert(!Process(false, 3600, today, 301));
+  assert(!worker.valid());
+  assert(!Process(false, 3600, tomorrow, 299));
+  worker.wait();
+  assert(Process(false, 3600, tomorrow, 299));
   assert(Read(INSTALL / "appliance.tar") == "abcdef");
   Save(SYSTEM / "appliance-update-version", release.Id());
   Restore();

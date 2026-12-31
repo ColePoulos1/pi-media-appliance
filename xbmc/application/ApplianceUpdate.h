@@ -14,5 +14,6 @@ void Shutdown();
 std::string InstalledVersion();
 std::string Status();
 // Called on the application thread. Returns true only after staging a verified update.
-bool Process(bool playing, int idleSeconds, int localHour);
+// Pass the local calendar date as YYYYMMDD and minutes since local midnight.
+bool Process(bool playing, int idleSeconds, int localDate, int minuteOfDay);
 }

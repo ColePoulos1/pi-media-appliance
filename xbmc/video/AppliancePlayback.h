@@ -239,6 +239,7 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
                                   const DeviceCapabilities& device);
 Title GetTitle(const CFileItem& item);
 CVariant LoadIndexEntry(const Title& title);
+CVariant LoadIndexEntry(const Title& title, const std::string& root);
 bool PruneCatalog();
 bool HasDownloadedCopy(const Title& title, std::string* latestAdded = nullptr);
 //! A zero total reports the directory being enumerated before the file count is known.
@@ -272,7 +273,10 @@ void ConfigureProwlarr();
 bool ReleasedBy(const std::string& date, const std::string& cutoff);
 bool IsHomeCatalogTitle(const CVariant& row, bool anime);
 void IdentifyUniqueAirDates(CVariant& season);
-CVariant QueryCatalog(const std::string& route, const std::atomic_bool& cancelled, bool& configured);
+CVariant QueryCatalog(const std::string& route,
+                      const std::atomic_bool& cancelled,
+                      bool& configured,
+                      bool background = false);
 std::vector<std::string> LocalTrailerPaths(const CFileItem& item, int season);
 std::vector<std::string> RankTrailerVideos(const CVariant& results,
                                            const std::string& originalLanguage,

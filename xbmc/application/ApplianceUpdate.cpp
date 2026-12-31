@@ -377,6 +377,53 @@ std::string offer;
 std::string immediate;
 bool checkRequested = false;
 
+class InstallSchedule
+{
+public:
+  bool Due(int date, int minute)
+  {
+    constexpr int start = 3 * 60;
+    constexpr int end = 5 * 60;
+    if (minute < start || minute >= end)
+      return false;
+
+    if (date != m_date)
+    {
+      if (Clock::now() < m_retry)
+        return false;
+      try
+      {
+        const auto path = CACHE / "install-minute";
+        int savedDate, target;
+        std::istringstream input(Read(path));
+        if (!(input >> savedDate >> target) || savedDate != date || target < start || target >= end)
+        {
+          std::random_device random;
+          target = std::uniform_int_distribution<int>(start, end - 1)(random);
+          fs::create_directories(CACHE);
+          Save(path, std::to_string(date) + " " + std::to_string(target));
+        }
+        m_date = date;
+        m_target = target;
+      }
+      catch (const std::exception&)
+      {
+        // Don't install automatically with an unsaved target or block manual checks.
+        m_retry = Clock::now() + 1min;
+        return false;
+      }
+    }
+    return minute >= m_target;
+  }
+
+private:
+  int m_date{-1};
+  int m_target{0};
+  Clock::time_point m_retry{};
+};
+
+InstallSchedule schedule;
+
 // Recover verified downloads and recognize a successful reboot even offline.
 void Restore()
 {
@@ -484,13 +531,12 @@ std::string Status()
          (!immediate.empty() && job == Job::DOWNLOAD ? " · Will restart when ready" : "");
 }
 
-bool Process(bool active, int idleSeconds, int hour)
+bool Process(bool active, int idleSeconds, int localDate, int minuteOfDay)
 {
   playing = active;
   if (active)
     immediate.clear();
   const auto now = Clock::now();
-  const bool overnight = !active && idleSeconds >= 1800 && hour >= 3 && hour < 5;
   try
   {
     if (std::time(nullptr) < 1704067200)
@@ -498,6 +544,8 @@ bool Process(bool active, int idleSeconds, int hour)
       message = "Waiting for the system clock";
       return false;
     }
+    // Sample again on the application tick that consumes the asynchronous STAGE result.
+    const bool overnight = schedule.Due(localDate, minuteOfDay) && !active && idleSeconds >= 1800;
     static bool initialized = false;
     if (!initialized)
     {
@@ -536,6 +584,7 @@ bool Process(bool active, int idleSeconds, int hour)
         immediate.clear();
         if (!authorized)
         {
+          nextInstall = now; // Lost eligibility, not a verification failure.
           message = "Update ready for overnight installation";
           return false;
         }
@@ -590,6 +639,6 @@ bool CanInstall() { return false; }
 void InstallNow() {}
 std::string InstalledVersion() { return {}; }
 std::string Status() { return {}; }
-bool Process(bool, int, int) { return false; }
+bool Process(bool, int, int, int) { return false; }
 } // namespace KODI::APPLIANCE::UPDATE
 #endif

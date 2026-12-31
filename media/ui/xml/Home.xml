@@ -109,7 +109,7 @@
 						<align>center</align>
 						<aligny>center</aligny>
 						<label>$LOCALIZE[42158]</label>
-						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0) + Integer.IsEqual(Container(26).NumItems,0) + Integer.IsEqual(Container(27).NumItems,0)</visible>
+						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(12).NumItems,0) + Integer.IsEqual(Container(13).NumItems,0) + Integer.IsEqual(Container(26).NumItems,0) + Integer.IsEqual(Container(53).NumItems,0)</visible>
 					</control>
 					<control type="grouplist" id="23">
 						<snaptoitem>true</snaptoitem>
@@ -142,7 +142,7 @@
 						</include>
 						<include content="ApplianceShelf">
 							<param name="id" value="27" />
-							<param name="label" value="16102" />
+							<param name="label" value="42259" />
 						</include>
 						<include content="ApplianceShelf">
 							<param name="id" value="28" />
@@ -196,6 +196,10 @@
 						<include content="ApplianceShelf">
 							<param name="id" value="45" />
 							<param name="label" value="42190" />
+						</include>
+						<include content="ApplianceShelf">
+							<param name="id" value="53" />
+							<param name="label" value="16102" />
 						</include>
 					</control>
 				</control>
