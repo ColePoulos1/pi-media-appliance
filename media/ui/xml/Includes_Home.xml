@@ -108,6 +108,10 @@
 			</control>
 		</definition>
 	</include>
+	<variable name="ApplianceSearchLabel">
+		<value condition="String.IsEqual(Window.Property(ApplianceWideSearchPrompt),true)">$LOCALIZE[42258]</value>
+		<value>$LOCALIZE[137]</value>
+	</variable>
 	<variable name="ApplianceSearchTint">
 		<value condition="Control.HasFocus(11)">FF0C211E</value>
 		<value>white</value>

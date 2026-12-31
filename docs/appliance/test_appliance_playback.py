@@ -2415,7 +2415,7 @@ def catalog_check(userdata, port):
             assert provider.trending_requests == 2 and not kodi.visible(29)
             assert kodi.focused(11)
             assert not kodi.label("Window.Property(ApplianceQuery)")
-            assert kodi.label("Control.GetLabel(11)") == "Search"
+            assert kodi.label("Control.GetLabel(11)") == "Search for any movie or show"
             assert not kodi.visible(112) and not kodi.visible(113)
             for control in (24, 25):
                 kodi.wait_until(lambda: kodi.visible(100 + control))
@@ -2587,7 +2587,7 @@ def catalog_check(userdata, port):
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
             assert kodi.label("Container(12).NumItems") == "1"
-            assert kodi.label("Control.GetLabel(11)") == "Search"
+            assert kodi.label("Control.GetLabel(11)") == "Search for any movie or show"
             kodi.navigate("Down", lambda: kodi.focused(12))
             kodi.navigate("Left", lambda: kodi.label("Container(12).ListItem.Label") == "Catalog Show")
             assert kodi.label("Container(12).ListItem.PercentPlayed") == "13"

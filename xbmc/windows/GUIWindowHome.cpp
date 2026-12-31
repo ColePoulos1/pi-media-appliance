@@ -83,7 +83,6 @@ namespace
 {
 constexpr int USE_LOCAL_MEDIA = 10;
 constexpr int SEARCH = 11;
-constexpr int HOME_LOGO = 47;
 constexpr int SEARCH_ICON = 52;
 constexpr int FAVORITES = 12;
 constexpr int CONTINUE_WATCHING = 13;
@@ -949,15 +948,15 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceExpandedShelf", m_titleView != 0 && m_titleView != SEARCH);
   SetProperty("ApplianceBrowsingShow", browsing);
   SetProperty("AppliancePagedCatalog", !browsing && (m_titleView == SEARCH || FindFeed(m_titleView)));
-  auto* logo = GetControl(HOME_LOGO);
   auto* settings = GetControl(APPLIANCE_SETTINGS);
   auto* searchButton = GetControl(SEARCH);
   auto* icon = GetControl(SEARCH_ICON);
-  if (logo && settings && searchButton && icon)
+  if (settings && searchButton && icon)
   {
     constexpr float gap = 24.f;
     const float right = settings->GetXPosition() - gap;
-    const float left = home ? logo->GetXPosition() + logo->GetWidth() + gap : right - 218.f;
+    const float left = home ? GetCoordsRes().iWidth / 2.f - 98.f : right - 218.f;
+    SetProperty("ApplianceWideSearchPrompt", home && right - left >= 560.f);
     searchButton->SetPosition(left, searchButton->GetYPosition());
     searchButton->SetWidth(right - left);
     icon->SetPosition(left + 30.f, icon->GetYPosition());

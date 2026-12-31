@@ -24990,3 +24990,7 @@ msgstr ""
 msgctxt "#42257"
 msgid "No compatible video found. Pi 3 needs 8-bit SDR H.264 up to 1080p."
 msgstr ""
+
+msgctxt "#42258"
+msgid "Search for any movie or show"
+msgstr ""

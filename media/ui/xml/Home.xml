@@ -76,9 +76,8 @@
 					<height>80</height>
 					<font>font32</font>
 					<textoffsetx>78</textoffsetx>
-					<textwidth>120</textwidth>
 					<include>ApplianceButton</include>
-					<label>$LOCALIZE[137]</label>
+					<label>$VAR[ApplianceSearchLabel]</label>
 					<onleft condition="Control.IsVisible(44)">44</onleft>
 					<onright>14</onright>
 					<ondown condition="Control.IsVisible(51) + Integer.IsEqual(Container(20).NumItems,0)">51</ondown>
