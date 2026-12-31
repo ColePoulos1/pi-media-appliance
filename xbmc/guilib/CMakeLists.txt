@@ -90,6 +90,7 @@ set(HEADERS DDSImage.h
             GUIControlFactory.h
             GUIControlGroup.h
             GUIControlGroupList.h
+            GUIRowBrightness.h
             GUIControlProfiler.h
             GUIControlLookup.h
             GUIDialog.h

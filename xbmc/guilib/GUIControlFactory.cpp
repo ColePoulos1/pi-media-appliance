@@ -1266,6 +1266,9 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       bool snapToItem{false};
       XMLUtils::GetBoolean(pControlNode, "snaptoitem", snapToItem);
       list->SetSnapToItem(snapToItem);
+      float brightness{1.0f};
+      if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
+        list->SetPartialRowBrightness(brightness);
 
       break;
     }
@@ -1579,6 +1582,9 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       pcontrol->LoadListProvider(pControlNode, defaultControl, defaultAlways);
       pcontrol->SetType(viewType, viewLabel);
       pcontrol->SetPageControl(pageControl);
+      float brightness{1.0f};
+      if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
+        pcontrol->SetPartialRowBrightness(brightness);
       pcontrol->SetRenderOffset(offset);
       pcontrol->SetAutoScrolling(pControlNode);
       pcontrol->SetClickActions(clickActions);

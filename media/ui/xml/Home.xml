@@ -116,6 +116,7 @@
 					</control>
 					<control type="grouplist" id="23">
 						<snaptoitem>true</snaptoitem>
+						<partialrowbrightness>0.70</partialrowbrightness>
 						<width>@content</width>
 						<height>@shelfHeight</height>
 						<orientation>vertical</orientation>
@@ -271,6 +272,7 @@
 					</control>
 					<control type="panel" id="20">
 						<pagecontrol>49</pagecontrol>
+						<partialrowbrightness>0.70</partialrowbrightness>
 						<preloaditems>2</preloaditems>
 						<ondown>noop</ondown>
 						<top>96</top>

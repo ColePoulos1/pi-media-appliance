@@ -12,6 +12,7 @@
 #include "GUIControlProfiler.h"
 #include "GUIFont.h" // for XBFONT_* definitions
 #include "GUIMessage.h"
+#include "GUIRowBrightness.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
@@ -75,6 +76,8 @@ void CGUIControlGroupList::Process(unsigned int currentTime, CDirtyRegionList &d
     // note we render all controls, even if they're offscreen, as then they'll be updated
     // with respect to animations
     CGUIControl *control = *it;
+    const CGUIRowBrightness tint(m_partialRowBrightness, pos - m_scroller.GetValue(),
+                                 Size(control), Size());
     if (m_orientation == VERTICAL)
       CServiceBroker::GetWinSystem()->GetGfxContext().SetOrigin(m_posX, m_posY + pos - m_scroller.GetValue());
     else

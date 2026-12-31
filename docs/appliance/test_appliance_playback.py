@@ -1082,10 +1082,13 @@ def home_posters_check(userdata, port):
 
         # A shared item can be reported in both rows while its layout renders in
         # Watched alone. Check the bright placeholder text in each Home slot.
-        sleep(0.3)
-        frame = subprocess.check_output([
-            "ffmpeg", "-v", "error", "-f", "x11grab", "-video_size", "1280x720",
-            "-i", os.environ["DISPLAY"], "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+        def capture():
+            sleep(0.35)
+            return subprocess.check_output([
+                "ffmpeg", "-v", "error", "-f", "x11grab", "-video_size", "1280x720",
+                "-i", os.environ["DISPLAY"], "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+
+        frame = capture()
         for index in range(9):
             x = (101 + index * 173) * 2 // 3  # 1920-wide skin on a 1280-wide Xvfb screen
             assert any(max(frame[y * 1280 + x + 7:y * 1280 + x + 98]) > 180
@@ -1111,6 +1114,19 @@ def home_posters_check(userdata, port):
         assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "true"
         assert kodi.label("Container(20).NumItems") == str(len(files))
         kodi.wait_until(lambda: kodi.visible(49))
+        # Compare the second poster's placeholder icon in rows three and four.
+        # Row four brightens when scrolling brings it fully into the viewport.
+        def icon_peak(frame, row):
+            cy = (154 + row * 268 + 104) * 2 // 3
+            return max(max(frame[y * 1280 + 210:y * 1280 + 260])
+                       for y in range(cy - 10, cy + 8))
+
+        grid = capture()
+        normal, preview = icon_peak(grid, 2), icon_peak(grid, 3)
+        assert 0.55 * normal < preview < 0.85 * normal, (normal, preview)
+        kodi.navigate("Down", lambda: kodi.label("Container(20).CurrentItem") == "31")
+        revealed = icon_peak(capture(), 2)
+        assert abs(revealed - normal) < 10, (normal, preview, revealed)
         kodi.call("Input.Back")
         kodi.wait_until(lambda: kodi.focused(26) and kodi.label() == files[8].stem)
         assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "false"

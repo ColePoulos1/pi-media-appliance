@@ -11,6 +11,7 @@
 #include "FileItem.h"
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
+#include "GUIRowBrightness.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
@@ -68,7 +69,12 @@ void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dir
       bool focused = (current == GetOffset() * m_itemsPerRow + GetCursor()) && m_bHasFocus;
 
       if (m_orientation == VERTICAL)
-        ProcessItem(origin.x + col * m_layout->Size(HORIZONTAL), pos, item, focused, currentTime, dirtyregions);
+      {
+        const CGUIRowBrightness tint(m_partialRowBrightness, pos, m_layout->Size(VERTICAL),
+                                     m_posY + m_height);
+        ProcessItem(origin.x + col * m_layout->Size(HORIZONTAL), pos, item, focused, currentTime,
+                    dirtyregions);
+      }
       else
         ProcessItem(pos, origin.y + col * m_layout->Size(VERTICAL), item, focused, currentTime, dirtyregions);
     }

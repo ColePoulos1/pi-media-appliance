@@ -153,7 +153,7 @@ For other scenarios replace `--home-phase first` with one of these options. Matc
 
 | Option | Setup and coverage |
 | --- | --- |
-| `--home-posters` | Run Kodi and the driver on the same 1280×720×24 Xvfb display with a fresh profile. Checks nine Local Media slots after marking three movies watched, expansion to 41 titles with a scrollbar and Back to the ninth poster. |
+| `--home-posters` | Run Kodi and the driver on the same 1280×720×24 Xvfb display with a fresh profile. Checks nine Local Media slots after marking three movies watched, expansion to 41 titles with a scrollbar and Back to the ninth poster. Compares the brightness of the cut-off poster with the row above it and checks that scrolling restores full brightness. |
 | `--catalog` | Before launch create `userdata/appliance/providers.json` containing `{"accountMode":"online"}`. The driver supplies the catalog endpoint and checks rows, pagination, search cancellation, saved titles and episode navigation. |
 | `--catalog-cleanup` | Use a fresh profile at Initial Setup. Allow a minute for the idle scan. Verify movie, show and episode retention through JSON-RPC, including offline local copies, Saved, queue, history and resume. |
 | `--watch-status` | Use the same initial online profile as `--catalog`. The driver starts with five episodes, adds a season and specials, switches the disposable profile offline, and checks watch actions, title-only results, refresh, resume and focus through JSON-RPC remote input. |

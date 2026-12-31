@@ -37,6 +37,7 @@ public:
   virtual float Size() const;
   void SetInvalid() override;
 
+  void SetPartialRowBrightness(float value) { m_partialRowBrightness = value; }
   void Process(unsigned int currentTime, CDirtyRegionList &dirtyregions) override;
   void Render() override;
   bool OnAction(const CAction& action) override;
@@ -114,6 +115,7 @@ protected:
   int m_pageControl;
   int m_focusedPosition;
 
+  float m_partialRowBrightness{1.0f};
   bool m_snapToItem{false};
   float m_totalSize;
 

@@ -26,6 +26,7 @@ public:
   ~CGUIPanelContainer(void) override;
   CGUIPanelContainer* Clone() const override { return new CGUIPanelContainer(*this); }
 
+  void SetPartialRowBrightness(float value) { m_partialRowBrightness = value; }
   void Process(unsigned int currentTime, CDirtyRegionList &dirtyregions) override;
   void Render() override;
   bool OnAction(const CAction &action) override;
@@ -58,6 +59,7 @@ protected:
   int GetCurrentRow() const;
   int GetCurrentColumn() const;
 
+  float m_partialRowBrightness{1.0f};
   int m_itemsPerRow;
 };
 
