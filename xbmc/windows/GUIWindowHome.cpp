@@ -573,8 +573,7 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   const int moreLeft = homeDimensions.at("@inset") + homeDimensions.at("@listWidth");
   const int moreWidth = shelfWidth - moreLeft;
   homeDimensions.insert({{"@shelfWidth", shelfWidth}, {"@moreLeft", moreLeft},
-                         {"@moreWidth", moreWidth}, {"@gridIconLeft", (moreWidth - 36) / 2},
-                         {"@gridIconTop", (homeDimensions.at("@posterHeight") - 36) / 2},
+                         {"@moreWidth", moreWidth},
                          {"@content", content}, {"@shelfHeight", shelfHeight},
                          {"@sort", content - 502}, {"@settings", content - 80},
                          {"@scrollbar", content + 46}, {"@actions", content - 290},

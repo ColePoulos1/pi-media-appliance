@@ -1146,7 +1146,7 @@ def home_posters_check(userdata, port):
 
         grid = capture()
         normal, preview = icon_peak(grid, 2), icon_peak(grid, 3)
-        assert 0.45 * normal < preview < 0.65 * normal, (normal, preview)
+        assert 0.56 * normal < preview < 0.64 * normal, (normal, preview)
         kodi.navigate("Down", lambda: kodi.label("Container(20).CurrentItem") == "31")
         revealed = icon_peak(capture(), 2)
         assert abs(revealed - normal) < 10, (normal, preview, revealed)
@@ -1173,14 +1173,31 @@ def home_posters_check(userdata, port):
         # Stay above the grid icon and away from the gutter at x=1220.
         full, right = frame[320 * 1280 + 100], frame[320 * 1280 + 1250]
         bottom, corner = frame[700 * 1280 + 100], frame[700 * 1280 + 1250]
-        assert full > 180 and 0.50 * full < right < 0.60 * full, (full, right)
-        assert abs(bottom - right) < 5 and abs(corner - right) < 5, (bottom, right, corner)
-        # Four white tiles around a dark center, on both art and the artless fallback.
-        for cy in (195, 384):
-            assert frame[cy * 1280 + 1250] < 160
+        assert full > 180 and abs(right - full) < 5, (full, right)
+        assert 0.57 * full < bottom < 0.63 * full and abs(corner - bottom) < 5, (bottom, corner)
+
+        def check_grid(pixels, cy):
+            # Four bright squares on a dark circle, with the center gap still visible.
+            assert pixels[cy * 1280 + 1250] < 80
             for x in (1244, 1256):
                 for y in (cy - 6, cy + 6):
-                    assert frame[y * 1280 + x] > 240, (x, y)
+                    assert pixels[y * 1280 + x] > 240, (x, y)
+
+        check_grid(frame, 195)  # Local Media has no artwork.
+        kodi.navigate("Up", lambda: kodi.focused(24))
+        assert kodi.label("Container(24).CurrentItem") == "10"
+        active = capture()
+        check_grid(active, 384)
+        assert abs(active[320 * 1280 + 1250] - bottom) < 5
+        assert active[189 * 1280 + 1244] < 100  # Previous row lost focus.
+        # Sample inside the circle and just beyond its curved edge.
+        assert active[384 * 1280 + 1233] < 65
+        assert abs(active[367 * 1280 + 1233] - bottom) < 5
+        kodi.call("Input.Left")
+        kodi.wait_until(lambda: kodi.label("Container(24).CurrentItem") == "9")
+        idle = capture()
+        for y in (320, 378, 384):
+            assert abs(idle[y * 1280 + 1244] - full) < 5
         kodi.call("Application.Quit")
 
 

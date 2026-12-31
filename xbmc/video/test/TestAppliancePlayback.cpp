@@ -72,7 +72,7 @@ TEST(TestAppliancePlayback, ResponsivePosterRows)
         {
           // The next poster extends into Home's right margin and leaves room for the grid.
           const int visibleWidth = width + 98 - (layout.left + layout.columns * layout.pitchX);
-          EXPECT_GE(visibleWidth, 36);
+          EXPECT_GE(visibleWidth, 64);
           EXPECT_LT(visibleWidth, layout.posterWidth);
         }
       }

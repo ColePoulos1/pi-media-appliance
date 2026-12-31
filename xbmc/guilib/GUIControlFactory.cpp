@@ -1257,7 +1257,10 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       list->SetSnapToItem(snapToItem);
       float brightness{1.0f};
       if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
-        list->SetPartialRowBrightness(brightness);
+      {
+        const auto* node = pControlNode->FirstChildElement("partialrowbrightness");
+        list->SetPartialRowBrightness(brightness, XMLUtils::GetAttribute(node, "condition"));
+      }
 
       break;
     }

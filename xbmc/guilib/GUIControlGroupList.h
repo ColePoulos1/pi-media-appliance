@@ -37,7 +37,13 @@ public:
   virtual float Size() const;
   void SetInvalid() override;
 
-  void SetPartialRowBrightness(float value) { m_partialRowBrightness = value; }
+  void SetPartialRowBrightness(float value, const std::string& condition)
+  {
+    m_partialRowBrightness = value;
+    if (!condition.empty())
+      m_dimPartialRow.Parse(condition, GetParentID());
+  }
+
   void Process(unsigned int currentTime, CDirtyRegionList &dirtyregions) override;
   void Render() override;
   bool OnAction(const CAction& action) override;
@@ -116,6 +122,7 @@ protected:
   int m_focusedPosition;
 
   float m_partialRowBrightness{1.0f};
+  KODI::GUILIB::GUIINFO::CGUIInfoBool m_dimPartialRow{true};
   bool m_snapToItem{false};
   float m_totalSize;
 

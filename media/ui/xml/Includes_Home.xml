@@ -368,7 +368,10 @@
 		</definition>
 	</include>
 	<include name="AppliancePartialRow">
-		<partialrowbrightness>0.55</partialrowbrightness>
+		<param name="condition">true</param>
+		<definition>
+			<partialrowbrightness condition="$PARAM[condition]">0.60</partialrowbrightness>
+		</definition>
 	</include>
 	<include name="ApplianceShelf">
 		<definition>
@@ -395,37 +398,59 @@
 						<param name="id" value="$PARAM[id]" />
 					</include>
 				</control>
-				<control type="group">
-					<left>@moreLeft</left>
-					<top>@headerHeight</top>
+				<include content="ApplianceShelfPreview">
+					<param name="id" value="$PARAM[id]" />
+					<param name="active" value="Control.HasFocus($PARAM[id]) + Integer.IsEqual(Container($PARAM[id]).CurrentItem,Container($PARAM[id]).NumItems)" />
+				</include>
+			</control>
+		</definition>
+	</include>
+	<include name="ApplianceShelfPreview">
+		<definition>
+			<control type="group">
+				<left>@moreLeft</left>
+				<top>@headerHeight</top>
+				<width>@moreWidth</width>
+				<height>@posterHeight</height>
+				<visible>String.IsEqual(Window.Property(ApplianceMore$PARAM[id]),true)</visible>
+				<!-- Clip the next poster at the screen edge. Keep the glyph outside its tint. -->
+				<control type="grouplist">
 					<width>@moreWidth</width>
 					<height>@posterHeight</height>
-					<visible>String.IsEqual(Window.Property(ApplianceMore$PARAM[id]),true)</visible>
-					<!-- Clip the next poster at the screen edge. Keep the glyph outside its tint. -->
-					<control type="grouplist">
-						<width>@moreWidth</width>
+					<orientation>horizontal</orientation>
+					<include content="AppliancePartialRow">
+						<param name="condition" value="$PARAM[active]" />
+					</include>
+					<control type="group">
+						<width>@posterWidth</width>
 						<height>@posterHeight</height>
-						<orientation>horizontal</orientation>
-						<include>AppliancePartialRow</include>
-						<control type="group">
+						<control type="image">
 							<width>@posterWidth</width>
 							<height>@posterHeight</height>
-							<control type="image">
-								<width>@posterWidth</width>
-								<height>@posterHeight</height>
-								<texture colordiffuse="FF2C5457">colors/white.png</texture>
-							</control>
-							<control type="image">
-								<width>@posterWidth</width>
-								<height>@posterHeight</height>
-								<texture background="true">$INFO[Window.Property(ApplianceMoreArt$PARAM[id])]</texture>
-								<aspectratio>scale</aspectratio>
-							</control>
+							<texture colordiffuse="FF2C5457">colors/white.png</texture>
+						</control>
+						<control type="image">
+							<width>@posterWidth</width>
+							<height>@posterHeight</height>
+							<texture background="true">$INFO[Window.Property(ApplianceMoreArt$PARAM[id])]</texture>
+							<aspectratio>scale</aspectratio>
 						</control>
 					</control>
+				</control>
+				<control type="group">
+					<centerleft>50%</centerleft>
+					<centertop>50%</centertop>
+					<width>64</width>
+					<height>64</height>
+					<visible>$PARAM[active]</visible>
 					<control type="image">
-						<left>@gridIconLeft</left>
-						<top>@gridIconTop</top>
+						<width>64</width>
+						<height>64</height>
+						<texture colordiffuse="A6000000">appliance/round.png</texture>
+					</control>
+					<control type="image">
+						<left>14</left>
+						<top>14</top>
 						<width>36</width>
 						<height>36</height>
 						<texture>appliance/grid.png</texture>

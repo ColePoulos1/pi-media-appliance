@@ -44,6 +44,11 @@ void CGUIControlGroupList::Process(unsigned int currentTime, CDirtyRegionList &d
   if (m_scroller.Update(currentTime))
     MarkDirtyRegion();
 
+  const bool wasDimmed = m_dimPartialRow;
+  m_dimPartialRow.Update(GetParentID());
+  if (wasDimmed != m_dimPartialRow)
+    MarkDirtyRegion();
+
   // first we update visibility of all our items, to ensure our size and
   // alignment computations are correct.
   for (iControls it = m_children.begin(); it != m_children.end(); ++it)
@@ -76,8 +81,8 @@ void CGUIControlGroupList::Process(unsigned int currentTime, CDirtyRegionList &d
     // note we render all controls, even if they're offscreen, as then they'll be updated
     // with respect to animations
     CGUIControl *control = *it;
-    const CGUIRowBrightness tint(m_partialRowBrightness, pos - m_scroller.GetValue(),
-                                 Size(control), Size());
+    const CGUIRowBrightness tint(m_dimPartialRow ? m_partialRowBrightness : 1.0f,
+                                 pos - m_scroller.GetValue(), Size(control), Size());
     if (m_orientation == VERTICAL)
       CServiceBroker::GetWinSystem()->GetGfxContext().SetOrigin(m_posX, m_posY + pos - m_scroller.GetValue());
     else
