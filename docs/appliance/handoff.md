@@ -4,8 +4,9 @@ Coldi ships one fixed Kodi interface for [two LibreELEC targets](build-image.md#
 
 ## Verification status
 
-- On 30 December 2026, `5199ed0039941b449e334f9961552749d1d8069d` passed all 81 enabled [focused tests](#desktop-checks) on Ubuntu X11. At 1280×720 under Xvfb, `--home-posters`, both `--home-phase` runs, `--catalog` and `--watch-status` passed. Offline restart restored all 12 cached discovery feeds. Both `test_release.py` tests passed, including 100 simulated devices per target.
-- At `37f259543cc61ab0813e09f15fcd3b9bb798b240`, both LibreELEC package plans resolved and all 31 Kodi patches applied. Xvfb passed `--pi3-playback` with a Pi 3 marker. A separate ARM32 probe under QEMU read back a sparse file larger than 4 GiB. Confirm the actual time ABI and large-file playback on Pi 3.
+- At `7266a8447f01e8853ce640122f36b39670e00f3f`, Ubuntu X11 passed 155 enabled tests using the [desktop filter](#desktop-checks) plus the URI, file, media source, keyboard, scanner, language, controller topology and add-on version suites. A clean staged install passed the default playback driver, `--video-queue` and `--home-posters` at 1280×720 under Xvfb. The private D-Bus test and 26 packaging and update tests passed.
+- The [200-candidate benchmark](#hardware-acceptance) measured a median p95 of 1.53 ms versus 1.67 ms before cleanup in five alternating desktop runs of 120 samples each at `-O0`. This measures ranking alone. Pi latency remains unmeasured.
+- The pinned image recipe applied and all 31 Kodi patches replayed. Both GBM/GLES configurations generated with the LibreELEC toolchains. GCC 13.2 cross-compiled 16 selected production files per target with `-O0 -fno-lto`. No complete image or hardware run was performed. A prior ARM32 QEMU probe at `37f259543cc61ab0813e09f15fcd3b9bb798b240` read a sparse file beyond 4 GiB. Verify the time ABI and large-file playback on Pi 3.
 - [Hardware acceptance](#hardware-acceptance) remains open for current sources. Check both image pairs from one revision, then measure browsing during refresh, playback and overnight updates on each board. Earlier build and test logs remain in Git history.
 
 ## Source map
