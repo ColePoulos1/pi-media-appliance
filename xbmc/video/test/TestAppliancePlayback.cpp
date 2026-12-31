@@ -51,8 +51,6 @@ TEST(TestAppliancePlayback, ResponsivePosterRows)
 {
   const auto home = PosterLayout::Calculate(1724, 942, true);
   EXPECT_EQ(10, home.columns);
-  EXPECT_EQ(9, home.previewColumns);
-  EXPECT_EQ(10, PosterLayout::Calculate(1780, 942, true).previewColumns);
   EXPECT_EQ(10, PosterLayout::Calculate(1724, 926, false).columns);
 
   for (const bool shelf : {false, true})
@@ -70,8 +68,13 @@ TEST(TestAppliancePlayback, ResponsivePosterRows)
         EXPECT_GE(layout.pitchX - layout.posterWidth, 10);
         EXPECT_LT(layout.pitchX - layout.posterWidth, 34);
         EXPECT_LE(layout.left + (layout.columns - 1) * layout.pitchX + layout.posterWidth, width);
-        EXPECT_LE(layout.left + layout.moreLeft + PosterLayout::MORE_SIZE, width);
-        EXPECT_GE(layout.moreLeft, layout.previewColumns * layout.pitchX);
+        if (shelf)
+        {
+          // The next poster extends into Home's right margin and leaves room for the grid.
+          const int visibleWidth = width + 98 - (layout.left + layout.columns * layout.pitchX);
+          EXPECT_GE(visibleWidth, 36);
+          EXPECT_LT(visibleWidth, layout.posterWidth);
+        }
       }
     }
   }

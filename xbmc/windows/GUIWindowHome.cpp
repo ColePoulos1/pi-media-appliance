@@ -544,7 +544,8 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   using KODI::APPLIANCE::PosterLayout;
   // Home.xml starts 98 units from each side. The grid sits 16 units
   // below the Home shelf origin when the show toolbar is hidden.
-  const int content = GetCoordsRes().iWidth - 196;
+  const int shelfWidth = GetCoordsRes().iWidth - 98;
+  const int content = shelfWidth - 98;
   const int shelfHeight = GetCoordsRes().iHeight - 138;
   const int gridHeight = shelfHeight - 16;
   const int available = std::lround(content / x);
@@ -552,7 +553,6 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   const auto grid = PosterLayout::Calculate(available, std::lround(gridHeight / y), false);
   // Collect one extra eligible title to distinguish overflow from an exact fit.
   m_shelfCapacity = shelf.columns;
-  m_previewCount = shelf.previewColumns;
   m_gridPrefetch = 4 * grid.columns;
   const auto dimensions = [x, y](const PosterLayout& layout) -> Dimensions
   {
@@ -566,12 +566,16 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
             {"@iconCenter", height / 2 - 16}, {"@labelTop", height - 80},
             {"@labelWidth", width - 20}, {"@watchedLeft", width - 38},
             {"@inset", std::lround(layout.left * x)}, {"@listWidth", layout.columns * pitch},
-            {"@listHeight", row - header}, {"@moreSize", PosterLayout::MORE_SIZE},
-            {"@moreLeft", std::lround((layout.left + layout.moreLeft) * x)},
-            {"@moreTop", header + (height - PosterLayout::MORE_SIZE) / 2}};
+            {"@listHeight", row - header}};
   };
   auto homeDimensions = dimensions(shelf);
-  homeDimensions.insert({{"@content", content}, {"@shelfHeight", shelfHeight},
+  // Continue the same pitch into the right margin, beyond the focusable list.
+  const int moreLeft = homeDimensions.at("@inset") + homeDimensions.at("@listWidth");
+  const int moreWidth = shelfWidth - moreLeft;
+  homeDimensions.insert({{"@shelfWidth", shelfWidth}, {"@moreLeft", moreLeft},
+                         {"@moreWidth", moreWidth}, {"@gridIconLeft", (moreWidth - 36) / 2},
+                         {"@gridIconTop", (homeDimensions.at("@posterHeight") - 36) / 2},
+                         {"@content", content}, {"@shelfHeight", shelfHeight},
                          {"@sort", content - 502}, {"@settings", content - 80},
                          {"@scrollbar", content + 46}, {"@actions", content - 290},
                          {"@playerTop", GetCoordsRes().iHeight - 56},
@@ -1530,7 +1534,7 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
 {
   CFileItemList preview;
   const bool overflow = cards.Size() > m_shelfCapacity;
-  const int count = overflow ? m_previewCount : cards.Size();
+  const int count = std::min(m_shelfCapacity, cards.Size());
   for (int i = 0; i < count; ++i)
   {
     // Local movies can also appear in Continue Watching or Watched. Kodi caches
@@ -1539,7 +1543,15 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
     preview.Add(control == LOCAL_MEDIA ? std::make_shared<CFileItem>(*card) : card);
   }
   // Keep the overflow indicator outside the list so focus always lands on a title.
-  SetProperty("ApplianceMore" + std::to_string(control), overflow);
+  const auto id = std::to_string(control);
+  std::string art;
+  if (overflow)
+  {
+    const auto next = cards.Get(count);
+    art = next->HasArt("poster") ? next->GetArt("poster") : next->GetArt("thumb");
+  }
+  SetProperty("ApplianceMoreArt" + id, art);
+  SetProperty("ApplianceMore" + id, overflow);
   BindCards(control, m_shelves[control], preview);
 }
 

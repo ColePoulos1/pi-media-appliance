@@ -94,7 +94,6 @@ private:
 
   CFileItemList m_titles;
   int m_shelfCapacity{0};
-  int m_previewCount{0};
   int m_gridPrefetch{0};
   int m_gridWidth{0};
   int m_gridInset{0};

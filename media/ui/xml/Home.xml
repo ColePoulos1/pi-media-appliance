@@ -113,8 +113,8 @@
 					</control>
 					<control type="grouplist" id="23">
 						<snaptoitem>true</snaptoitem>
-						<partialrowbrightness>0.70</partialrowbrightness>
-						<width>@content</width>
+						<include>AppliancePartialRow</include>
+						<width>@shelfWidth</width>
 						<height>@shelfHeight</height>
 						<orientation>vertical</orientation>
 						<scrolltime tween="cubic" easing="out">220</scrolltime>
@@ -273,7 +273,7 @@
 					</control>
 					<control type="panel" id="20">
 						<pagecontrol>49</pagecontrol>
-						<partialrowbrightness>0.70</partialrowbrightness>
+						<include>AppliancePartialRow</include>
 						<preloaditems>2</preloaditems>
 						<ondown>noop</ondown>
 						<top>96</top>

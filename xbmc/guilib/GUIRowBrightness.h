@@ -22,8 +22,16 @@ public:
     // Bring the row back to full brightness as its final fifth scrolls in.
     const float clipped = std::min(1.0f, (top + height - bottom) * 5.0f / height);
     const float value = 1.0f - (1.0f - brightness) * clipped;
-    m_context = &CServiceBroker::GetWinSystem()->GetGfxContext();
-    m_context->AddTransform(TransformMatrix::CreateFader(1.0f, value, value, value));
+    auto& context = CServiceBroker::GetWinSystem()->GetGfxContext();
+    // Nested horizontal and vertical clips share the darker tint, even mid-scroll.
+    const auto& matrix = context.GetGUIMatrix();
+    const float inherited = std::max({matrix.red, matrix.green, matrix.blue});
+    if (inherited <= value)
+      return;
+
+    const float factor = value / inherited;
+    m_context = &context;
+    m_context->AddTransform(TransformMatrix::CreateFader(1.0f, factor, factor, factor));
   }
 
   ~CGUIRowBrightness()

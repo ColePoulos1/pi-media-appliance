@@ -1068,6 +1068,17 @@ def library_check(userdata, port, phase):
                 print(f"{kind}: Estuary {route} resumed the saved source, tracks and {saved:.1f}s bookmark")
 
 
+def cache_art(userdata, image, width, height, source):
+    subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
+                    "-i", source, "-frames:v", "1", "-threads", "1",
+                    str(userdata / "Thumbnails" / image)], check=True)
+    with sqlite3.connect(next((userdata / "Database").glob("Textures*.db"))) as db:
+        url = "https://image.tmdb.org/t/p/w500/" + image
+        row = db.execute("INSERT INTO texture(url, cachedurl) VALUES (?, ?)", (url, image))
+        db.execute("INSERT INTO sizes(idtexture, size, width, height, usecount) VALUES (?, 1, ?, ?, 0)",
+                   (row.lastrowid, width, height))
+
+
 def home_posters_check(userdata, port):
     root = userdata / "appliance"
     root.mkdir()
@@ -1081,7 +1092,7 @@ def home_posters_check(userdata, port):
         kodi = Kodi(connection)
         kodi.wait_until(lambda: kodi.focused(10))
         kodi.call("Input.Select")
-        kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "9")
+        kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "10")
         kodi.navigate("Down", lambda: kodi.focused(26))
         for index in range(1, 4):
             kodi.navigate("Right", lambda: kodi.label() == files[index].stem)
@@ -1101,7 +1112,7 @@ def home_posters_check(userdata, port):
                 "-i", os.environ["DISPLAY"], "-frames:v", "1", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
 
         frame = capture()
-        for index in range(9):
+        for index in range(10):
             x = (101 + index * 173) * 2 // 3  # 1920-wide skin on a 1280-wide Xvfb screen
             assert any(max(frame[y * 1280 + x + 7:y * 1280 + x + 98]) > 180
                        for y in range(222, 246)), f"Blank Local Media slot {index + 1}"
@@ -1135,13 +1146,41 @@ def home_posters_check(userdata, port):
 
         grid = capture()
         normal, preview = icon_peak(grid, 2), icon_peak(grid, 3)
-        assert 0.55 * normal < preview < 0.85 * normal, (normal, preview)
+        assert 0.45 * normal < preview < 0.65 * normal, (normal, preview)
         kodi.navigate("Down", lambda: kodi.label("Container(20).CurrentItem") == "31")
         revealed = icon_peak(capture(), 2)
         assert abs(revealed - normal) < 10, (normal, preview, revealed)
+
+        # Add three cached shelves below Local Media before returning Home.
+        # Identical opaque artwork lets us compare both edges and their intersection.
+        cache_art(userdata, "edge.jpg", 240, 360, "color=0xcccccc:size=240x360")
+        cards = [{"id": 900020000 + i, "media_type": "movie", "title": f"Movie {i}",
+                  "name": f"Show {i}", "original_language": "en", "release_date": "2000-01-01",
+                  "poster_path": "/edge.jpg" if i != 10 else ""} for i in range(1, 12)]
+        write_json(root / "home.json", {"feeds": {
+            "/discover/movie?sort_by=popularity.desc&with_original_language=en": {"results": cards},
+            "/discover/tv?sort_by=popularity.desc&with_original_language=en": {"results": cards[:10]},
+            "/trending/all/day": {"results": cards},
+        }})
+        write_json(root / "providers.json", {"accountMode": "online", "catalogFixture": "http://127.0.0.1:1"})
         kodi.call("Input.Back")
-        kodi.wait_until(lambda: kodi.focused(26) and kodi.label() == files[8].stem)
+        kodi.wait_until(lambda: kodi.focused(26) and kodi.label() == files[9].stem)
         assert kodi.label("Window.Property(ApplianceExpandedShelf)") == "false"
+        assert kodi.label("Window.Property(ApplianceMoreArt24)").endswith("/edge.jpg")
+        assert not kodi.label("Window.Property(ApplianceMoreArt25)")
+        frame = capture()
+        # At 720p row two starts at y=304 and the fourth peeks in at y=683.
+        # Stay above the grid icon and away from the gutter at x=1220.
+        full, right = frame[320 * 1280 + 100], frame[320 * 1280 + 1250]
+        bottom, corner = frame[700 * 1280 + 100], frame[700 * 1280 + 1250]
+        assert full > 180 and 0.50 * full < right < 0.60 * full, (full, right)
+        assert abs(bottom - right) < 5 and abs(corner - right) < 5, (bottom, right, corner)
+        # Four white tiles around a dark center, on both art and the artless fallback.
+        for cy in (195, 384):
+            assert frame[cy * 1280 + 1250] < 160
+            for x in (1244, 1256):
+                for y in (cy - 6, cy + 6):
+                    assert frame[y * 1280 + x] > 240, (x, y)
         kodi.call("Application.Quit")
 
 
@@ -1370,7 +1409,7 @@ def home_check(userdata, port, phase):
                           lastplayed="2026-01-01 12:00:00")
                 kodi.wait_until(lambda: kodi.visible(126))
                 kodi.navigate("Down", lambda: kodi.focused(26))
-                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "9")
+                kodi.wait_until(lambda: kodi.label("Container(26).NumItems") == "10")
                 assert kodi.label("Container(26).ListItem.Label") == title
                 kodi.navigate("Right", lambda: kodi.focused(20))
                 assert not kodi.visible(47)
@@ -2209,17 +2248,9 @@ def remote_settings_check(userdata, port, host, phase):
 def catalog_check(userdata, port):
     # Keep artwork requests on the disposable profile, including when the
     # desktop has no network. Use distinct portrait and landscape test cards.
-    with sqlite3.connect(next((userdata / "Database").glob("Textures*.db"))) as db:
-        for name in ("season", "still1", "still2", "fixture", "series"):
-            width, height = (320, 180) if name.startswith("still") else (240, 360)
-            image = name + ".jpg"
-            subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                            "-i", f"testsrc2=size={width}x{height}", "-frames:v", "1",
-                            "-threads", "1", str(userdata / "Thumbnails" / image)], check=True)
-            url = "https://image.tmdb.org/t/p/w500/" + image
-            row = db.execute("INSERT INTO texture(url, cachedurl) VALUES (?, ?)", (url, image))
-            db.execute("INSERT INTO sizes(idtexture, size, width, height, usecount) VALUES (?, 1, ?, ?, 0)",
-                       (row.lastrowid, width, height))
+    for name in ("season", "still1", "still2", "fixture", "series"):
+        width, height = (320, 180) if name.startswith("still") else (240, 360)
+        cache_art(userdata, name + ".jpg", width, height, f"testsrc2=size={width}x{height}")
     # Unlike trending, TMDb's single-type lists omit media_type.
     feeds = {("/3/discover/movie", ""): 24, ("/3/discover/tv", ""): 25,
              ("/3/discover/movie", "28"): 33, ("/3/discover/movie", "35"): 34,
@@ -2294,7 +2325,7 @@ def catalog_check(userdata, port):
                                   "original_language": "en"} for i in range(1, 20))
                 if feed == 25:
                     # Two sparse pages with one duplicate make exactly ten real
-                    # titles. The last one fits in place of the section link.
+                    # titles, filling the shelf without a grid cue.
                     if page == 2:
                         cards[1] = dict(card, id=card["id"] - 1)
                     cards.extend(dict(card, id=900003000 + i, name=f"Last show {i}")
@@ -2402,7 +2433,7 @@ def catalog_check(userdata, port):
             kodi.navigate("Right", lambda: kodi.label("Container(20).ListItem.Label") == label)
 
         def expand_shelf(control, last_title):
-            assert kodi.label(f"Container({control}).NumItems") == "9"
+            assert kodi.label(f"Container({control}).NumItems") == "10"
             assert kodi.label(f"Window.Property(ApplianceMore{control})") == "true"
             kodi.navigate("Right", lambda: kodi.label(f"Container({control}).ListItem.Label") == last_title)
             assert kodi.focused(control)
@@ -2438,28 +2469,28 @@ def catalog_check(userdata, port):
                 kodi.wait_until(lambda: kodi.focused(control))
                 if control == 24:
                     assert kodi.label("Container(24).ListItem.Label") == "Shelf 24 page 1"
-                    expand_shelf(24, "Popular 8")
+                    expand_shelf(24, "Popular 9")
                     assert kodi.label("Container(20).NumItems") == "20"
                     # A 20-title catalog spans two visible rows in the compact grid.
                     assert kodi.label("Container(20).NumPages") == "1"
                     assert not kodi.visible(49)
                     kodi.call("Input.Back")
                     kodi.wait_until(lambda: kodi.focused(24))
-            # Down follows the ninth poster. Move left so Up must override the
+            # Down follows the tenth poster. Move left so Up must override the
             # previous selection in Popular Movies, then change column again.
             assert kodi.label("Container(25).NumItems") == "10"
-            assert kodi.label("Container(25).ListItem.Label") == "Last show 8"
+            assert kodi.label("Container(25).ListItem.Label") == "Last show 9"
             kodi.call("Input.Left")
-            kodi.wait_until(lambda: kodi.label("Container(25).ListItem.Label") == "Last show 7")
+            kodi.wait_until(lambda: kodi.label("Container(25).ListItem.Label") == "Last show 8")
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(24))
-            assert kodi.label("Container(24).ListItem.Label") == "Popular 7"
+            assert kodi.label("Container(24).ListItem.Label") == "Popular 8"
             kodi.call("Input.Right")
-            kodi.wait_until(lambda: kodi.label("Container(24).ListItem.Label") == "Popular 8")
+            kodi.wait_until(lambda: kodi.label("Container(24).ListItem.Label") == "Popular 9")
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(25))
-            assert kodi.label("Container(25).ListItem.Label") == "Last show 8"
-            kodi.navigate("Right", lambda: kodi.label("Container(25).ListItem.Label") == "Last show 9")
+            assert kodi.label("Container(25).ListItem.Label") == "Last show 9"
+            assert kodi.label("Window.Property(ApplianceMore25)") != "true"
             kodi.call("Input.Right")
             assert kodi.focused(25)
             assert not kodi.visible(126)
@@ -2468,16 +2499,15 @@ def catalog_check(userdata, port):
             assert kodi.label("Container(28).ListItem.Label") == "Catalog Movie"
             assert not kodi.visible(48)
 
-            # Stay in column ten through short rows and an empty genre. The
-            # last shelf has only nine posters, followed by the ellipsis.
+            # Stay in column ten through short rows and an empty genre.
             for control in (33, 34, 36, 37, 38, 39, 40):
                 kodi.wait_until(lambda: kodi.visible(100 + control))
                 kodi.call("Input.Down")
                 kodi.wait_until(lambda: kodi.focused(control))
-                expected = "Show 1.8" if control == 40 else f"Shelf {control} page 1"
+                expected = "Show 1.9" if control == 40 else f"Shelf {control} page 1"
                 assert kodi.label(f"Container({control}).ListItem.Label") == expected
             assert provider.empty_requested.is_set() and not kodi.visible(135)
-            expand_shelf(40, "Show 1.8")
+            expand_shelf(40, "Show 1.9")
             assert kodi.label("Container(20).ListItem.Label") == "Shelf 40 page 1"
             # Fetch beyond the first screen immediately. The next Down starts
             # another page without stealing focus or requiring a paging card.
@@ -2494,12 +2524,12 @@ def catalog_check(userdata, port):
             assert page_requests == Counter(range(1, 6))
             kodi.call("Input.Back")
             kodi.wait_until(lambda: kodi.focused(40))
-            assert kodi.label("Container(40).ListItem.Label") == "Show 1.8"
+            assert kodi.label("Container(40).ListItem.Label") == "Show 1.9"
             kodi.call("Input.Up")
             kodi.wait_until(lambda: kodi.focused(39))
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(40))
-            assert kodi.label("Container(40).ListItem.Label") == "Show 1.8"
+            assert kodi.label("Container(40).ListItem.Label") == "Show 1.9"
             kodi.wait_until(lambda: kodi.visible(145))
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(45))
@@ -2853,7 +2883,7 @@ def watch_status_check(userdata, port):
             kodi.call("Input.Down")
             kodi.wait_until(lambda: kodi.focused(27))
             assert kodi.label("Window.Property(ApplianceMore27)") == "true"
-            kodi.navigate("Right", lambda: kodi.label("Container(27).CurrentItem") == "9")
+            kodi.navigate("Right", lambda: kodi.label("Container(27).CurrentItem") == "10")
             selected = card(27)
             kodi.call("Input.Right")
             kodi.wait_until(lambda: kodi.focused(20))

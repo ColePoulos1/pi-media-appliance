@@ -11,17 +11,13 @@ namespace KODI::APPLIANCE
 // Measure width in the same units as height before converting to skin coordinates.
 struct PosterLayout
 {
-  static constexpr int MORE_SIZE = 56;
-
   int columns;
-  int previewColumns;
   int pitchX;
   int pitchY;
   int posterWidth;
   int posterHeight;
   int headerHeight;
   int left;
-  int moreLeft;
 
   static PosterLayout Calculate(int width, int height, bool home)
   {
@@ -42,17 +38,10 @@ struct PosterLayout
                                   posterHeight + header + MIN_GAP, posterHeight + header + gap);
 
     const int columns = std::max(1, (width + MIN_GAP) / (posterWidth + MIN_GAP));
-    // On wider shelves the small overflow button can fit after a full set of
-    // posters. Otherwise center it in the last slot, outside the focusable list.
-    const bool extra = home && columns * (posterWidth + MIN_GAP) + MORE_SIZE <= width;
-    const int preview = extra ? columns : std::max(1, columns - 1);
-    const int spacing = extra ? (width - MORE_SIZE) / columns - posterWidth
-                              : (width - columns * posterWidth) / std::max(1, columns - 1);
+    const int spacing = (width - columns * posterWidth) / std::max(1, columns - 1);
     const int pitchX = posterWidth + std::clamp(spacing, MIN_GAP, 22);
-    const int moreLeft = preview * pitchX + (extra ? 0 : (posterWidth - MORE_SIZE) / 2);
-    const int used = extra ? moreLeft + MORE_SIZE : (columns - 1) * pitchX + posterWidth;
-    return {columns, preview, pitchX, pitchY, posterWidth, posterHeight, header,
-            (width - used) / 2, moreLeft};
+    const int used = (columns - 1) * pitchX + posterWidth;
+    return {columns, pitchX, pitchY, posterWidth, posterHeight, header, (width - used) / 2};
   }
 };
 } // namespace KODI::APPLIANCE

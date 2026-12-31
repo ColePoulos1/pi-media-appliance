@@ -367,10 +367,13 @@
 			</focusedlayout>
 		</definition>
 	</include>
+	<include name="AppliancePartialRow">
+		<partialrowbrightness>0.55</partialrowbrightness>
+	</include>
 	<include name="ApplianceShelf">
 		<definition>
 			<control type="group" id="1$PARAM[id]">
-				<width>@content</width>
+				<width>@shelfWidth</width>
 				<height>@pitchY</height>
 				<visible>Integer.IsGreater(Container($PARAM[id]).NumItems,0)</visible>
 				<control type="label">
@@ -394,19 +397,38 @@
 				</control>
 				<control type="group">
 					<left>@moreLeft</left>
-					<top>@moreTop</top>
+					<top>@headerHeight</top>
+					<width>@moreWidth</width>
+					<height>@posterHeight</height>
 					<visible>String.IsEqual(Window.Property(ApplianceMore$PARAM[id]),true)</visible>
-					<control type="image">
-						<width>@moreSize</width>
-						<height>@moreSize</height>
-						<texture colordiffuse="20FFFFFF">appliance/round.png</texture>
+					<!-- Clip the next poster at the screen edge. Keep the glyph outside its tint. -->
+					<control type="grouplist">
+						<width>@moreWidth</width>
+						<height>@posterHeight</height>
+						<orientation>horizontal</orientation>
+						<include>AppliancePartialRow</include>
+						<control type="group">
+							<width>@posterWidth</width>
+							<height>@posterHeight</height>
+							<control type="image">
+								<width>@posterWidth</width>
+								<height>@posterHeight</height>
+								<texture colordiffuse="FF2C5457">colors/white.png</texture>
+							</control>
+							<control type="image">
+								<width>@posterWidth</width>
+								<height>@posterHeight</height>
+								<texture background="true">$INFO[Window.Property(ApplianceMoreArt$PARAM[id])]</texture>
+								<aspectratio>scale</aspectratio>
+							</control>
+						</control>
 					</control>
 					<control type="image">
-						<left>12</left>
-						<top>12</top>
-						<width>32</width>
-						<height>32</height>
-						<texture>appliance/more.png</texture>
+						<left>@gridIconLeft</left>
+						<top>@gridIconTop</top>
+						<width>36</width>
+						<height>36</height>
+						<texture>appliance/grid.png</texture>
 					</control>
 				</control>
 			</control>
