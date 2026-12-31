@@ -12,8 +12,7 @@ set(SOURCES ApplicationBuiltins.cpp
             SkinBuiltins.cpp
             SystemBuiltins.cpp)
 
-set(HEADERS AndroidBuiltins.h
-            ApplicationBuiltins.h
+set(HEADERS ApplicationBuiltins.h
             Builtins.h
             CECBuiltins.h
             GUIBuiltins.h
@@ -26,10 +25,5 @@ set(HEADERS AndroidBuiltins.h
             ProfileBuiltins.h
             SkinBuiltins.h
             SystemBuiltins.h)
-
-if(CORE_SYSTEM_NAME STREQUAL android)
-  list(APPEND SOURCES AndroidBuiltins.cpp)
-  list(APPEND HEADERS AndroidBuiltins.h)
-endif()
 
 core_add_library(interfaces_builtins)

@@ -372,17 +372,11 @@ void CSettingConditions::Initialize()
 
   // add simple conditions
   m_simpleConditions.emplace("true");
-#ifdef HAS_UPNP
-  m_simpleConditions.emplace("has_upnp");
-#endif
 #if defined(HAS_AIRPLAY) || defined(HAS_AIRTUNES)
   m_simpleConditions.emplace("has_airplay");
 #endif
 #ifdef HAVE_X11
   m_simpleConditions.emplace("have_x11");
-#endif
-#ifdef HAVE_WAYLAND
-  m_simpleConditions.emplace("have_wayland");
 #endif
 #ifdef HAS_GL
   m_simpleConditions.emplace("has_gl");
@@ -432,9 +426,6 @@ void CSettingConditions::Initialize()
 #if defined(TARGET_WINDOWS)
   m_simpleConditions.emplace("has_dx");
   m_simpleConditions.emplace("hasdxva2");
-#endif
-#if defined(TARGET_WEBOS)
-  m_simpleConditions.emplace("have_webos");
 #endif
 
 #ifdef HAVE_LCMS2

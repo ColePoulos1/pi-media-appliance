@@ -28,10 +28,6 @@
 #include "utils/StringUtils.h"
 #include "utils/log.h"
 
-#if defined(TARGET_ANDROID)
-#include "AndroidBuiltins.h"
-#endif
-
 #if defined(TARGET_POSIX)
 #include "PlatformDefs.h"
 #endif
@@ -52,10 +48,6 @@ CBuiltins::CBuiltins()
 
 #if defined(HAVE_LIBCEC)
   RegisterCommands<CCECBuiltins>();
-#endif
-
-#if defined(TARGET_ANDROID)
-  RegisterCommands<CAndroidBuiltins>();
 #endif
 }
 

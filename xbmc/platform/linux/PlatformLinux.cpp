@@ -27,9 +27,6 @@
 
 // clang-format off
 #if defined(HAS_GLES)
-#if defined(HAVE_WAYLAND)
-#include "windowing/wayland/WinSystemWaylandEGLContextGLES.h"
-#endif
 #if defined(HAVE_X11)
 #include "windowing/X11/WinSystemX11GLESContext.h"
 #endif
@@ -39,9 +36,6 @@
 #endif
 
 #if defined(HAS_GL)
-#if defined(HAVE_WAYLAND)
-#include "windowing/wayland/WinSystemWaylandEGLContextGL.h"
-#endif
 #if defined(HAVE_X11)
 #include "windowing/X11/WinSystemX11GLContext.h"
 #endif
@@ -53,12 +47,10 @@
 
 #include <cstdlib>
 
-#ifndef TARGET_WEBOS
 CPlatform* CPlatform::CreateInstance()
 {
   return new CPlatformLinux();
 }
-#endif
 
 bool CPlatformLinux::InitStageOne()
 {
@@ -66,9 +58,6 @@ bool CPlatformLinux::InitStageOne()
     return false;
 
 #if defined(HAS_GLES)
-#if defined(HAVE_WAYLAND)
-  KODI::WINDOWING::WAYLAND::CWinSystemWaylandEGLContextGLES::Register();
-#endif
 #if defined(HAVE_X11)
   KODI::WINDOWING::X11::CWinSystemX11GLESContext::Register();
 #endif
@@ -78,9 +67,6 @@ bool CPlatformLinux::InitStageOne()
 #endif
 
 #if defined(HAS_GL)
-#if defined(HAVE_WAYLAND)
-  KODI::WINDOWING::WAYLAND::CWinSystemWaylandEGLContextGL::Register();
-#endif
 #if defined(HAVE_X11)
   KODI::WINDOWING::X11::CWinSystemX11GLContext::Register();
 #endif

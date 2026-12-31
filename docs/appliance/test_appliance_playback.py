@@ -1,6 +1,7 @@
 """Exercise appliance playback against a running Kodi fork with disposable userdata."""
 
 import argparse
+import codecs
 import hashlib
 import json
 import os
@@ -22,8 +23,6 @@ from urllib.parse import parse_qs, urlsplit
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
-
-from test_stop_signal import KodiConnection
 
 
 def write_json(path, data):
@@ -157,7 +156,20 @@ class Provider(BaseHTTPRequestHandler):
     do_HEAD = do_GET
 
 
-class Kodi(KodiConnection):
+class Kodi:
+    def __init__(self, connection):
+        self.connection = connection
+        self.buffer = ""
+        self.utf8_decoder = codecs.getincrementaldecoder("utf-8")()
+        self.json_decoder = json.JSONDecoder()
+        self.request_id = 0
+
+    def request(self, method, **params):
+        self.request_id += 1
+        message = {"jsonrpc": "2.0", "id": self.request_id, "method": method, "params": params}
+        self.connection.sendall(json.dumps(message).encode())
+        return self.request_id
+
     def messages(self, timeout):
         deadline = monotonic() + timeout
         while True:

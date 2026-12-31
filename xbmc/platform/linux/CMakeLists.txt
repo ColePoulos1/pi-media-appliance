@@ -15,13 +15,6 @@ set(HEADERS AppParamParserLinux.h
             SysfsPath.h
             TimeUtils.h)
 
-if(TARGET_WEBOS)
-  list(APPEND SOURCES AppParamParserWebOS.cpp
-                      PlatformWebOS.cpp)
-  list(APPEND HEADERS AppParamParserWebOS.h
-                      PlatformWebOS.h)
-endif()
-
 if(TARGET ALSA::ALSA)
   list(APPEND SOURCES FDEventMonitor.cpp)
   list(APPEND HEADERS FDEventMonitor.h)

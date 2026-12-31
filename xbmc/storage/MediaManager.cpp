@@ -180,16 +180,6 @@ void CMediaManager::GetNetworkLocations(VECSOURCES &locations, bool autolocation
     locations.push_back(share);
 #endif// HAS_FILESYSTEM_NFS
 
-#ifdef HAS_UPNP
-    if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_SERVICES_UPNP))
-    {
-      const std::string& strDevices = g_localizeStrings.Get(33040); //"% Devices"
-      share.strPath = "upnp://";
-      share.strName = StringUtils::Format(strDevices, "UPnP"); //"UPnP Devices"
-      locations.push_back(share);
-    }
-#endif
-
 #ifdef HAS_ZEROCONF
     share.strPath = "zeroconf://";
     share.strName = g_localizeStrings.Get(20262);

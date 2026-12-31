@@ -96,8 +96,6 @@ void CGUIControlProfilerItem::SaveToXML(TiXmlElement *parent)
     lpszType = "progress"; break;
   case CGUIControl::GUICONTROL_RADIO:
     lpszType = "radiobutton"; break;
-  case CGUIControl::GUICONTROL_RSS:
-    lpszType = "rss"; break;
   case CGUIControl::GUICONTROL_SLIDER:
     lpszType = "slider"; break;
   case CGUIControl::GUICONTROL_SETTINGS_SLIDER:

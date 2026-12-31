@@ -37,9 +37,4 @@ if(TARGET OpenGL::GLES)
   list(APPEND HEADERS SlideShowPictureGLES.h)
 endif()
 
-if(CORE_SYSTEM_NAME STREQUAL windows OR CORE_SYSTEM_NAME STREQUAL windowsstore)
-  list(APPEND SOURCES SlideShowPictureDX.cpp)
-  list(APPEND HEADERS SlideShowPictureDX.h)
-endif()
-
 core_add_library(pictures)

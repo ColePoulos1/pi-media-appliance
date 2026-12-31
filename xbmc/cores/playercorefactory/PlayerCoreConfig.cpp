@@ -13,9 +13,6 @@
 #include "cores/RetroPlayer/RetroPlayer.h"
 #include "cores/VideoPlayer/VideoPlayer.h"
 #include "cores/paplayer/PAPlayer.h"
-#ifdef HAS_UPNP
-#include "network/upnp/UPnPPlayer.h"
-#endif
 #include "utils/StringUtils.h"
 #include "utils/XBMCTinyXML.h"
 #include "utils/log.h"
@@ -24,9 +21,8 @@
 
 CPlayerCoreConfig::CPlayerCoreConfig(std::string name,
                                      std::string type,
-                                     const TiXmlElement* pConfig,
-                                     const std::string& id /* = "" */)
-  : m_name(std::move(name)), m_id(id), m_type(std::move(type))
+                                     const TiXmlElement* pConfig)
+  : m_name(std::move(name)), m_type(std::move(type))
 {
   if (pConfig)
   {
@@ -60,13 +56,6 @@ std::shared_ptr<IPlayer> CPlayerCoreConfig::CreatePlayer(IPlayerCallback& callba
   {
     player = std::make_shared<CExternalPlayer>(callback);
   }
-
-#if defined(HAS_UPNP)
-  else if (m_type.compare("remote") == 0)
-  {
-    player = std::make_shared<UPNP::CUPnPPlayer>(callback, m_id.c_str());
-  }
-#endif
   else
     return nullptr;
 

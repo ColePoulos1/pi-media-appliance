@@ -26,9 +26,6 @@ struct ATTR_DLL_LOCAL IRenderHelper
 } /* namespace gui */
 } /* namespace kodi */
 
-#if defined(WIN32) && defined(HAS_ANGLE)
-#include "gl/GLonDX.h"
-#else
 /*
  * Default background GUI render helper class
  */
@@ -44,23 +41,7 @@ struct ATTR_DLL_LOCAL CRenderHelperStub : public IRenderHelper
 }; /* class CRenderHelperStub */
 
 using CRenderHelper = CRenderHelperStub;
-} /* namespace gui */
-} /* namespace kodi */
-#endif
 
-namespace kodi
-{
-namespace gui
-{
-
-/*
- * Create render background handler, e.g. becomes on "Windows" Angle used
- * to emulate GL.
- *
- * This only be used internal and not from addon's direct.
- *
- * Function defines here and not in CAddonBase because of a hen and egg problem.
- */
 inline std::shared_ptr<IRenderHelper> ATTR_DLL_LOCAL GetRenderHelper()
 {
   using namespace ::kodi::addon;

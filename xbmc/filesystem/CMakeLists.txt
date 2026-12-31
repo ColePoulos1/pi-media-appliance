@@ -161,15 +161,4 @@ if(TARGET libnfs::nfs)
                       NFSFile.h)
 endif()
 
-if(ENABLE_UPNP)
-  list(APPEND SOURCES NptXbmcFile.cpp
-                      UPnPDirectory.cpp
-                      UPnPFile.cpp)
-  list(APPEND HEADERS UPnPDirectory.h
-                      UPnPFile.h)
-endif()
-
 core_add_library(filesystem)
-if(ENABLE_STATIC_LIBS AND ENABLE_UPNP)
-  target_link_libraries(filesystem PRIVATE upnp)
-endif()

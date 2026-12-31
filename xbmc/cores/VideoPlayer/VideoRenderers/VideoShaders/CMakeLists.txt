@@ -4,16 +4,6 @@ set(HEADERS ConvolutionKernels.h
             dither.h
             ShaderFormats.h)
 
-if(CORE_SYSTEM_NAME STREQUAL windows OR CORE_SYSTEM_NAME STREQUAL windowsstore)
-  list(APPEND SOURCES ConversionMatrix.cpp
-                      ToneMappers.cpp
-                      WinVideoFilter.cpp)
-  list(APPEND HEADERS ConversionMatrix.h
-                      ToneMappers.h
-                      WinVideoFilter.h)
-endif()
-
-
 if(TARGET OpenGL::GL OR TARGET OpenGL::GLES)
   list(APPEND SOURCES ConversionMatrix.cpp
                       ToneMappers.cpp)
@@ -30,12 +20,7 @@ if(TARGET OpenGL::GL)
                       YUV2RGBShaderGL.h)
 endif()
 
-if(TARGET OpenGL::GLES AND ("android" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "ios" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "tvos" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "gbm" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "x11" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "wayland" IN_LIST CORE_PLATFORM_NAME_LC))
+if(TARGET OpenGL::GLES)
   list(APPEND SOURCES VideoFilterShaderGLES.cpp
                       YUV2RGBShaderGLES.cpp)
   list(APPEND HEADERS VideoFilterShaderGLES.h

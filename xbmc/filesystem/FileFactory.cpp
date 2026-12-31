@@ -44,9 +44,6 @@
 #if defined(TARGET_DARWIN_TVOS)
 #include "platform/darwin/tvos/filesystem/TVOSFile.h"
 #endif // TARGET_DARWIN_TVOS
-#ifdef HAS_UPNP
-#include "UPnPFile.h"
-#endif
 #ifdef HAVE_LIBBLURAY
 #include "BlurayFile.h"
 #endif
@@ -152,9 +149,6 @@ IFile* CFileFactory::CreateLoader(const CURL& url)
 #endif
 #ifdef HAS_FILESYSTEM_NFS
   else if (url.IsProtocol("nfs")) return new CNFSFile();
-#endif
-#ifdef HAS_UPNP
-  else if (url.IsProtocol("upnp")) return new CUPnPFile();
 #endif
 
   CLog::Log(LOGWARNING, "{} - unsupported protocol({}) in {}", __FUNCTION__, url.GetProtocol(),

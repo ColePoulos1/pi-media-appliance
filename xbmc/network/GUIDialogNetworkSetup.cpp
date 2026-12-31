@@ -441,7 +441,6 @@ void CGUIDialogNetworkSetup::UpdateAvailableProtocols()
                                           {true, true, true, true, false, 80, "dav", 20253},
                                           {true, true, true, true, false, 21, "ftp", 20173},
                                           {true, true, true, true, false, 990, "ftps", 20174},
-                                          {false, false, false, false, true, 0, "upnp", 20175},
                                           {true, true, true, true, false, 80, "rss", 20304},
                                           {true, true, true, true, false, 443, "rsss", 20305}};
 

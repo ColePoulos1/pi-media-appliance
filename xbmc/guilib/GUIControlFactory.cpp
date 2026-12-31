@@ -29,7 +29,6 @@
 #include "GUIMultiImage.h"
 #include "GUIPanelContainer.h"
 #include "GUIProgressControl.h"
-#include "GUIRSSControl.h"
 #include "GUIRadioButtonControl.h"
 #include "GUIRangesControl.h"
 #include "GUIRenderingControl.h"
@@ -51,7 +50,6 @@
 #include "games/controllers/guicontrols/GUIGameControllerList.h"
 #include "input/actions/ActionIDs.h"
 #include "utils/CharsetConverter.h"
-#include "utils/RssManager.h"
 #include "utils/StringUtils.h"
 #include "utils/XMLUtils.h"
 #include "utils/log.h"
@@ -90,7 +88,6 @@ static const ControlMapping controls[] = {
     {"ranges", CGUIControl::GUICONTROL_RANGES},
     {"renderaddon", CGUIControl::GUICONTROL_RENDERADDON},
     {"resize", CGUIControl::GUICONTROL_RESIZE},
-    {"rss", CGUIControl::GUICONTROL_RSS},
     {"scrollbar", CGUIControl::GUICONTROL_SCROLLBAR},
     {"slider", CGUIControl::GUICONTROL_SLIDER},
     {"sliderex", CGUIControl::GUICONTROL_SETTINGS_SLIDER},
@@ -811,7 +808,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
   int singleInfo = 0;
   int singleInfo2 = 0;
   std::string strLabel;
-  int iUrlSet = 0;
   std::string toggleSelect;
 
   float spinWidth = 16;
@@ -855,7 +851,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
   CGUIAction unfocusActions;
   CGUIAction textChangeActions;
   std::string strTitle = "";
-  std::string strRSSTags = "";
 
   float buttonGap = 5;
   int iMovementRange = 0;
@@ -881,8 +876,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
   CLabelInfo labelInfo, labelInfoMono;
 
   GUIINFO::CGUIInfoColor hitColor(0xFFFFFFFF);
-  GUIINFO::CGUIInfoColor textColor3;
-  GUIINFO::CGUIInfoColor headlineColor;
 
   float radioWidth = 0;
   float radioHeight = 0;
@@ -1066,9 +1059,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
   GetTexture(pControlNode, "texturecolordisabledmask", textureColorDisabledMask);
 
   XMLUtils::GetString(pControlNode, "title", strTitle);
-  XMLUtils::GetString(pControlNode, "tagset", strRSSTags);
-  GetInfoColor(pControlNode, "headlinecolor", headlineColor, parentID);
-  GetInfoColor(pControlNode, "titlecolor", textColor3, parentID);
 
   if (XMLUtils::GetString(pControlNode, "subtype", strSubType))
   {
@@ -1112,7 +1102,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
   GetString(pControlNode, "label2", strLabel2);
 
   XMLUtils::GetBoolean(pControlNode, "wrapmultiline", wrapMultiLine);
-  XMLUtils::GetInt(pControlNode, "urlset", iUrlSet);
 
   if (XMLUtils::GetString(pControlNode, "orientation", strTmp))
   {
@@ -1347,16 +1336,6 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       if (scrollValue != CGUIControl::FOCUS)
         static_cast<CGUIFadeLabelControl*>(control)->SetScrolling(scrollValue ==
                                                                   CGUIControl::ALWAYS);
-
-      break;
-    }
-    case CGUIControl::GUICONTROL_RSS:
-    {
-      control = new CGUIRSSControl(parentID, id, posX, posY, width, height, labelInfo, textColor3,
-                                   headlineColor, strRSSTags);
-      RssUrls::const_iterator iter = CRssManager::GetInstance().GetUrls().find(iUrlSet);
-      if (iter != CRssManager::GetInstance().GetUrls().end())
-        static_cast<CGUIRSSControl*>(control)->SetUrlSet(iUrlSet);
 
       break;
     }

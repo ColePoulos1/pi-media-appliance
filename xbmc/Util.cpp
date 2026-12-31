@@ -41,9 +41,6 @@
 #include <algorithm>
 #include <array>
 #include <stdlib.h>
-#ifdef HAS_UPNP
-#include "filesystem/UPnPDirectory.h"
-#endif
 #include "profiles/ProfileManager.h"
 #include "utils/RegExp.h"
 #include "windowing/GraphicContext.h"
@@ -308,12 +305,6 @@ std::string CUtil::GetTitleFromPath(const CURL& url, bool bIsFolder /* = false *
   std::string path(url.Get());
   URIUtils::RemoveSlashAtEnd(path);
   std::string strFilename = URIUtils::GetFileName(path);
-
-#ifdef HAS_UPNP
-  // UPNP
-  if (url.IsProtocol("upnp"))
-    strFilename = CUPnPDirectory::GetFriendlyName(url);
-#endif
 
   if (url.IsProtocol("rss") || url.IsProtocol("rsss"))
   {
@@ -2430,22 +2421,4 @@ int CUtil::GetRandomNumber()
 
   return rand();
 #endif
-}
-
-void CUtil::CopyUserDataIfNeeded(const std::string& strPath,
-                                 const std::string& file,
-                                 const std::string& destname)
-{
-  std::string destPath;
-  if (destname.empty())
-    destPath = URIUtils::AddFileToFolder(strPath, file);
-  else
-    destPath = URIUtils::AddFileToFolder(strPath, destname);
-
-  if (!CFile::Exists(destPath))
-  {
-    // need to copy it across
-    std::string srcPath = URIUtils::AddFileToFolder("special://xbmc/userdata/", file);
-    CFile::Copy(srcPath, destPath);
-  }
 }

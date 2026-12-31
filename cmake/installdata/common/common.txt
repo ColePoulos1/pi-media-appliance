@@ -1,20 +1,12 @@
-media/applaunch_screen.png
 media/banner.png
-media/icon120x120.png
-media/icon16x16.png
 media/icon256x256.png
-media/icon32x32.png
-media/icon48x48.png
-media/icon80x80.png
 media/splash.jpg
-media/vendor_icon.png
 media/vendor_logo.png
 media/Fonts/*
 media/controllers/*
 media/english/*
 media/metadata/*
 media/sounds/*
-sounds/*
 system/colors.xml
 system/dialogcolors.xml
 system/keyboardlayouts/*
@@ -24,4 +16,3 @@ system/peripherals.xml
 system/playercorefactory.xml
 system/settings/*
 system/shaders/*
-userdata/*

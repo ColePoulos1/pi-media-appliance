@@ -8,16 +8,8 @@
 
 #include "PlatformPosix.h"
 #include "application/AppEnvironment.h"
-#include "application/AppParamParser.h"
-#include "platform/xbmc.h"
-
-#if defined(TARGET_LINUX) || defined(TARGET_FREEBSD)
 #include "platform/linux/AppParamParserLinux.h"
-#endif
-
-#ifdef TARGET_WEBOS
-#include "platform/linux/AppParamParserWebOS.h"
-#endif
+#include "platform/xbmc.h"
 
 #include <cstdio>
 #include <cstring>
@@ -57,13 +49,7 @@ int main(int argc, char* argv[])
 
   setlocale(LC_NUMERIC, "C");
 
-#ifdef TARGET_WEBOS
-  CAppParamParserWebOS appParamParser;
-#elif defined(TARGET_LINUX) || defined(TARGET_FREEBSD)
   CAppParamParserLinux appParamParser;
-#else
-  CAppParamParser appParamParser;
-#endif
   appParamParser.Parse(argv, argc);
 
   CAppEnvironment::SetUp(appParamParser.GetAppParams());

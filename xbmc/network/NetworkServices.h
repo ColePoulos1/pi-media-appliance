@@ -38,20 +38,6 @@ public:
   void Start();
   void Stop(bool bWait);
 
-  enum ESERVERS
-  {
-    ES_WEBSERVER = 1,
-    ES_AIRPLAYSERVER,
-    ES_JSONRPCSERVER,
-    ES_UPNPRENDERER,
-    ES_UPNPSERVER,
-    ES_EVENTSERVER,
-    ES_ZEROCONF,
-    ES_WSDISCOVERY,
-  };
-
-  bool StartServer(enum ESERVERS server, bool start);
-
   bool EnableApplianceRemote();
   bool StartWebserver();
   bool IsWebserverRunning();
@@ -70,25 +56,6 @@ public:
   bool IsEventServerRunning();
   bool StopEventServer(bool bWait, bool promptuser);
   bool RefreshEventServer();
-
-  bool StartUPnP();
-  bool StopUPnP(bool bWait);
-  bool StartUPnPClient();
-  bool IsUPnPClientRunning();
-  bool StopUPnPClient();
-  bool StartUPnPController();
-  bool IsUPnPControllerRunning();
-  bool StopUPnPController();
-  bool StartUPnPRenderer();
-  bool IsUPnPRendererRunning();
-  bool StopUPnPRenderer();
-  bool StartUPnPServer();
-  bool IsUPnPServerRunning();
-  bool StopUPnPServer();
-
-  bool StartRss();
-  bool IsRssRunning();
-  bool StopRss();
 
   bool StartZeroconf();
   bool IsZeroconfRunning();

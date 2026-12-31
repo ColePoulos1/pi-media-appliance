@@ -49,9 +49,6 @@
 #if defined(HAS_ISO9660PP)
 #include "ISO9660Directory.h"
 #endif
-#ifdef HAS_UPNP
-#include "UPnPDirectory.h"
-#endif
 #include "PVRDirectory.h"
 #if defined(TARGET_ANDROID)
 #include "platform/android/filesystem/APKDirectory.h"
@@ -176,9 +173,6 @@ IDirectory* CDirectoryFactory::Create(const CURL& url)
 #else
   if (url.IsProtocol("smb")) return new CSMBDirectory();
 #endif
-#endif
-#ifdef HAS_UPNP
-  if (url.IsProtocol("upnp")) return new CUPnPDirectory();
 #endif
   if (url.IsProtocol("rss") || url.IsProtocol("rsss")) return new CRSSDirectory();
 #ifdef HAS_ZEROCONF

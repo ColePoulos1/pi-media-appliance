@@ -37,8 +37,6 @@ public:
   static constexpr auto SETTING_LOOKANDFEEL_STARTUPACTION = "lookandfeel.startupaction";
   static constexpr auto SETTING_LOOKANDFEEL_STARTUPWINDOW = "lookandfeel.startupwindow";
   static constexpr auto SETTING_LOOKANDFEEL_SOUNDSKIN = "lookandfeel.soundskin";
-  static constexpr auto SETTING_LOOKANDFEEL_ENABLERSSFEEDS = "lookandfeel.enablerssfeeds";
-  static constexpr auto SETTING_LOOKANDFEEL_RSSEDIT = "lookandfeel.rssedit";
   static constexpr auto SETTING_LOOKANDFEEL_STEREOSTRENGTH = "lookandfeel.stereostrength";
   static constexpr auto SETTING_LOCALE_LANGUAGE = "locale.language";
   static constexpr auto SETTING_LOCALE_COUNTRY = "locale.country";
@@ -320,14 +318,6 @@ public:
   static constexpr auto SETTING_WEATHER_ADDONSETTINGS = "weather.addonsettings";
   static constexpr auto SETTING_SERVICES_DEVICENAME = "services.devicename";
   static constexpr auto SETTING_SERVICES_DEVICEUUID = "services.deviceuuid";
-  static constexpr auto SETTING_SERVICES_UPNP = "services.upnp";
-  static constexpr auto SETTING_SERVICES_UPNPSERVER = "services.upnpserver";
-  static constexpr auto SETTING_SERVICES_UPNPANNOUNCE = "services.upnpannounce";
-  static constexpr auto SETTING_SERVICES_UPNPLOOKFOREXTERNALSUBTITLES =
-      "services.upnplookforexternalsubtitles";
-  static constexpr auto SETTING_SERVICES_UPNPCONTROLLER = "services.upnpcontroller";
-  static constexpr auto SETTING_SERVICES_UPNPPLAYERVOLUMESYNC = "services.upnpplayervolumesync";
-  static constexpr auto SETTING_SERVICES_UPNPRENDERER = "services.upnprenderer";
   static constexpr auto SETTING_SERVICES_WEBSERVER = "services.webserver";
   static constexpr auto SETTING_SERVICES_WEBSERVERPORT = "services.webserverport";
   static constexpr auto SETTING_SERVICES_WEBSERVERAUTHENTICATION =

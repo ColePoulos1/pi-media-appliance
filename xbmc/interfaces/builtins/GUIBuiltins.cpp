@@ -27,7 +27,6 @@
 #include "settings/AdvancedSettings.h"
 #include "settings/SettingsComponent.h"
 #include "utils/AlarmClock.h"
-#include "utils/RssManager.h"
 #include "utils/Screenshot.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
@@ -292,16 +291,6 @@ static int Notification(const std::vector<std::string>& params)
   return 0;
 }
 
-/*! \brief Refresh RSS feed.
- *  \param params (ignored)
- */
-static int RefreshRSS(const std::vector<std::string>& params)
-{
-  CRssManager::GetInstance().Reload();
-
-  return 0;
-}
-
 /*! \brief Take a screenshot.
  *  \param params The parameters.
  *  \details params[0] = URL to save file to. Blank to use default.
@@ -509,11 +498,6 @@ static int ToggleDirty(const std::vector<std::string>&)
 ///     @param[in] image                 Notification icon (optional).
 ///   }
 ///   \table_row2_l{
-///     <b>`RefreshRSS`</b>
-///     ,
-///     Reload RSS feeds from RSSFeeds.xml
-///   }
-///   \table_row2_l{
 ///     <b>`ReplaceWindow(window\,dir)`</b>
 ///     ,
 ///     Replaces the current window with the given window. This is the same as
@@ -594,7 +578,6 @@ CBuiltins::CommandMap CGUIBuiltins::GetOperations() const
            {"clearproperty",                  {"Clears a window property for the current focused window/dialog (key,value)", 1, ClearProperty}},
            {"dialog.close",                   {"Close a dialog", 1, CloseDialog}},
            {"notification",                   {"Shows a notification on screen, specify header, then message, and optionally time in milliseconds and a icon.", 2, Notification}},
-           {"refreshrss",                     {"Reload RSS feeds from RSSFeeds.xml", 0, RefreshRSS}},
            {"replacewindow",                  {"Replaces the current window with the new one", 1, ActivateWindow<true>}},
            {"replacewindowandfocus",          {"Replaces the current window with the new one and sets focus to the specified id", 1, ActivateAndFocus<true>}},
            {"setguilanguage",                 {"Set GUI Language", 1, SetLanguage}},

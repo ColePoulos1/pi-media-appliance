@@ -41,11 +41,6 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 
-#ifdef HAS_UPNP
-#include "network/upnp/UPnP.h"
-#include <Platinum/Source/Platinum/Platinum.h>
-#endif
-
 #define DEFAULT_NETWORK_INIT_SEC      (20)   // wait 20 sec for network after startup or resume
 #define DEFAULT_NETWORK_SETTLE_MS     (500)  // require 500ms of consistent network availability before trusting it
 
@@ -55,8 +50,6 @@
 #define DEFAULT_WAIT_FOR_SERVICES_SEC (5)    // wait 5 seconds after host go online to launch file sharing daemons
 
 using namespace std::chrono_literals;
-
-static CDateTime upnpInitReady;
 
 static int GetTotalSeconds(const CDateTimeSpan& ts)
 {
@@ -89,91 +82,6 @@ static void ShowDiscoveryMessage(const char* function, const char* server_name, 
     message = StringUtils::Format(LOCALIZED(13034), server_name);
   }
   CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Info, LOCALIZED(13033), message, 4000, true, 3000);
-}
-
-struct UPnPServer
-{
-  UPnPServer() : m_nextWake(CDateTime::GetCurrentDateTime()) {}
-  bool operator == (const UPnPServer& server) const { return server.m_uuid == m_uuid; }
-  bool operator != (const UPnPServer& server) const { return !(*this == server); }
-  bool operator == (const std::string& server_uuid) const { return server_uuid == m_uuid; }
-  bool operator != (const std::string& server_uuid) const { return !(*this == server_uuid); }
-  std::string m_name;
-  std::string m_uuid;
-  std::string m_mac;
-  CDateTime m_nextWake;
-};
-
-static UPnPServer* LookupUPnPServer(std::vector<UPnPServer>& list, const std::string& uuid)
-{
-  auto serverIt = find(list.begin(), list.end(), uuid);
-
-  return serverIt != list.end() ? &(*serverIt) : nullptr;
-}
-
-static void AddOrUpdateUPnPServer(std::vector<UPnPServer>& list, const UPnPServer& server)
-{
-  auto serverIt = find(list.begin(), list.end(), server);
-
-  bool addNewEntry = serverIt == list.end();
-
-  if (addNewEntry)
-	  list.push_back(server); // add server
-  else
-    *serverIt = server; // update existing server
-
-  ShowDiscoveryMessage(__FUNCTION__, server.m_name.c_str(), addNewEntry);
-}
-
-static void AddMatchingUPnPServers(std::vector<UPnPServer>& list, const std::string& host, const std::string& mac, const CDateTimeSpan& wakeupDelay)
-{
-#ifdef HAS_UPNP
-  while (CDateTime::GetCurrentDateTime() < upnpInitReady)
-    KODI::TIME::Sleep(1s);
-
-  PLT_SyncMediaBrowser* browser = UPNP::CUPnP::GetInstance()->m_MediaBrowser;
-
-  if (browser)
-  {
-    UPnPServer server;
-    server.m_nextWake += wakeupDelay;
-
-    for (NPT_List<PLT_DeviceDataReference>::Iterator device = browser->GetMediaServers().GetFirstItem(); device; ++device)
-    {
-      if (host == (const char*) (*device)->GetURLBase().GetHost())
-      {
-        server.m_name = (*device)->GetFriendlyName();
-        server.m_uuid = (*device)->GetUUID();
-        server.m_mac = mac;
-
-        AddOrUpdateUPnPServer(list, server);
-      }
-    }
-  }
-#endif
-}
-
-static std::string LookupUPnPHost(const std::string& uuid)
-{
-#ifdef HAS_UPNP
-  UPNP::CUPnP* upnp = UPNP::CUPnP::GetInstance();
-
-  if (!upnp->IsClientStarted())
-  {
-    upnp->StartClient();
-
-    upnpInitReady = CDateTime::GetCurrentDateTime() + CDateTimeSpan(0, 0, 0, 10);
-  }
-
-  PLT_SyncMediaBrowser* browser = upnp->m_MediaBrowser;
-
-  PLT_DeviceDataReference device;
-
-  if (browser && NPT_SUCCEEDED(browser->FindServer(uuid.c_str(), device)) && !device.IsNull())
-    return (const char*)device->GetURLBase().GetHost();
-#endif
-
-  return "";
 }
 
 CWakeOnAccess::WakeUpEntry::WakeUpEntry(bool isAwake)
@@ -385,25 +293,8 @@ public:
 
   static bool Ping(const CWakeOnAccess::WakeUpEntry& server, unsigned timeOutMs = 2000)
   {
-    if (server.upnpUuid.empty())
-    {
-      unsigned long dst_ip = HostToIP(server.host);
-
-      return CServiceBroker::GetNetwork().PingHost(dst_ip, server.ping_port, timeOutMs, server.ping_mode & 1);
-    }
-    else // upnp mode
-    {
-      std::string host = LookupUPnPHost(server.upnpUuid);
-
-      if (host.empty())
-      {
-        KODI::TIME::Sleep(std::chrono::milliseconds(timeOutMs));
-
-        host = LookupUPnPHost(server.upnpUuid);
-      }
-
-      return !host.empty();
-    }
+    return CServiceBroker::GetNetwork().PingHost(HostToIP(server.host), server.ping_port,
+                                                timeOutMs, server.ping_mode & 1);
   }
 
 private:
@@ -450,26 +341,21 @@ bool CWakeOnAccess::WakeUpHost(const CURL& url)
   const std::string& hostName = url.GetHostName();
 
   if (!hostName.empty())
-    return WakeUpHost(hostName, url.Get(), url.IsProtocol("upnp"));
+    return WakeUpHost(hostName, url.Get());
 
   return true;
 }
 
 bool CWakeOnAccess::WakeUpHost(const std::string& hostName, const std::string& customMessage)
 {
-  return WakeUpHost(hostName, customMessage, false);
-}
-
-bool CWakeOnAccess::WakeUpHost(const std::string& hostName, const std::string& customMessage, bool upnpMode)
-{
   if (!IsEnabled())
     return true; // bail if feature is turned off
 
   WakeUpEntry server;
 
-  if (FindOrTouchHostEntry(hostName, upnpMode, server))
+  if (FindOrTouchHostEntry(hostName, server))
   {
-    CLog::Log(LOGINFO, "WakeOnAccess [{}] triggered by accessing : {}", server.friendlyName,
+    CLog::Log(LOGINFO, "WakeOnAccess [{}] triggered by accessing : {}", server.host,
               customMessage);
 
     NestDetect nesting ; // detect recursive calls on gui thread..
@@ -482,9 +368,9 @@ bool CWakeOnAccess::WakeUpHost(const std::string& hostName, const std::string& c
 
     if (!ret) // extra log if we fail for some reason
       CLog::Log(LOGWARNING, "WakeOnAccess failed to bring up [{}] - there may be trouble ahead !",
-                server.friendlyName);
+                server.host);
 
-    TouchHostEntry(hostName, upnpMode);
+    TouchHostEntry(hostName);
 
     return ret;
   }
@@ -493,7 +379,7 @@ bool CWakeOnAccess::WakeUpHost(const std::string& hostName, const std::string& c
 
 bool CWakeOnAccess::WakeUpHost(const WakeUpEntry& server)
 {
-  std::string heading = StringUtils::Format(LOCALIZED(13027), server.friendlyName);
+  std::string heading = StringUtils::Format(LOCALIZED(13027), server.host);
 
   ProgressDialogHelper dlg (heading);
 
@@ -560,37 +446,26 @@ bool CWakeOnAccess::WakeUpHost(const WakeUpEntry& server)
   return true;
 }
 
-bool CWakeOnAccess::FindOrTouchHostEntry(const std::string& hostName, bool upnpMode, WakeUpEntry& result)
+bool CWakeOnAccess::FindOrTouchHostEntry(const std::string& hostName, WakeUpEntry& result)
 {
   std::unique_lock<CCriticalSection> lock(m_entrylist_protect);
 
   bool need_wakeup = false;
 
-  UPnPServer* upnp = upnpMode ? LookupUPnPServer(m_UPnPServers, hostName) : nullptr;
-
   for (auto& server : m_entries)
   {
-    if (upnp ? StringUtils::EqualsNoCase(upnp->m_mac, server.mac) : StringUtils::EqualsNoCase(hostName, server.host))
+    if (StringUtils::EqualsNoCase(hostName, server.host))
     {
       CDateTime now = CDateTime::GetCurrentDateTime();
 
-      if (now >= (upnp ? upnp->m_nextWake : server.nextWake))
+      if (now >= server.nextWake)
       {
         result = server;
-
-        result.friendlyName = upnp ? upnp->m_name : server.host;
-
-        if (upnp)
-          result.upnpUuid = upnp->m_uuid;
-
         need_wakeup = true;
       }
       else // 'touch' next wakeup time
       {
         server.nextWake = now + server.timeout;
-
-        if (upnp)
-          upnp->m_nextWake = server.nextWake;
       }
 
       break;
@@ -600,20 +475,15 @@ bool CWakeOnAccess::FindOrTouchHostEntry(const std::string& hostName, bool upnpM
   return need_wakeup;
 }
 
-void CWakeOnAccess::TouchHostEntry(const std::string& hostName, bool upnpMode)
+void CWakeOnAccess::TouchHostEntry(const std::string& hostName)
 {
   std::unique_lock<CCriticalSection> lock(m_entrylist_protect);
 
-  UPnPServer* upnp = upnpMode ? LookupUPnPServer(m_UPnPServers, hostName) : nullptr;
-
   for (auto& server : m_entries)
   {
-    if (upnp ? StringUtils::EqualsNoCase(upnp->m_mac, server.mac) : StringUtils::EqualsNoCase(hostName, server.host))
+    if (StringUtils::EqualsNoCase(hostName, server.host))
     {
       server.nextWake = CDateTime::GetCurrentDateTime() + server.timeout;
-
-      if (upnp)
-        upnp->m_nextWake = server.nextWake;
 
       return;
     }
@@ -651,14 +521,7 @@ static void AddHostsFromMediaSource(const CMediaSource& source, std::vector<std:
 {
   for (const auto& it : source.vecPaths)
   {
-    CURL url(it);
-
-    std::string host_name = url.GetHostName();
-
-    if (url.IsProtocol("upnp"))
-      host_name = LookupUPnPHost(host_name);
-
-    AddHost(host_name, hosts);
+    AddHost(CURL(it).GetHostName(), hosts);
   }
 }
 
@@ -717,7 +580,6 @@ void CWakeOnAccess::SaveMACDiscoveryResult(const std::string& host, const std::s
       i.mac = mac;
       ShowDiscoveryMessage(__FUNCTION__, host.c_str(), false);
 
-      AddMatchingUPnPServers(m_UPnPServers, host, mac, i.timeout);
       SaveToXML();
       return;
     }
@@ -730,7 +592,6 @@ void CWakeOnAccess::SaveMACDiscoveryResult(const std::string& host, const std::s
   m_entries.push_back(entry);
   ShowDiscoveryMessage(__FUNCTION__, host.c_str(), true);
 
-  AddMatchingUPnPServers(m_UPnPServers, host, mac, entry.timeout);
   SaveToXML();
 }
 
@@ -881,34 +742,6 @@ void CWakeOnAccess::LoadFromXML()
 
     pWakeUp = pWakeUp->NextSiblingElement("wakeup"); // get next one
   }
-
-  // load upnp server map
-  m_UPnPServers.clear();
-
-  const auto* pUPnPNode = rootElement->FirstChildElement("upnp_map");
-  while (pUPnPNode != nullptr)
-  {
-    UPnPServer server;
-
-    XMLUtils::GetString(pUPnPNode, "name", server.m_name);
-    XMLUtils::GetString(pUPnPNode, "uuid", server.m_uuid);
-    XMLUtils::GetString(pUPnPNode, "mac", server.m_mac);
-
-    if (server.m_name.empty())
-      server.m_name = server.m_uuid;
-
-    if (server.m_uuid.empty() || server.m_mac.empty())
-      CLog::LogF(LOGERROR, "Missing or empty <upnp_map> entry");
-    else
-    {
-      CLog::Log(LOGINFO, "  Registering upnp_map entry [{} : {}] -> [{}]", server.m_name,
-                server.m_uuid, server.m_mac);
-
-      m_UPnPServers.push_back(server);
-    }
-
-    pUPnPNode = pUPnPNode->NextSiblingElement("upnp_map"); // get next one
-  }
 }
 
 void CWakeOnAccess::SaveToXML()
@@ -941,20 +774,6 @@ void CWakeOnAccess::SaveToXML()
       XMLUtils::SetInt(pWakeUpNode, "waitonline", i.wait_online1_sec);
       XMLUtils::SetInt(pWakeUpNode, "waitonline2", i.wait_online2_sec);
       XMLUtils::SetInt(pWakeUpNode, "waitservices", i.wait_services_sec);
-    }
-  }
-
-  for (const auto& upnp : m_UPnPServers)
-  {
-    auto* xmlSetting = xmlDoc.NewElement("upnp_map");
-    if (xmlSetting == nullptr)
-      continue;
-    auto* pUPnPNode = root->InsertEndChild(xmlSetting);
-    if (pUPnPNode != nullptr)
-    {
-      XMLUtils::SetString(pUPnPNode, "name", upnp.m_name);
-      XMLUtils::SetString(pUPnPNode, "uuid", upnp.m_uuid);
-      XMLUtils::SetString(pUPnPNode, "mac", upnp.m_mac);
     }
   }
 

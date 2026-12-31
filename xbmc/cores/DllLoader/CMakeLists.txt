@@ -6,13 +6,8 @@ set(HEADERS dll.h
             DllLoaderContainer.h
             LibraryLoader.h)
 
-if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
-  list(APPEND SOURCES SoLoader.cpp)
-  list(APPEND HEADERS SoLoader.h)
-else()
-  list(APPEND SOURCES Win32DllLoader.cpp)
-  list(APPEND HEADERS Win32DllLoader.h)
-endif()
+list(APPEND SOURCES SoLoader.cpp)
+list(APPEND HEADERS SoLoader.h)
 
 add_definitions(-DAPI_DEBUG)
 

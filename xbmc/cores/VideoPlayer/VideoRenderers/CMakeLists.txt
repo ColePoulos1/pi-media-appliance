@@ -20,15 +20,6 @@ set(HEADERS BaseRenderer.h
             RenderManager.h
             DebugRenderer.h)
 
-if(CORE_SYSTEM_NAME STREQUAL windows OR CORE_SYSTEM_NAME STREQUAL windowsstore)
-  list(APPEND SOURCES WinRenderer.cpp
-                      OverlayRendererDX.cpp
-                      RenderCaptureDX.cpp)
-  list(APPEND HEADERS WinRenderer.h
-                      OverlayRendererDX.h
-                      RenderCapture.h)
-endif()
-
 if(TARGET OpenGL::GL OR TARGET OpenGL::GLES)
   list(APPEND SOURCES FrameBufferObject.cpp)
   list(APPEND HEADERS FrameBufferObject.h)
@@ -43,12 +34,7 @@ if(TARGET OpenGL::GL)
                       RenderCaptureGL.h)
 endif()
 
-if(TARGET OpenGL::GLES AND ("android" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "ios" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "tvos" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "gbm" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "x11" IN_LIST CORE_PLATFORM_NAME_LC OR
-                            "wayland" IN_LIST CORE_PLATFORM_NAME_LC))
+if(TARGET OpenGL::GLES)
   list(APPEND SOURCES LinuxRendererGLES.cpp
                       OverlayRendererGLES.cpp
                       RenderCaptureGLES.cpp)

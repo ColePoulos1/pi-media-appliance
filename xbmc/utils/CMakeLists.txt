@@ -52,8 +52,6 @@ set(SOURCES ActorProtocol.cpp
             RegExp.cpp
             rfft.cpp
             RingBuffer.cpp
-            RssManager.cpp
-            RssReader.cpp
             ProgressJob.cpp
             SaveFileStateJob.cpp
             ScraperParser.cpp
@@ -126,7 +124,6 @@ set(HEADERS ActorProtocol.h
             ILocalizer.h
             InfoLoader.h
             IPlatformLog.h
-            IRssObserver.h
             IScreenshotSurface.h
             ISerializable.h
             ISortable.h
@@ -154,8 +151,6 @@ set(HEADERS ActorProtocol.h
             RegExp.h
             rfft.h
             RingBuffer.h
-            RssManager.h
-            RssReader.h
             SaveFileStateJob.h
             ScopeGuard.h
             ScraperParser.h
@@ -206,7 +201,7 @@ if(TARGET OpenGL::GL OR TARGET OpenGL::GLES)
   list(APPEND HEADERS GLUtils.h)
 endif()
 
-if("gbm" IN_LIST CORE_PLATFORM_NAME_LC OR "wayland" IN_LIST CORE_PLATFORM_NAME_LC)
+if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
   list(APPEND SOURCES BufferObject.cpp
                       BufferObjectFactory.cpp)
   list(APPEND HEADERS BufferObject.h
@@ -250,8 +245,6 @@ endif()
 
 core_add_library(utils)
 
-if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
-  if(HAVE_SSE2)
-    target_compile_options(${CORE_LIBRARY} PRIVATE -msse2)
-  endif()
+if(HAVE_SSE2)
+  target_compile_options(${CORE_LIBRARY} PRIVATE -msse2)
 endif()

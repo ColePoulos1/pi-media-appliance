@@ -232,17 +232,6 @@ void CPlayerCoreFactory::GetPlayers(std::vector<std::string>&players, std::strin
   }
 }
 
-void CPlayerCoreFactory::GetRemotePlayers(std::vector<std::string>&players) const
-{
-  std::unique_lock<CCriticalSection> lock(m_section);
-  for (auto& config : m_vecPlayerConfigs)
-  {
-    if (config->m_type != "remote")
-      continue;
-    players.emplace_back(config->m_name);
-  }
-}
-
 std::string CPlayerCoreFactory::GetPlayerType(const std::string& player) const
 {
   std::unique_lock<CCriticalSection> lock(m_section);
@@ -257,11 +246,6 @@ std::string CPlayerCoreFactory::GetPlayerType(const std::string& player) const
 bool CPlayerCoreFactory::IsExternalPlayer(const std::string& player) const
 {
   return (GetPlayerType(player) == "external");
-}
-
-bool CPlayerCoreFactory::IsRemotePlayer(const std::string& player) const
-{
-  return (GetPlayerType(player) == "remote");
 }
 
 bool CPlayerCoreFactory::PlaysAudio(const std::string& player) const
@@ -450,43 +434,4 @@ bool CPlayerCoreFactory::LoadConfiguration(const std::string &file, bool clear)
   CLog::Log(LOGINFO, "Loaded playercorefactory configuration");
 
   return true;
-}
-
-void CPlayerCoreFactory::OnPlayerDiscovered(const std::string& id, const std::string& name)
-{
-  std::unique_lock<CCriticalSection> lock(m_section);
-  for (auto& playerConfig : m_vecPlayerConfigs)
-  {
-    if (playerConfig->GetId() == id)
-    {
-      playerConfig->m_name = name;
-      playerConfig->m_type = "remote";
-      return;
-    }
-  }
-
-  int count = 0;
-  std::string playername = name;
-  while (GetPlayerIndex(playername) >= 0)
-  {
-    count++;
-    std::stringstream itoa;
-    itoa << count;
-    playername = name + itoa.str();
-  }
-
-  auto player = std::make_unique<CPlayerCoreConfig>(playername, "remote", nullptr, id);
-  player->m_bPlaysAudio = true;
-  player->m_bPlaysVideo = true;
-  m_vecPlayerConfigs.emplace_back(std::move(player));
-}
-
-void CPlayerCoreFactory::OnPlayerRemoved(const std::string& id)
-{
-  std::unique_lock<CCriticalSection> lock(m_section);
-  for (auto& playerConfig : m_vecPlayerConfigs)
-  {
-    if (playerConfig->GetId() == id)
-      playerConfig->m_type = "";
-  }
 }

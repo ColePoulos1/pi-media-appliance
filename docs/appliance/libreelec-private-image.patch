@@ -10,10 +10,9 @@ index 736acf9..338b342 100644
  PKG_LONGDESC="libCEC is an open-source dual licensed library designed for communicating with the Pulse-Eight USB - CEC Adaptor."
 
 diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/package.mk
-index bec896e..e61974c 100644
 --- a/packages/mediacenter/kodi/package.mk
 +++ b/packages/mediacenter/kodi/package.mk
-@@ -9,7 +9,5 @@ PKG_LICENSE="GPL"
+@@ -9,7 +9,5 @@
  PKG_SITE="http://www.kodi.tv"
  PKG_URL="https://github.com/xbmc/xbmc/archive/${PKG_VERSION}.tar.gz"
 -PKG_DEPENDS_TARGET="toolchain JsonSchemaBuilder:host TexturePacker:host Python3 zlib systemd lzo pcre swig:host libass curl fontconfig fribidi tinyxml tinyxml2 libjpeg-turbo freetype libcdio taglib libxml2 libxslt rapidjson sqlite ffmpeg crossguid libdvdnav libfmt lirc libfstrcmp flatbuffers:host flatbuffers libudfread spdlog"
@@ -22,7 +21,18 @@ index bec896e..e61974c 100644
 +PKG_DEPENDS_TARGET="toolchain JsonSchemaBuilder:host TexturePacker:host zlib systemd lzo pcre libass curl fontconfig fribidi tinyxml tinyxml2 libjpeg-turbo freetype libcdio taglib libxml2 libxslt rapidjson sqlite ffmpeg crossguid libdvdnav libfmt lirc libfstrcmp flatbuffers:host flatbuffers libudfread spdlog"
  PKG_LONGDESC="A free and open source cross-platform media player."
  PKG_BUILD_FLAGS="+speed"
-@@ -239,7 +237,4 @@ configure_package() {
+@@ -178,10 +176,4 @@
+   fi
+
+-  if [ "${KODI_UPNP_SUPPORT}" = yes ]; then
+-    KODI_UPNP="-DENABLE_UPNP=ON"
+-  else
+-    KODI_UPNP="-DENABLE_UPNP=OFF"
+-  fi
+-
+   if [ "${TARGET_ARCH}" = "aarch64" -o "${TARGET_ARCH}" = "arm" ]; then
+     if target_has_feature neon; then
+@@ -239,7 +231,4 @@
                           -DWITH_TEXTUREPACKER=${TOOLCHAIN}/bin/TexturePacker \
                           -DWITH_JSONSCHEMABUILDER=${TOOLCHAIN}/bin/JsonSchemaBuilder \
 -                         -DSWIG_EXECUTABLE=${TOOLCHAIN}/bin/swig \
@@ -30,14 +40,13 @@ index bec896e..e61974c 100644
 -                         -DPYTHON_INCLUDE_DIRS=${SYSROOT_PREFIX}/usr/include/${PKG_PYTHON_VERSION} \
                           -DGIT_VERSION=${PKG_VERSION} \
                           -DFFMPEG_PATH=${SYSROOT_PREFIX}/usr \
-@@ -254,5 +249,5 @@ configure_package() {
+@@ -254,5 +243,4 @@
                           -DENABLE_CCACHE=OFF \
                           -DENABLE_LIRCCLIENT=ON \
 -                         -DENABLE_EVENTCLIENTS=ON \
-+                         -DENABLE_EVENTCLIENTS=OFF \
                           -DENABLE_DEBUGFISSION=OFF \
                           -DENABLE_APP_AUTONAME=OFF \
-@@ -260,8 +255,4 @@ configure_package() {
+@@ -260,8 +248,4 @@
                           -DENABLE_INTERNAL_FLATBUFFERS=OFF \
                           -DENABLE_LCMS2=OFF \
 -                         -DADDONS_CONFIGURE_AT_STARTUP=OFF \
@@ -46,7 +55,13 @@ index bec896e..e61974c 100644
 -                         -Dapache-commons-text_SOURCE_DIR=$(get_build_dir commons-text) \
                           ${PKG_KODI_USE_LTO} \
                           ${PKG_KODI_LINKER} \
-@@ -287,29 +278,4 @@ configure_package() {
+@@ -276,5 +260,4 @@
+                          ${KODI_LIBDVD} \
+                          ${KODI_AVAHI} \
+-                         ${KODI_UPNP} \
+                          ${KODI_MYSQL} \
+                          ${KODI_AIRPLAY} \
+@@ -287,29 +270,4 @@
  }
 
 -configure_host() {
@@ -76,7 +91,7 @@ index bec896e..e61974c 100644
 -
  pre_configure_target() {
    export LIBS="${LIBS} -lncurses"
-@@ -317,14 +283,9 @@ pre_configure_target() {
+@@ -317,14 +275,9 @@
 
  post_makeinstall_target() {
 -  mkdir -p ${INSTALL}/.noinstall
@@ -92,7 +107,7 @@ index bec896e..e61974c 100644
 +  rm -rf ${INSTALL}/usr/share/kodi/cmake ${INSTALL}/usr/lib/kodi/cmake
    rm -rf ${INSTALL}/usr/share/applications
    rm -rf ${INSTALL}/usr/share/icons
-@@ -367,8 +328,6 @@ post_makeinstall_target() {
+@@ -367,7 +320,5 @@
    fi
 
 -  mkdir -p ${INSTALL}/usr/sbin
@@ -101,8 +116,7 @@ index bec896e..e61974c 100644
 +  # Both the LIRC sleep hook and SSH tests send local event-server actions.
    mkdir -p ${INSTALL}/usr/bin
      cp ${PKG_DIR}/scripts/kodi-remote ${INSTALL}/usr/bin
-     cp ${PKG_DIR}/scripts/setwakeup.sh ${INSTALL}/usr/bin
-@@ -376,9 +337,4 @@ post_makeinstall_target() {
+@@ -376,9 +327,4 @@
      ln -sf /usr/bin/pastekodi ${INSTALL}/usr/bin/pastecrash
 
 -  mkdir -p ${INSTALL}/usr/share/kodi/addons
@@ -112,7 +126,7 @@ index bec896e..e61974c 100644
 -
    mkdir -p ${INSTALL}/usr/share/kodi/config
 
-@@ -408,7 +364,4 @@ post_makeinstall_target() {
+@@ -408,7 +354,4 @@
                                  > ${INSTALL}/usr/share/kodi/system/settings/appliance.xml
 
 -  mkdir -p ${INSTALL}/usr/cache/libreelec
@@ -120,7 +134,7 @@ index bec896e..e61974c 100644
 -
    # GBM: install udev rule to ignore the power button in libinput/kodi so logind can handle it
    if [ "${DISPLAYSERVER}" = "no" ]; then
-@@ -417,21 +370,4 @@ post_makeinstall_target() {
+@@ -417,21 +360,4 @@
    fi
 
 -  # update addon manifest
@@ -142,7 +156,7 @@ index bec896e..e61974c 100644
 -
    if [ "${KODI_EXTRA_FONTS}" = yes ]; then
      mkdir -p ${INSTALL}/usr/share/kodi/media/Fonts
-@@ -439,7 +375,4 @@ post_makeinstall_target() {
+@@ -439,7 +365,4 @@
    fi
 
 -  # Compile kodi Python site-packages to .pyc bytecode, and remove .py source code
@@ -150,7 +164,7 @@ index bec896e..e61974c 100644
 -
    debug_strip ${INSTALL}/usr/lib/kodi/kodi.bin
  }
-@@ -448,9 +381,7 @@ post_install() {
+@@ -448,9 +371,7 @@
    enable_service kodi.target
    enable_service kodi-autostart.service
 -  enable_service kodi-cleanlogs.service

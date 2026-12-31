@@ -103,73 +103,11 @@ if(TARGET ffmpeg::ffmpeg)
   list(APPEND HEADERS Engines/ActiveAE/ActiveAEResampleFFMPEG.h)
 endif()
 
-if(CORE_SYSTEM_NAME MATCHES windows)
-  list(APPEND SOURCES Sinks/AESinkWASAPI.cpp
-                      Sinks/windows/AESinkFactoryWin.cpp)
-  list(APPEND HEADERS Sinks/AESinkWASAPI.h
-                      Sinks/windows/AESinkFactoryWin.h)
-  if(CORE_SYSTEM_NAME STREQUAL windowsstore)
-    list(APPEND SOURCES Sinks/AESinkXAudio.cpp
-                        Sinks/windows/AESinkFactoryWin10.cpp)
-    list(APPEND SOURCES Sinks/AESinkXAudio.h)
-  elseif(CORE_SYSTEM_NAME STREQUAL windows)
-    list(APPEND SOURCES Sinks/AESinkDirectSound.cpp
-                        Sinks/windows/AESinkFactoryWin32.cpp)
-    list(APPEND SOURCES Sinks/AESinkDirectSound.h)
-  endif()
-endif()
-
-if(CORE_SYSTEM_NAME STREQUAL osx)
-  list(APPEND SOURCES Sinks/AESinkDARWINOSX.cpp
-                      Sinks/darwin/CoreAudioHelpers.cpp
-                      Sinks/osx/AEDeviceEnumerationOSX.cpp
-                      Sinks/osx/CoreAudioChannelLayout.cpp
-                      Sinks/osx/CoreAudioDevice.cpp
-                      Sinks/osx/CoreAudioHardware.cpp
-                      Sinks/osx/CoreAudioStream.cpp)
-  list(APPEND HEADERS Sinks/AESinkDARWINOSX.h
-                      Sinks/darwin/CoreAudioHelpers.h
-                      Sinks/osx/AEDeviceEnumerationOSX.h
-                      Sinks/osx/CoreAudioChannelLayout.h
-                      Sinks/osx/CoreAudioDevice.h
-                      Sinks/osx/CoreAudioHardware.h
-                      Sinks/osx/CoreAudioStream.h)
-endif()
-
-if(CORE_SYSTEM_NAME STREQUAL darwin_embedded)
-  list(APPEND SOURCES Sinks/darwin/CoreAudioHelpers.cpp)
-  list(APPEND HEADERS Sinks/darwin/CoreAudioHelpers.h)
-  if("ios" IN_LIST CORE_PLATFORM_NAME_LC)
-    list(APPEND SOURCES Sinks/AESinkDARWINIOS.mm)
-    list(APPEND HEADERS Sinks/AESinkDARWINIOS.h)
-  elseif("tvos" IN_LIST CORE_PLATFORM_NAME_LC)
-    list(APPEND SOURCES Sinks/AESinkDARWINTVOS.mm)
-    list(APPEND HEADERS Sinks/AESinkDARWINTVOS.h)
-  endif()
-endif()
-
-if(CORE_SYSTEM_NAME STREQUAL android)
-  list(APPEND SOURCES Sinks/AESinkAUDIOTRACK.cpp)
-  list(APPEND HEADERS Sinks/AESinkAUDIOTRACK.h)
-endif()
-
-if("webos" IN_LIST CORE_PLATFORM_NAME_LC)
-  list(APPEND SOURCES Sinks/AESinkStarfish.cpp)
-  list(APPEND HEADERS Sinks/AESinkStarfish.h)
-endif()
-
-if(CORE_SYSTEM_NAME STREQUAL freebsd)
-  list(APPEND SOURCES Sinks/AESinkOSS.cpp)
-  list(APPEND HEADERS Sinks/AESinkOSS.h)
-endif()
-
 core_add_library(audioengine)
 target_include_directories(${CORE_LIBRARY} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
-  if(HAVE_SSE)
-    target_compile_options(${CORE_LIBRARY} PRIVATE -msse)
-  endif()
-  if(HAVE_SSE2)
-    target_compile_options(${CORE_LIBRARY} PRIVATE -msse2)
-  endif()
+if(HAVE_SSE)
+  target_compile_options(${CORE_LIBRARY} PRIVATE -msse)
+endif()
+if(HAVE_SSE2)
+  target_compile_options(${CORE_LIBRARY} PRIVATE -msse2)
 endif()

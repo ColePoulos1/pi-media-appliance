@@ -20,19 +20,13 @@ class CPlayerCoreConfig
 public:
   CPlayerCoreConfig(std::string name,
                     std::string type,
-                    const TiXmlElement* pConfig,
-                    const std::string& id = "");
+                    const TiXmlElement* pConfig);
 
   ~CPlayerCoreConfig() = default;
 
   const std::string& GetName() const
   {
     return m_name;
-  }
-
-  const std::string& GetId() const
-  {
-    return m_id;
   }
 
   bool PlaysAudio() const
@@ -48,7 +42,6 @@ public:
   std::shared_ptr<IPlayer> CreatePlayer(IPlayerCallback& callback) const;
 
   std::string m_name;
-  std::string m_id; // uuid for upnp
   std::string m_type;
   bool m_bPlaysAudio{false};
   bool m_bPlaysVideo{false};

@@ -14,14 +14,10 @@
 #include "ServiceBroker.h"
 #include "Util.h"
 #include "filesystem/IDirectory.h"
-#ifdef HAS_UPNP
-#include "network/upnp/UPnP.h"
-#endif
 #include "profiles/ProfileManager.h"
 #include "pvr/PVRManager.h"
 #include "pvr/recordings/PVRRecordings.h"
 #include "settings/SettingsComponent.h"
-#include "utils/URIUtils.h"
 #include "video/VideoDatabase.h"
 
 CVideoLibraryResetResumePointJob::CVideoLibraryResetResumePointJob(
@@ -58,11 +54,6 @@ bool CVideoLibraryResetResumePointJob::Work(CVideoDatabase &db)
   std::vector<CFileItemPtr> resetItems;
   for (const auto& item : items)
   {
-#ifdef HAS_UPNP
-    if (URIUtils::IsUPnP(item->GetPath()) && UPNP::CUPnP::SaveFileState(*item, CBookmark(), false /* updatePlayCount */))
-      continue;
-#endif
-
     if (item->HasPVRRecordingInfoTag() &&
         CServiceBroker::GetPVRManager().Recordings()->ResetResumePoint(item->GetPVRRecordingInfoTag()))
       continue;

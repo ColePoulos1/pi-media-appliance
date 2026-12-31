@@ -62,9 +62,6 @@
 #include "filesystem/NFSFile.h"
 #endif
 #include "filesystem/SpecialProtocol.h"
-#ifdef HAS_UPNP
-#include "filesystem/UPnPDirectory.h"
-#endif
 #include "dialogs/GUIDialogSelect.h"
 #include "guilib/GUIAudioManager.h"
 #include "guilib/GUIComponent.h"
@@ -96,9 +93,6 @@
 #include "network/Network.h"
 #include "network/NetworkServices.h"
 #include "network/ZeroconfBrowser.h"
-#ifdef HAS_UPNP
-#include "network/upnp/UPnP.h"
-#endif
 #include "peripherals/Peripherals.h"
 #include "pictures/SlideShowDelegator.h"
 #include "platform/Environment.h"
@@ -355,11 +349,6 @@ bool CApplication::Create()
   appMessenger->RegisterReceiver(&CServiceBroker::GetPlaylistPlayer());
   appMessenger->SetGUIThread(CThread::GetCurrentThreadId());
   appMessenger->SetProcessThread(CThread::GetCurrentThreadId());
-
-  // copy required files
-  CUtil::CopyUserDataIfNeeded("special://masterprofile/", "RssFeeds.xml");
-  CUtil::CopyUserDataIfNeeded("special://masterprofile/", "favourites.xml");
-  CUtil::CopyUserDataIfNeeded("special://masterprofile/", "Lircmap.xml");
 
   CServiceBroker::GetLogging().Initialize(CSpecialProtocol::TranslatePath("special://logpath"));
 
@@ -1274,31 +1263,17 @@ bool CApplication::OnAction(const CAction &action)
     }
   }
 
-  if (action.GetID() == ACTION_SWITCH_PLAYER)
+  if (action.GetID() == ACTION_SWITCH_PLAYER && appPlayer->IsPlaying())
   {
-    const CPlayerCoreFactory &playerCoreFactory = m_ServiceManager->GetPlayerCoreFactory();
-
-    if (appPlayer->IsPlaying())
+    const auto& playerCoreFactory = m_ServiceManager->GetPlayerCoreFactory();
+    std::vector<std::string> players;
+    CFileItem item(*m_itemCurrentFile);
+    playerCoreFactory.GetPlayers(item, players);
+    const std::string player = playerCoreFactory.SelectPlayerDialog(players);
+    if (!player.empty())
     {
-      std::vector<std::string> players;
-      CFileItem item(*m_itemCurrentFile.get());
-      playerCoreFactory.GetPlayers(item, players);
-      std::string player = playerCoreFactory.SelectPlayerDialog(players);
-      if (!player.empty())
-      {
-        item.SetStartOffset(CUtil::ConvertSecsToMilliSecs(GetTime()));
-        PlayFile(item, player, true);
-      }
-    }
-    else
-    {
-      std::vector<std::string> players;
-      playerCoreFactory.GetRemotePlayers(players);
-      std::string player = playerCoreFactory.SelectPlayerDialog(players);
-      if (!player.empty())
-      {
-        PlayFile(CFileItem(), player, false);
-      }
+      item.SetStartOffset(CUtil::ConvertSecsToMilliSecs(GetTime()));
+      PlayFile(item, player, true);
     }
   }
 
@@ -3154,25 +3129,11 @@ bool CApplication::PlayFileInternal(CFileItem item, const std::string& player, b
   if (!(options.startpercent > 0.0 || options.starttime > 0.0) &&
       (item.IsBDFile() || item.IsDiscImage()))
   {
-    // No video selection when using external or remote players (they handle it if supported)
-    const bool isSimpleMenuAllowed = [&]()
-    {
-      const std::string defaulPlayer{
-          player.empty() ? m_ServiceManager->GetPlayerCoreFactory().GetDefaultPlayer(item)
-                         : player};
-      const bool isExternalPlayer{
-          m_ServiceManager->GetPlayerCoreFactory().IsExternalPlayer(defaulPlayer)};
-      const bool isRemotePlayer{
-          m_ServiceManager->GetPlayerCoreFactory().IsRemotePlayer(defaulPlayer)};
-      return !isExternalPlayer && !isRemotePlayer;
-    }();
-
-    if (isSimpleMenuAllowed)
-    {
-      // Check if we must show the simplified bd menu.
-      if (!CGUIDialogSimpleMenu::ShowPlaySelection(item))
-        return true;
-    }
+    // External players handle their own disc menus.
+    const auto& factory = m_ServiceManager->GetPlayerCoreFactory();
+    const auto& selectedPlayer = player.empty() ? factory.GetDefaultPlayer(item) : player;
+    if (!factory.IsExternalPlayer(selectedPlayer) && !CGUIDialogSimpleMenu::ShowPlaySelection(item))
+      return true;
   }
 
   // this really aught to be inside !bRestart, but since PlayStack
@@ -3637,14 +3598,6 @@ bool CApplication::OnMessage(CGUIMessage& message)
         return true;
       }
 
-#ifdef HAS_UPNP
-      if (URIUtils::IsUPnP(file.GetDynPath()))
-      {
-        if (!XFILE::CUPnPDirectory::GetResource(file.GetDynURL(), file))
-          return true;
-      }
-#endif
-
       // ok - send the file to the player, if it accepts it
       if (appPlayer->QueueNextFile(file))
       {
@@ -4040,12 +3993,6 @@ void CApplication::ProcessSlow()
   // checks whats in the DVD drive and tries to autostart the content (xbox games, dvd, cdda, avi files...)
   if (!appPlayer->IsPlayingVideo())
     m_Autorun->HandleAutorun();
-#endif
-
-  // update upnp server/renderer states
-#ifdef HAS_UPNP
-  if (CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(CSettings::SETTING_SERVICES_UPNP) && UPNP::CUPnP::IsInstantiated())
-    UPNP::CUPnP::GetInstance()->UpdateState();
 #endif
 
 #if defined(TARGET_POSIX) && defined(HAS_FILESYSTEM_SMB)

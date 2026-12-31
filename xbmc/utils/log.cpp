@@ -222,9 +222,6 @@ void CLog::SettingOptionsLoggingComponentsFiller(const SettingConstPtr& setting,
 #ifdef HAS_AIRTUNES
   list.emplace_back(g_localizeStrings.Get(677), LOGAIRTUNES);
 #endif
-#ifdef HAS_UPNP
-  list.emplace_back(g_localizeStrings.Get(678), LOGUPNP);
-#endif
 #ifdef HAVE_LIBCEC
   list.emplace_back(g_localizeStrings.Get(679), LOGCEC);
 #endif

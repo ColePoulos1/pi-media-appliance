@@ -1,8 +1,4 @@
 cmake_minimum_required(VERSION 3.12)
-if(WIN32)
-  # Version 3.20 is required for multi-config generator expressions to work
-  cmake_minimum_required(VERSION 3.20)
-endif()
 project(kodi LANGUAGES CXX C ASM)
 
 if(POLICY CMP0069)
@@ -73,7 +69,6 @@ option(ENABLE_CLANGTIDY   "Enable clang-tidy support?" OFF)
 option(ENABLE_CPPCHECK    "Enable cppcheck support?" OFF)
 option(ENABLE_DVDCSS      "Enable libdvdcss support?" ON)
 option(ENABLE_INCLUDEWHATYOUUSE "Enable include-what-you-use support?" OFF)
-option(ENABLE_UPNP        "Enable UPnP support?" ON)
 option(ENABLE_AIRTUNES    "Enable AirTunes support?" ON)
 option(ENABLE_OPTICAL     "Enable optical support?" ON)
 option(ENABLE_TESTING     "Enable testing support?" ON)
@@ -104,7 +99,7 @@ endif()
 
 dependent_option(ENABLE_INTERNAL_TAGLIB "Enable internal taglib?")
 
-if(KODI_DEPENDSBUILD OR WIN32 OR WINDOWS_STORE)
+if(KODI_DEPENDSBUILD)
   dependent_option(ENABLE_INTERNAL_TINYXML2 "Enable internal TinyXML2?")
 endif()
 
@@ -118,24 +113,14 @@ if(UNIX)
 endif()
 # prefer kissfft from xbmc/contrib but let use system one on unices
 cmake_dependent_option(ENABLE_INTERNAL_KISSFFT "Enable internal kissfft?" ON "UNIX" ON)
-# System options
-if(NOT WIN32)
-  option(WITH_ARCH              "build with given arch" OFF)
-  option(WITH_CPU               "build with given cpu" OFF)
-endif()
-if(CORE_SYSTEM_NAME STREQUAL linux)
-  option(ENABLE_EVENTCLIENTS    "Enable event clients support?" OFF)
-endif()
+option(WITH_ARCH "build with given arch" OFF)
+option(WITH_CPU "build with given cpu" OFF)
 
 # set scope of INTERNAL_DEPS
 set_property(GLOBAL PROPERTY INTERNAL_DEPS_PROP)
 
 # Build static libraries per directory
-if(NOT CMAKE_GENERATOR MATCHES "Visual Studio" AND NOT CMAKE_GENERATOR STREQUAL Xcode)
-  set(ENABLE_STATIC_LIBS TRUE)
-else()
-  set(ENABLE_STATIC_LIBS FALSE)
-endif()
+set(ENABLE_STATIC_LIBS TRUE)
 
 core_find_git_rev(APP_SCMID FULL)
 
@@ -148,7 +133,6 @@ set(LIBRARY_FILES "" CACHE STRING "" FORCE)
 mark_as_advanced(LIBRARY_FILES)
 
 set(INCLUDES ${CMAKE_SOURCE_DIR}
-             ${CMAKE_SOURCE_DIR}/lib
              ${CMAKE_SOURCE_DIR}/xbmc
              ${CMAKE_SOURCE_DIR}/xbmc/${PLATFORM_DIR}
              ${CMAKE_SOURCE_DIR}/xbmc/cores/VideoPlayer
@@ -272,10 +256,6 @@ if(NOT TARGET UDEV::UDEV)
   core_optional_dep(LibUSB)
 endif()
 
-if(ENABLE_UPNP)
-  list(APPEND DEP_DEFINES "-DHAS_UPNP=1")
-endif()
-
 if(ENABLE_OPTICAL)
   list(APPEND DEP_DEFINES -DHAS_OPTICAL_DRIVE -DHAS_CDDA_RIPPER)
 endif()
@@ -319,16 +299,6 @@ if(NOT MSVC)
   target_compile_options(compileinfo PUBLIC ${CORE_COMPILE_OPTIONS})
 endif()
 
-# RC File
-if(WIN32)
-  configure_file(${CMAKE_SOURCE_DIR}/xbmc/platform/win32/XBMC_PC.rc.in
-                 ${CORE_BUILD_DIR}/xbmc/platform/win32/XBMC_PC.rc @ONLY)
-  add_library(resources OBJECT ${CORE_BUILD_DIR}/xbmc/platform/win32/XBMC_PC.rc)
-  set_target_properties(resources PROPERTIES FOLDER "Build Utilities")
-  target_include_directories(resources PRIVATE ${CMAKE_SOURCE_DIR}/tools/windows/packaging/media)
-  set(RESOURCES $<TARGET_OBJECTS:resources>)
-endif()
-
 # Generate messages
 core_add_subdirs_from_filelist(${CMAKE_SOURCE_DIR}/cmake/messages/flatbuffers/*.txt)
 
@@ -346,38 +316,16 @@ mark_as_advanced(test_sources)
 copy_files_from_filelist_to_buildtree(${CMAKE_SOURCE_DIR}/cmake/installdata/common/*.txt
                                       ${CMAKE_SOURCE_DIR}/cmake/installdata/${CORE_SYSTEM_NAME}/*.txt)
 
-if(NOT ${CORE_SYSTEM_NAME} MATCHES "windows")
-  file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/system/players/VideoPlayer)
-endif()
-
+file(MAKE_DIRECTORY ${CMAKE_BINARY_DIR}/system/players/VideoPlayer)
 set(LIBCEC_SONAME "${CEC_SONAME}")
-if(NOT CORE_SYSTEM_NAME STREQUAL windows AND NOT CORE_SYSTEM_NAME STREQUAL android AND NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
-  configure_file(${CMAKE_SOURCE_DIR}/xbmc/DllPaths_generated.h.in
-                 ${CORE_BUILD_DIR}/DllPaths_generated.h @ONLY)
-elseif(CORE_SYSTEM_NAME STREQUAL android)
-  configure_file(${CMAKE_SOURCE_DIR}/xbmc/DllPaths_generated_android.h.in
-                 ${CORE_BUILD_DIR}/DllPaths_generated_android.h @ONLY)
-endif()
+configure_file(${CMAKE_SOURCE_DIR}/xbmc/DllPaths_generated.h.in
+               ${CORE_BUILD_DIR}/DllPaths_generated.h @ONLY)
 
 get_property(INTERNAL_DEPS GLOBAL PROPERTY INTERNAL_DEPS_PROP)
 set(GLOBAL_TARGET_DEPS ${INTERNAL_DEPS} ${PLATFORM_GLOBAL_TARGET_DEPS})
 
 # main library (used for main binary and tests)
-if(CORE_SYSTEM_NAME STREQUAL "darwin_embedded")
-  # $<TARGET_OBJECTS:> as at 3.26.4 provides incorrect paths for ios/tvos platforms
-  # Even if XCODE_EMIT_EFFECTIVE_PLATFORM_NAME global property is used, the xcode project
-  # still sets int dir paths to $(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME) and the generator
-  # expression only provides a path using $(CONFIGURATION)
-  add_library(compileinfo_obj OBJECT IMPORTED)
-  set_property(TARGET compileinfo_obj PROPERTY IMPORTED_OBJECTS
-    "${CMAKE_BINARY_DIR}/${CORE_BUILD_DIR}/compileinfo.build/$(CONFIGURATION)$(EFFECTIVE_PLATFORM_NAME)/$(OBJECT_FILE_DIR_normal:base)/$(CURRENT_ARCH)/CompileInfo.o"
-  )
-  add_library(lib${APP_NAME_LC} STATIC)
-  add_dependencies(lib${APP_NAME_LC} compileinfo)
-  target_link_libraries(lib${APP_NAME_LC} PUBLIC compileinfo_obj)
-else()
-  add_library(lib${APP_NAME_LC} STATIC $<TARGET_OBJECTS:compileinfo>)
-endif()
+add_library(lib${APP_NAME_LC} STATIC $<TARGET_OBJECTS:compileinfo>)
 add_dependencies(lib${APP_NAME_LC} ${GLOBAL_TARGET_DEPS})
 set_target_properties(lib${APP_NAME_LC} PROPERTIES PREFIX "")
 
@@ -398,37 +346,17 @@ core_add_optional_subdirs_from_filelist(${CMAKE_SOURCE_DIR}/cmake/treedata/optio
 target_link_libraries(lib${APP_NAME_LC} PUBLIC ${core_DEPENDS} ${SYSTEM_LDFLAGS} ${DEPLIBS} ${CMAKE_DL_LIBS} ${GLOBAL_TARGET_DEPS})
 set_target_properties(lib${APP_NAME_LC} PROPERTIES PROJECT_LABEL "xbmc")
 source_group_by_folder(lib${APP_NAME_LC} RELATIVE ${CMAKE_SOURCE_DIR}/xbmc)
-if(WIN32)
-  add_precompiled_header(lib${APP_NAME_LC} pch.h ${CMAKE_SOURCE_DIR}/xbmc/platform/win32/pch.cpp)
-  set_language_cxx(lib${APP_NAME_LC})
-endif()
 
 # main binary
-if(NOT CORE_SYSTEM_NAME STREQUAL android)
-  if(CORE_SYSTEM_NAME STREQUAL windowsstore)
-    winstore_add_target_properties(${APP_NAME_LC})
-  endif()
-  add_executable(${APP_NAME_LC} ${CORE_MAIN_SOURCE} "${RESOURCES}" ${OTHER_FILES})
-  set_target_properties(${APP_NAME_LC} PROPERTIES ENABLE_EXPORTS ON)
-else()
-  set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--no-undefined")
-  add_library(${APP_NAME_LC} SHARED ${CORE_MAIN_SOURCE} "${RESOURCES}" ${OTHER_FILES})
-
-  # Statically resolve global references to shared library (ie. ffmpeg) definitions.
-  # Related to https://stackoverflow.com/questions/46307266/including-objects-to-a-shared-library-from-a-c-archive-a
-  set_target_properties(${APP_NAME_LC} PROPERTIES LINK_FLAGS "-Wl,-Bsymbolic")
-endif()
+add_executable(${APP_NAME_LC} ${CORE_MAIN_SOURCE} ${OTHER_FILES})
+set_target_properties(${APP_NAME_LC} PROPERTIES ENABLE_EXPORTS ON SUFFIX ${APP_BINARY_SUFFIX})
 add_dependencies(${APP_NAME_LC} ${APP_NAME_LC}-libraries)
 
 whole_archive(_MAIN_LIBRARIES ${FSTRCMP_LIBRARY} ${core_DEPENDS})
 target_link_libraries(${APP_NAME_LC} ${_MAIN_LIBRARIES} lib${APP_NAME_LC} ${DEPLIBS})
 unset(_MAIN_LIBRARIES)
 
-if(${CORE_SYSTEM_NAME} MATCHES "windows")
-  set(_bundle_dir $<TARGET_FILE_DIR:${APP_NAME_LC}>)
-else()
-  set(_bundle_dir ${CMAKE_BINARY_DIR})
-endif()
+set(_bundle_dir ${CMAKE_BINARY_DIR})
 
 # One fixed appliance interface. Pack its textures once.
 copy_skin_to_buildtree(${CMAKE_SOURCE_DIR}/media/ui)
@@ -462,34 +390,9 @@ add_custom_target(generate-packaging ALL
 # We may need to export shared libraries and data
 add_dependencies(export-files ${GLOBAL_TARGET_DEPS})
 
-# Add to lib${APP_NAME_LC} solely for Win UWP. msix building doesnt seem to pick up the
-# generated buildtree if we do it later. Other platforms dont care when this happens.
 add_dependencies(lib${APP_NAME_LC} generate-packaging)
 
 set_target_properties(generate-packaging PROPERTIES FOLDER "Build Utilities")
-
-if(WIN32)
-  set_target_properties(${APP_NAME_LC} PROPERTIES WIN32_EXECUTABLE ON)
-  set_property(DIRECTORY PROPERTY VS_STARTUP_PROJECT ${APP_NAME_LC})
-  if(NOT CORE_SYSTEM_NAME STREQUAL windowsstore)
-    target_sources(${APP_NAME_LC} PRIVATE ${CMAKE_SOURCE_DIR}/xbmc/platform/win32/app.manifest)
-  else()
-    set_target_properties(${APP_NAME_LC} PROPERTIES VS_USER_PROPS ${VCPROJECT_PROPS_FILE}
-                          VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION ${VS_MINIMUM_SDK_VERSION})
-  endif()
-elseif(CORE_SYSTEM_NAME STREQUAL android)
-  # Nothing
-elseif(CORE_SYSTEM_NAME STREQUAL darwin_embedded OR CORE_SYSTEM_NAME STREQUAL osx)
-  # Build all apple app target as bundled and dont sign.
-  # We do all signing post build of the app target manually
-  set_target_properties(${APP_NAME_LC} PROPERTIES OUTPUT_NAME ${APP_NAME}
-                                                  MACOSX_BUNDLE YES
-                                                  MACOSX_BUNDLE_INFO_PLIST ${PLATFORM_BUNDLE_INFO_PLIST}
-                                                  XCODE_ATTRIBUTE_CODE_SIGNING_REQUIRED "NO"
-                                                  XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY "")
-else()
-  set_target_properties(${APP_NAME_LC} PROPERTIES SUFFIX ${APP_BINARY_SUFFIX})
-endif()
 
 # testing
 if(HOST_CAN_EXECUTE_TARGET AND ENABLE_TESTING)
@@ -539,16 +442,6 @@ if(HOST_CAN_EXECUTE_TARGET AND ENABLE_TESTING)
       message(FATAL_ERROR "Code coverage not (yet) implemented for platform ${CORE_SYSTEM_NAME}")
     endif()
   endif()
-endif()
-
-# Documentation
-find_package(Doxygen)
-if(DOXYGEN_FOUND)
-  add_custom_target(doc
-                    COMMAND ${DOXYGEN_EXECUTABLE} ${CMAKE_SOURCE_DIR}/docs/doxygen/Doxyfile.doxy
-                    COMMAND ${CMAKE_COMMAND} -E echo "Documentation built to: file://${CMAKE_SOURCE_DIR}/docs/html/index.html"
-                    WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/docs/doxygen
-                    COMMENT "Generating Doxygen documentation" VERBATIM)
 endif()
 
 # link wrapper
@@ -606,8 +499,5 @@ if(VERBOSE)
   message(STATUS "#---------------------------------------------#")
   message(STATUS "GIT_REV: ${APP_SCMID}")
   message(STATUS "Build date: ${APP_BUILD_DATE}")
-  message(STATUS "#---------------------------------------------#")
-  message(STATUS "CPACK_GENERATOR       : ${CPACK_GENERATOR}")
-  message(STATUS "CPACK_SOURCE_GENERATOR: ${CPACK_SOURCE_GENERATOR}")
   message(STATUS "#---------------------------------------------#")
 endif()

@@ -25,7 +25,6 @@
 #include "settings/SettingsComponent.h"
 #include "settings/lib/Setting.h"
 #include "settings/lib/SettingsManager.h"
-#include "utils/RssManager.h"
 #include "utils/SystemInfo.h"
 #include "utils/Variant.h"
 #include "utils/log.h"
@@ -46,10 +45,6 @@
 #ifdef HAS_ZEROCONF
 #include "network/Zeroconf.h"
 #endif // HAS_ZEROCONF
-
-#ifdef HAS_UPNP
-#include "network/upnp/UPnP.h"
-#endif // HAS_UPNP
 
 #ifdef HAS_WEB_SERVER
 #include "network/WebServer.h"
@@ -74,9 +69,6 @@
 using namespace KODI::MESSAGING;
 using namespace JSONRPC;
 using namespace EVENTSERVER;
-#ifdef HAS_UPNP
-using namespace UPNP;
-#endif // HAS_UPNP
 
 using KODI::MESSAGING::HELPERS::DialogResponse;
 
@@ -108,10 +100,6 @@ CNetworkServices::CNetworkServices()
       CSettings::SETTING_SERVICES_AIRPLAYVIDEOSUPPORT,
       CSettings::SETTING_SERVICES_USEAIRPLAYPASSWORD,
       CSettings::SETTING_SERVICES_AIRPLAYPASSWORD,
-      CSettings::SETTING_SERVICES_UPNP,
-      CSettings::SETTING_SERVICES_UPNPSERVER,
-      CSettings::SETTING_SERVICES_UPNPRENDERER,
-      CSettings::SETTING_SERVICES_UPNPCONTROLLER,
       CSettings::SETTING_SERVICES_ESENABLED,
       CSettings::SETTING_SERVICES_ESPORT,
       CSettings::SETTING_SERVICES_ESALLINTERFACES,
@@ -326,57 +314,6 @@ bool CNetworkServices::OnSettingChanging(const std::shared_ptr<const CSetting>& 
   else
 #endif //HAS_AIRPLAY
 
-#ifdef HAS_UPNP
-  if (settingId == CSettings::SETTING_SERVICES_UPNP)
-  {
-    if (std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
-    {
-      StartUPnPClient();
-      StartUPnPController();
-      StartUPnPServer();
-      StartUPnPRenderer();
-    }
-    else
-    {
-      StopUPnPRenderer();
-      StopUPnPServer();
-      StopUPnPController();
-      StopUPnPClient();
-    }
-  }
-  else if (settingId == CSettings::SETTING_SERVICES_UPNPSERVER)
-  {
-    if (std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
-    {
-      if (!StartUPnPServer())
-        return false;
-
-      // always stop and restart the client and controller if necessary
-      StopUPnPClient();
-      StopUPnPController();
-      StartUPnPClient();
-      StartUPnPController();
-    }
-    else
-      return StopUPnPServer();
-  }
-  else if (settingId == CSettings::SETTING_SERVICES_UPNPRENDERER)
-  {
-    if (std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
-      return StartUPnPRenderer();
-    else
-      return StopUPnPRenderer();
-  }
-  else if (settingId == CSettings::SETTING_SERVICES_UPNPCONTROLLER)
-  {
-    // always stop and restart
-    StopUPnPController();
-    if (std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
-      return StartUPnPController();
-  }
-  else
-#endif // HAS_UPNP
-
   if (settingId == CSettings::SETTING_SERVICES_ESENABLED)
   {
     if (std::static_pointer_cast<const CSettingBool>(setting)->GetValue())
@@ -533,8 +470,6 @@ bool CNetworkServices::OnSettingUpdate(const std::shared_ptr<CSetting>& setting,
 void CNetworkServices::Start()
 {
   StartZeroconf();
-  if (m_settings->GetBool(CSettings::SETTING_SERVICES_UPNP))
-    StartUPnP();
   if (m_settings->GetBool(CSettings::SETTING_SERVICES_ESENABLED) && !StartEventServer())
     CGUIDialogKaiToast::QueueNotification(CGUIDialogKaiToast::Warning, g_localizeStrings.Get(33102), g_localizeStrings.Get(33100));
 
@@ -573,7 +508,6 @@ void CNetworkServices::Start()
   CheckAirTunesServer();
 #endif
   StartAirPlayServer();
-  StartRss();
   StartWSDiscovery();
 }
 
@@ -581,10 +515,8 @@ void CNetworkServices::Stop(bool bWait)
 {
   if (bWait)
   {
-    StopUPnP(bWait);
     StopZeroconf();
     StopWebserver();
-    StopRss();
   }
 
   StopEventServer(bWait, false);
@@ -595,68 +527,6 @@ void CNetworkServices::Stop(bool bWait)
   CAirTunesServer::StopServer(bWait);
 #endif
   StopWSDiscovery();
-}
-
-bool CNetworkServices::StartServer(enum ESERVERS server, bool start)
-{
-  auto settingsComponent = CServiceBroker::GetSettingsComponent();
-  if (!settingsComponent)
-    return false;
-
-  auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
-  if (!settings)
-    return false;
-
-  bool ret = false;
-  switch (server)
-  {
-    case ES_WEBSERVER:
-      // the callback will take care of starting/stopping webserver
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_WEBSERVER, start);
-      break;
-
-    case ES_AIRPLAYSERVER:
-      // the callback will take care of starting/stopping airplay
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_AIRPLAY, start);
-      break;
-
-    case ES_JSONRPCSERVER:
-      // the callback will take care of starting/stopping jsonrpc server
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_ESENABLED, start);
-      break;
-
-    case ES_UPNPSERVER:
-      // the callback will take care of starting/stopping upnp server
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_UPNPSERVER, start);
-      break;
-
-    case ES_UPNPRENDERER:
-      // the callback will take care of starting/stopping upnp renderer
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_UPNPRENDERER, start);
-      break;
-
-    case ES_EVENTSERVER:
-      // the callback will take care of starting/stopping event server
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_ESENABLED, start);
-      break;
-
-    case ES_ZEROCONF:
-      // the callback will take care of starting/stopping zeroconf
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_ZEROCONF, start);
-      break;
-
-    case ES_WSDISCOVERY:
-      // the callback will take care of starting/stopping WS-Discovery
-      ret = settings->SetBool(CSettings::SETTING_SERVICES_WSDISCOVERY, start);
-      break;
-
-    default:
-      ret = false;
-      break;
-  }
-  settings->Save();
-
-  return ret;
 }
 
 bool CNetworkServices::StartWebserver()
@@ -975,210 +845,6 @@ bool CNetworkServices::RefreshEventServer()
     return false;
 
   CEventServer::GetInstance()->RefreshSettings();
-  return true;
-}
-
-bool CNetworkServices::StartUPnP()
-{
-  bool ret = false;
-#ifdef HAS_UPNP
-  ret |= StartUPnPClient();
-  if (m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPSERVER))
-  {
-   ret |= StartUPnPServer();
-  }
-
-  if (m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPCONTROLLER))
-  {
-    ret |= StartUPnPController();
-  }
-
-  if (m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPRENDERER))
-  {
-    ret |= StartUPnPRenderer();
-  }
-#endif // HAS_UPNP
-  return ret;
-}
-
-bool CNetworkServices::StopUPnP(bool bWait)
-{
-#ifdef HAS_UPNP
-  if (!CUPnP::IsInstantiated())
-    return true;
-
-  CLog::Log(LOGINFO, "stopping upnp");
-  CUPnP::ReleaseInstance(bWait);
-
-  return true;
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StartUPnPClient()
-{
-#ifdef HAS_UPNP
-  if (!m_settings->GetBool(CSettings::SETTING_SERVICES_UPNP))
-    return false;
-
-  CLog::Log(LOGINFO, "starting upnp client");
-  CUPnP::GetInstance()->StartClient();
-  return IsUPnPClientRunning();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::IsUPnPClientRunning()
-{
-#ifdef HAS_UPNP
-  return CUPnP::GetInstance()->IsClientStarted();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StopUPnPClient()
-{
-#ifdef HAS_UPNP
-  if (!IsUPnPClientRunning())
-    return true;
-
-  CLog::Log(LOGINFO, "stopping upnp client");
-  CUPnP::GetInstance()->StopClient();
-
-  return true;
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StartUPnPController()
-{
-#ifdef HAS_UPNP
-  if (!m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPCONTROLLER) ||
-      !m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPSERVER) ||
-      !m_settings->GetBool(CSettings::SETTING_SERVICES_UPNP))
-    return false;
-
-  CLog::Log(LOGINFO, "starting upnp controller");
-  CUPnP::GetInstance()->StartController();
-  return IsUPnPControllerRunning();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::IsUPnPControllerRunning()
-{
-#ifdef HAS_UPNP
-  return CUPnP::GetInstance()->IsControllerStarted();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StopUPnPController()
-{
-#ifdef HAS_UPNP
-  if (!IsUPnPControllerRunning())
-    return true;
-
-  CLog::Log(LOGINFO, "stopping upnp controller");
-  CUPnP::GetInstance()->StopController();
-
-  return true;
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StartUPnPRenderer()
-{
-#ifdef HAS_UPNP
-  if (!m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPRENDERER) ||
-      !m_settings->GetBool(CSettings::SETTING_SERVICES_UPNP))
-    return false;
-
-  CLog::Log(LOGINFO, "starting upnp renderer");
-  return CUPnP::GetInstance()->StartRenderer();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::IsUPnPRendererRunning()
-{
-#ifdef HAS_UPNP
-  return CUPnP::GetInstance()->IsInstantiated();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StopUPnPRenderer()
-{
-#ifdef HAS_UPNP
-  if (!IsUPnPRendererRunning())
-    return true;
-
-  CLog::Log(LOGINFO, "stopping upnp renderer");
-  CUPnP::GetInstance()->StopRenderer();
-
-  return true;
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StartUPnPServer()
-{
-#ifdef HAS_UPNP
-  if (!m_settings->GetBool(CSettings::SETTING_SERVICES_UPNPSERVER) ||
-      !m_settings->GetBool(CSettings::SETTING_SERVICES_UPNP))
-    return false;
-
-  CLog::Log(LOGINFO, "starting upnp server");
-  return CUPnP::GetInstance()->StartServer();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::IsUPnPServerRunning()
-{
-#ifdef HAS_UPNP
-  return CUPnP::GetInstance()->IsInstantiated();
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StopUPnPServer()
-{
-#ifdef HAS_UPNP
-  if (!IsUPnPServerRunning())
-    return true;
-
-  StopUPnPController();
-
-  CLog::Log(LOGINFO, "stopping upnp server");
-  CUPnP::GetInstance()->StopServer();
-
-  return true;
-#endif // HAS_UPNP
-  return false;
-}
-
-bool CNetworkServices::StartRss()
-{
-  if (IsRssRunning())
-    return true;
-
-  CRssManager::GetInstance().Start();
-  return true;
-}
-
-bool CNetworkServices::IsRssRunning()
-{
-  return CRssManager::GetInstance().IsActive();
-}
-
-bool CNetworkServices::StopRss()
-{
-  if (!IsRssRunning())
-    return true;
-
-  CRssManager::GetInstance().Stop();
   return true;
 }
 

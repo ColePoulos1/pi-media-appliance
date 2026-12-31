@@ -56,7 +56,3 @@ if(MICROHTTPD_FOUND)
 endif()
 
 core_add_library(network)
-
-if(ENABLE_STATIC_LIBS AND ENABLE_UPNP)
-  target_link_libraries(${CORE_LIBRARY} PRIVATE upnp)
-endif()

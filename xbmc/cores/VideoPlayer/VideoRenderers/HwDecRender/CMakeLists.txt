@@ -1,10 +1,3 @@
-if(CORE_SYSTEM_NAME STREQUAL windows OR CORE_SYSTEM_NAME STREQUAL windowsstore)
-  list(APPEND SOURCES DXVAHD.cpp)
-  list(APPEND SOURCES DXVAEnumeratorHD.cpp)
-  list(APPEND HEADERS DXVAHD.h)
-  list(APPEND HEADERS DXVAEnumeratorHD.h)
-endif()
-
 if(VAAPI_FOUND)
   if(TARGET OpenGL::GL)
     list(APPEND SOURCES RendererVAAPIGL.cpp)
@@ -27,28 +20,7 @@ if(TARGET VDPAU::VDPAU)
                       VdpauGL.h)
 endif()
 
-if(CORE_SYSTEM_NAME STREQUAL osx)
-  if(TARGET OpenGL::GL)
-    list(APPEND SOURCES RendererVTBGL.cpp)
-    list(APPEND HEADERS RendererVTBGL.h)
-  endif()
-endif()
-
-if(CORE_SYSTEM_NAME STREQUAL darwin_embedded)
-  if(TARGET OpenGL::GLES)
-    list(APPEND SOURCES RendererVTBGLES.cpp)
-    list(APPEND HEADERS RendererVTBGLES.h)
-  endif()
-endif()
-
-if(CORE_SYSTEM_NAME STREQUAL android)
-  list(APPEND SOURCES RendererMediaCodec.cpp
-                      RendererMediaCodecSurface.cpp)
-  list(APPEND HEADERS RendererMediaCodec.h
-                      RendererMediaCodecSurface.h)
-endif()
-
-if("gbm" IN_LIST CORE_PLATFORM_NAME_LC OR "wayland" IN_LIST CORE_PLATFORM_NAME_LC)
+if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
   if("gbm" IN_LIST CORE_PLATFORM_NAME_LC)
     list(APPEND SOURCES RendererDRMPRIME.cpp
                         VideoLayerBridgeDRMPRIME.cpp)
@@ -62,11 +34,6 @@ if("gbm" IN_LIST CORE_PLATFORM_NAME_LC OR "wayland" IN_LIST CORE_PLATFORM_NAME_L
     list(APPEND HEADERS RendererDRMPRIMEGLES.h
                         DRMPRIMEEGL.h)
   endif()
-endif()
-
-if("webos" IN_LIST CORE_PLATFORM_NAME_LC)
-  list(APPEND SOURCES RendererStarfish.cpp)
-  list(APPEND HEADERS RendererStarfish.h)
 endif()
 
 # we might want to build on linux systems

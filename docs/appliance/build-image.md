@@ -21,7 +21,7 @@ Setup and Settings use the [native network dialog](../../xbmc/windows/ApplianceN
 
 The image ships one fixed interface, English text, UI sounds, input layouts and local NFO support under `/usr/share/kodi/media`. It omits the LibreELEC Settings service, Kodi add-ons, add-on SDK and Python runtime. The Linux builder still uses Python for host tools, including Samba configuration, XML merging and image verification. BusyBox `seedrng` maintains a persistent seed at startup and shutdown. The native `kodi-send` accepts a single local action for LIRC and SSH tests. The separate Pi EEPROM updater and its firmware payloads are omitted. The boot files and wireless firmware still come from LibreELEC.
 
-The recipe also omits the stock web interface, DVB tuner firmware, VPN tools and speech synthesis. It disables Kodi's optical drive, Blu-ray, UPnP, AirPlay video and MySQL options. AirPlay audio uses AirTunes and libshairplay with Avahi discovery. The receiver drains timing datagrams so queued timing traffic cannot block the audio socket. The default receiver accepts audio without a password on the LAN. Only `--test-ssh` builds include GDB for crash backtraces.
+The recipe also omits the stock web interface, DVB tuner firmware, VPN tools and speech synthesis. The fork omits UPnP. The recipe disables optical drive, Blu-ray, AirPlay video and MySQL support. AirPlay audio uses AirTunes and libshairplay with Avahi discovery. The receiver drains timing datagrams so queued timing traffic cannot block the audio socket. The default receiver accepts audio without a password on the LAN. Only `--test-ssh` builds include GDB for crash backtraces.
 
 The Pi 3 uses the RPi project’s 1080p default. The Pi 5 overlay sets Kodi’s `videoscreen.limitguisize` default to `0` (Match Display). The image verifier checks the merged `system/settings/appliance.xml` in SYSTEM. Settings → GUI Resolution → Limit to 1080p saves an explicit `3`. Confirming a change restarts Coldi so the GBM backend enumerates the display modes again. Check the `GUI format` line in the Kodi log for the rendered interface size and HDMI mode.
 
@@ -69,7 +69,7 @@ Check `LibreELEC/archive-history.log` for results and the numbered log listed in
 
 In the December field build, the bundled `unsquashfs` 4.5 failed to read Zstandard SYSTEM. The recipe now builds `unsquashfs` 4.6.1 alongside LibreELEC’s host `mksquashfs`. The worker uses that reader for verification.
 
-Boot the verified image on the named Pi and record the field retest in the handoff. The package verifier cannot exercise Wi-Fi, CEC, TorBox phone approval or physical reboot and power off. [Current hardware acceptance](handoff.md#pi-5-field-test-and-next-acceptance-run)
+Boot the verified image on the named Pi and record the field retest in the handoff. The package verifier cannot exercise Wi-Fi, CEC, TorBox phone approval or physical reboot and power off. [Current hardware acceptance](handoff.md#hardware-acceptance)
 
 ## 32-bit checks
 

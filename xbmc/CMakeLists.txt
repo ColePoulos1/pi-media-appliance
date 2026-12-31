@@ -40,7 +40,6 @@ set(HEADERS AutoSwitch.h
             DatabaseManager.h
             DbUrl.h
             DllPaths.h
-            DllPaths_win32.h
             DynamicDll.h
             FileItem.h
             FileItemListModification.h
@@ -80,7 +79,3 @@ if(ENABLE_OPTICAL)
 endif()
 
 core_add_library(xbmc)
-
-if(CORE_SYSTEM_NAME STREQUAL windowsstore)
-  set_target_properties(${CORE_LIBRARY} PROPERTIES STATIC_LIBRARY_FLAGS "/ignore:4264")
-endif()

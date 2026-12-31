@@ -24,7 +24,6 @@
 #include "log.h"
 #include "music/MusicDatabase.h"
 #include "music/tags/MusicInfoTag.h"
-#include "network/upnp/UPnP.h"
 #include "utils/Variant.h"
 #include "video/Bookmark.h"
 #include "video/VideoDatabase.h"
@@ -49,14 +48,6 @@ void CSaveFileState::DoWork(CFileItem& item,
 
   if (!progressTrackingFile.empty())
   {
-#ifdef HAS_UPNP
-    // checks if UPnP server of this file is available and supports updating
-    if (URIUtils::IsUPnP(progressTrackingFile)
-        && UPNP::CUPnP::SaveFileState(item, bookmark, updatePlayCount))
-    {
-      return;
-    }
-#endif
     if (item.IsVideo())
     {
       std::string redactPath = CURL::GetRedacted(progressTrackingFile);
@@ -136,8 +127,7 @@ void CSaveFileState::DoWork(CFileItem& item,
             if (item.HasVideoInfoTag())
               item.GetVideoInfoTag()->SetResumePoint(bookmark);
 
-            // UPnP announce resume point changes to clients
-            // however not if playcount is modified as that already announces
+            // A play count update already announces the change.
             if (item.HasVideoInfoTag() && !updatePlayCount)
             {
               CVariant data;
@@ -210,8 +200,6 @@ void CSaveFileState::DoWork(CFileItem& item,
           musicdatabase.IncrementPlayCount(item);
           musicdatabase.Close();
 
-          // UPnP announce resume point changes to clients
-          // however not if playcount is modified as that already announces
           if (item.IsMusicDb())
           {
             CVariant data;
