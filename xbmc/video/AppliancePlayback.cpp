@@ -282,13 +282,16 @@ CVariant GetJson(const std::string& url,
 std::string Words(std::string value)
 {
   StringUtils::ToLower(value);
-  for (char& ch : value)
+  size_t length = 0;
+  for (char ch : value)
   {
     if (ch == '.' || ch == '_' || ch == '-')
       ch = ' ';
+    if (ch == ' ' && length && value[length - 1] == ' ')
+      continue;
+    value[length++] = ch;
   }
-  static const std::regex spaces(" +");
-  value = std::regex_replace(value, spaces, " ");
+  value.resize(length);
   StringUtils::Trim(value);
   return value;
 }
@@ -809,8 +812,11 @@ std::optional<OrderedFile> Evaluate(FileCandidate file,
     }
   }
 
-  const std::set<ResolverRoute> routes(file.routes.begin(), file.routes.end());
-  file.routes.assign(routes.begin(), routes.end());
+  if (file.routes.size() > 1)
+  {
+    const std::set<ResolverRoute> routes(file.routes.begin(), file.routes.end());
+    file.routes.assign(routes.begin(), routes.end());
+  }
   for (const auto& route : file.routes)
     result.sort[4] =
         std::max(result.sort[4], SortPreference(preferences.providerOrder, route.provider));
@@ -948,19 +954,22 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
       skipped.insert(std::move(identity));
   }
 
-  std::map<FileIdentity, size_t> positions;
-  std::vector<FileCandidate> merged;
+  // Merge into the first report in the owned input. Keep its address in encounter
+  // order so equally ranked local copies still retain their original priority.
+  std::map<FileIdentity, FileCandidate*> first;
+  std::vector<FileCandidate*> merged;
+  merged.reserve(candidates.size());
   for (auto& candidate : candidates)
   {
     if (!NormalizeIdentity(candidate.identity) || skipped.count(candidate.identity))
       continue;
-    const auto [position, inserted] = positions.try_emplace(candidate.identity, merged.size());
+    const auto [position, inserted] = first.try_emplace(candidate.identity, &candidate);
     if (inserted)
     {
-      merged.push_back(std::move(candidate));
+      merged.push_back(&candidate);
       continue;
     }
-    auto& file = merged[position->second];
+    auto& file = *position->second;
     if (file.torrentName.empty())
       file.torrentName = std::move(candidate.torrentName);
     file.routes.insert(file.routes.end(), std::make_move_iterator(candidate.routes.begin()),
@@ -970,9 +979,10 @@ std::vector<RankedFile> RankFiles(std::vector<FileCandidate> candidates,
   }
 
   std::vector<OrderedFile> ordered;
-  for (auto& file : merged)
+  ordered.reserve(merged.size());
+  for (auto* file : merged)
   {
-    if (auto eligible = Evaluate(std::move(file), title, preferences, device))
+    if (auto eligible = Evaluate(std::move(*file), title, preferences, device))
       ordered.push_back(std::move(*eligible));
   }
   std::stable_sort(ordered.begin(), ordered.end(),

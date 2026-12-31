@@ -1048,6 +1048,8 @@ TEST(TestAppliancePlayback, ConfirmsMembersWithDirectoryEvidenceAndReleasePunctu
     {"id":1,"name":"Pilot.Return.2026-GROUP.mkv"}
   ])", files));
   EXPECT_EQ(SelectFile(files, movie)["id"].asInteger(-1), 1);
+  files[1]["name"] = "  Pilot.._ -Return---2026..._[1080p].mkv";
+  EXPECT_EQ(SelectFile(files, movie)["id"].asInteger(-1), 1);
 }
 
 TEST(TestAppliancePlayback, LocalCatalogQueryRemovesReleaseGroupsButPreservesTitleAndYear)
