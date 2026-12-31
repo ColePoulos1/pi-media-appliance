@@ -83,6 +83,8 @@ namespace
 {
 constexpr int USE_LOCAL_MEDIA = 10;
 constexpr int SEARCH = 11;
+constexpr int HOME_LOGO = 47;
+constexpr int SEARCH_ICON = 52;
 constexpr int FAVORITES = 12;
 constexpr int CONTINUE_WATCHING = 13;
 constexpr int APPLIANCE_SETTINGS = 14;
@@ -549,8 +551,7 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   };
   auto homeDimensions = dimensions(shelf);
   homeDimensions.insert({{"@content", content}, {"@shelfHeight", shelfHeight},
-                         {"@sort", content - 502}, {"@search", content - 322},
-                         {"@searchIcon", content - 292}, {"@settings", content - 80},
+                         {"@sort", content - 502}, {"@settings", content - 80},
                          {"@scrollbar", content + 46}, {"@actions", content - 290},
                          {"@playerTop", GetCoordsRes().iHeight - 56},
                          {"@importTop", GetCoordsRes().iHeight - 86},
@@ -948,6 +949,19 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceExpandedShelf", m_titleView != 0 && m_titleView != SEARCH);
   SetProperty("ApplianceBrowsingShow", browsing);
   SetProperty("AppliancePagedCatalog", !browsing && (m_titleView == SEARCH || FindFeed(m_titleView)));
+  auto* logo = GetControl(HOME_LOGO);
+  auto* settings = GetControl(APPLIANCE_SETTINGS);
+  auto* searchButton = GetControl(SEARCH);
+  auto* icon = GetControl(SEARCH_ICON);
+  if (logo && settings && searchButton && icon)
+  {
+    constexpr float gap = 24.f;
+    const float right = settings->GetXPosition() - gap;
+    const float left = home ? logo->GetXPosition() + logo->GetWidth() + gap : right - 218.f;
+    searchButton->SetPosition(left, searchButton->GetYPosition());
+    searchButton->SetWidth(right - left);
+    icon->SetPosition(left + 30.f, icon->GetYPosition());
+  }
   if (auto* panel = GetControl(TITLE_LIST))
   {
     panel->SetPosition(browsing ? 0 : m_gridInset, panel->GetYPosition());
