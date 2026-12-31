@@ -46,6 +46,13 @@ void Require(bool ok)
     throw std::runtime_error("Update check failed");
 }
 
+// Dialog messages must not include raw network or filesystem errors.
+class UpdateFailure : public std::runtime_error
+{
+public:
+  using std::runtime_error::runtime_error;
+};
+
 std::string Read(const fs::path& path)
 {
   std::ifstream file(path);
@@ -195,6 +202,33 @@ struct Transfer
   }
 };
 
+void CheckResponse(CURLcode result, long status, long expected)
+{
+  if (result == CURLE_OK && status == expected)
+    return;
+  if (status == 401 || status == 403)
+    throw UpdateFailure("Access denied. Check enrollment or the release window.");
+  if (status != 0 && status != expected)
+    throw UpdateFailure("Unexpected server response (HTTP " + std::to_string(status) + ").");
+  switch (result)
+  {
+    case CURLE_COULDNT_RESOLVE_HOST:
+    case CURLE_COULDNT_RESOLVE_PROXY:
+      throw UpdateFailure("Could not resolve the update server. Check DNS.");
+    case CURLE_COULDNT_CONNECT:
+      throw UpdateFailure("Could not connect to the update server.");
+    case CURLE_OPERATION_TIMEDOUT:
+      throw UpdateFailure("The update request timed out.");
+    case CURLE_PEER_FAILED_VERIFICATION:
+      throw UpdateFailure("Server certificate check failed. Check the Pi's date and time.");
+    case CURLE_SSL_CONNECT_ERROR:
+    case CURLE_SSL_CACERT_BADFILE:
+      throw UpdateFailure("Could not establish a secure connection.");
+    default:
+      throw UpdateFailure("Could not complete the update request.");
+  }
+}
+
 std::string Request(const Device& device,
                     const std::string& path,
                     bool receipt = false,
@@ -210,9 +244,11 @@ std::string Request(const Device& device,
     transfer.remaining = archive->size - offset;
     if (!transfer.remaining)
       return {};
-    Require(fs::space(CACHE).available > transfer.remaining + archive->size + 128 * 1024 * 1024);
+    if (fs::space(CACHE).available <= transfer.remaining + archive->size + 128 * 1024 * 1024)
+      throw UpdateFailure("Not enough free space to download the update.");
     transfer.file.open(part, std::ios::binary | std::ios::app);
-    Require(transfer.file.good());
+    if (!transfer.file.good())
+      throw UpdateFailure("Could not write to update storage.");
   }
   std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> headers(
       curl_slist_append(nullptr, ("Authorization: Bearer " + device.token).c_str()), curl_slist_free_all);
@@ -244,7 +280,7 @@ std::string Request(const Device& device,
   const auto result = curl_easy_perform(handle);
   long code = 0;
   curl_easy_getinfo(handle, CURLINFO_RESPONSE_CODE, &code);
-  Require(result == CURLE_OK && code == (receipt ? 204 : offset ? 206 : 200));
+  CheckResponse(result, code, receipt ? 204 : offset ? 206 : 200);
   if (archive)
   {
     transfer.file.close();
@@ -307,47 +343,63 @@ void RememberRunning(const Release& release)
 
 Result Run(Job job, const std::string& expected)
 {
+  const char* reason = "Invalid device enrollment or installed version.";
   try
   {
     Device device;
+    reason = "Could not read or write update storage.";
     fs::create_directories(CACHE);
     const auto saved = Read(CACHE / "manifest");
+    if (job == Job::CHECK)
+      reason = "Could not request the update offer.";
     const auto manifest = job == Job::CHECK ? Request(device, "latest") : saved;
+    reason = "The update offer could not be verified for this device.";
     Require(job == Job::CHECK || manifest == expected);
     const Release release(device, manifest);
     if (job == Job::CHECK)
     {
+      reason = "Could not save the last check time.";
       Save(CACHE / "checked", std::to_string(std::time(nullptr)));
       if (Running(release, device.image))
       {
+        reason = "Could not save the installed version.";
         RememberRunning(release);
+        reason = "Could not report the installed version.";
         Request(device, release.Path() + "installed", true);
         return {"Up to date", {}};
       }
     }
-    Require(release.number > device.image.number);
+    if (release.number <= device.image.number)
+      throw UpdateFailure("The server is offering an older update.");
     if (Read(CACHE / "attempt") == release.Id())
       return {"Update failed. Manual recovery required", {}};
     if (job == Job::STAGE)
     {
+      reason = "The downloaded update failed verification.";
       Require(Read(CACHE / "verified") == release.Id() && Verified(release));
-      Require(fs::space(CACHE).available > release.size + 128 * 1024 * 1024);
+      if (fs::space(CACHE).available <= release.size + 128 * 1024 * 1024)
+        throw UpdateFailure("Not enough free space to prepare the update.");
       return {"Ready to restart", manifest};
     }
     if (job == Job::CHECK)
     {
       if (saved != manifest)
       {
+        reason = "The new offer conflicts with the cached update.";
         if (!saved.empty())
           Require(release.number > Release(device, saved).number);
+        reason = "Could not save the update offer.";
         fs::remove(CACHE / "verified");
         fs::remove(CACHE / "partial");
         Save(CACHE / "manifest", manifest);
       }
       return {"Downloading " + release.Label(), manifest};
     }
+    reason = "Could not download the update.";
     Request(device, release.Path() + "update.tar", false, &release);
+    reason = "The downloaded update failed verification.";
     Require(Verified(release));
+    reason = "Could not save update verification.";
     Save(CACHE / "verified", release.Id());
     Result ready{"Update " + release.Label() + " is ready", manifest};
     try
@@ -362,9 +414,17 @@ Result Run(Job job, const std::string& expected)
     }
     return ready;
   }
+  catch (const UpdateFailure& failure)
+  {
+    return {failure.what() + std::string(" Will retry."), {}, playing ? 5min : 1h};
+  }
+  catch (const std::filesystem::filesystem_error&)
+  {
+    return {"Could not access update storage. Will retry.", {}, playing ? 5min : 1h};
+  }
   catch (const std::exception&)
   {
-    return {"Update unavailable. Will retry", {}, playing ? 5min : 1h};
+    return {std::string(reason) + " Will retry.", {}, playing ? 5min : 1h};
   }
 }
 
@@ -557,15 +617,16 @@ bool Process(bool active, int idleSeconds, int localDate, int minuteOfDay)
       if (worker.wait_for(0s) != std::future_status::ready)
         return false;
       auto result = worker.get();
-      message = result.message;
       if (job != Job::STAGE)
         nextCheck = now + result.delay + std::chrono::seconds(std::random_device{}() % 301);
       if (result.manifest.empty())
       {
         immediate.clear();
         Restore();
+        message = result.message;
         return false;
       }
+      message = result.message;
       offer = result.manifest;
       if (job == Job::CHECK)
       {

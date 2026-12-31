@@ -65,7 +65,9 @@ int main()
   manifest = Request(device, "latest");
   Save(CACHE / "manifest", manifest);
   Save(CACHE / "partial", "bad");
-  assert(Run(Job::DOWNLOAD, manifest).delay < 24h); // Corrupt prefix must fail SHA-256.
+  const auto corrupt = Run(Job::DOWNLOAD, manifest);
+  assert(corrupt.delay < 24h); // Corrupt prefix must fail SHA-256.
+  assert(corrupt.message == "The downloaded update failed verification. Will retry.");
   assert(!fs::exists(CACHE / "partial"));
   Save(CACHE / "partial", "abc");
   assert(!CanInstall());
@@ -100,6 +102,12 @@ int main()
   Save(CONFIG, revoked);
   const auto offline = Run(Job::DOWNLOAD, manifest);
   assert(offline.manifest == manifest && offline.delay == 1h); // Rejected receipt.
+  Check();
+  assert(!Process(false, 0, today, 720));
+  worker.wait();
+  assert(!Process(false, 0, today, 720));
+  assert(CanInstall()); // Keep the verified cached offer after the check fails.
+  assert(Status().find("Access denied. Check enrollment or the release window.") != std::string::npos);
   Save(CONFIG, config);
   Restore();
   assert(CanInstall());
