@@ -1,5 +1,15 @@
 # Engineering handoff
 
+### Personalized Home and randomized schedules, 30 December 2026
+
+Revision `5199ed0039941b449e334f9961552749d1d8069d` places Recommended after Local Media and Watched last. Home combines first-page TMDb results for up to 20 distinct movie and series seeds. The profile stores discovery rows in `appliance/home.json` and private recommendation state and seven-day pages in `appliance/recommendations/`. Clearing the last eligible watch removes that directory. Successful discovery cycles run 11½–12½ hours apart and recommendation cycles 24–30 hours apart. Automatic installation uses a persistent random minute each night in the [local update window](updates.md).
+
+- **Desktop** on Ubuntu X11 passed `cmake -S /src -B /build`, `ninja -C /build -j5 kodi-test kodi-x11` and all 81 enabled [focused tests](#desktop-checks). The 100-device simulations covered both refresh intervals, startup staggering and restart persistence. The restart test exposed an immutable JSON null in an unfinished batch. Saving typed containers fixed publication after a restart. Other tests covered sampling, ranking, cache reuse, expiry, cancellation and failure recovery.
+- **Synthetic Home** at 1280×720 under Xvfb passed `--home-posters`, `--home-phase first`, `--home-phase restart`, `--catalog` and `--watch-status`. The loopback server returned HTTP 429 with a 7,200-second Retry-After for a series. The persisted deadline honored it. A movie seeded a 12-title grid, retained focus through Back and Save, played a local copy, dropped the started title and cleared the row on reset. With the fixture server stopped and the catalog deadline set to one second in the past, relaunching the same profile restored all 12 feeds and showed the cached Popular Movies row with 387 seconds left before refresh.
+- **Updater** passed both tests in `python3 -B .agents/skills/release-pi-update/scripts/test_release.py`. The local TLS fixture simulated 100 devices per target, restarts, next-night draws, manual installation and loss of idle, playback or time eligibility during staging.
+- **Next hardware check** on Pi 3B, 3B+ and Pi 5 is to measure memory, CPU and CEC responsiveness while browsing during refresh, then verify a staged update across a real local overnight window. No Pi image was built or distributed.
+
+
 ### Responsive browsing and series progress, 30 December 2026
 
 Revision `fee88a8adb9cc22949be258802dbf880d51aa2fc` sizes posters from the active Kodi skin resolution and calibrated aspect ratio. Home snaps to whole shelves until the final row. Search and paginated collections hide the scrollbar. The OSD keeps Source fixed and scrolls the value at 50 units per second. Update guidance now says installation should be quick.
@@ -108,7 +118,7 @@ cmake -S . -B "$build" -G Ninja -DCORE_PLATFORM_NAME=x11 -DAPP_RENDER_SYSTEM=gl 
   -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_FLAGS_RELEASE='-O0 -DNDEBUG' \
   -DENABLE_LTO=OFF -DENABLE_INTERNAL_FFMPEG=OFF -DENABLE_TESTING=ON
 cmake --build "$build" --target kodi-test kodi-x11 kodi-send -j5
-(cd "$build" && ./kodi-test --gtest_filter='TestAddonBuilder.*:TestFileFactory.*:TestAirTunesIdentity.*:TestAppliance*.*:TestFile.Read:TestFile.PipeBuffersOnceAndDrainsShortStreams:TestFile.SparseFileBeyond4GiB')
+(cd "$build" && ./kodi-test --gtest_filter='TestAddonBuilder.*:TestFileFactory.*:TestAirTunesIdentity.*:TestAppliance*.*:TestRecommendation*.*:TestFile.Read:TestFile.PipeBuffersOnceAndDrainsShortStreams:TestFile.SparseFileBeyond4GiB')
 ```
 
 When the fixed interface or other installed resources change, start with an empty build directory. Incremental builds can leave obsolete resources in place. To check an incremental build with the default Ubuntu install prefix, run `stage=$(mktemp -d)`, `DESTDIR="$stage" cmake --install "$build" --component kodi` and `cp "$build"/system/*.so "$stage/usr/local/share/kodi/system/"`. In the commands below set both `KODI_HOME` and `KODI_BIN_HOME` to `"$stage/usr/local/share/kodi"` and keep launching the executable from `"$build"`.
