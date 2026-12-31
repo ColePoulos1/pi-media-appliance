@@ -4,6 +4,8 @@ Coldi ships one fixed Kodi interface for [two LibreELEC targets](build-image.md#
 
 ## Verification status
 
+- Home row ordering change based on `87758ac6c530b8d2473eebeabf39f9e81bea4ed5`: parsed `media/ui/xml/Home.xml` with Python ElementTree and checked the full shelf ID sequence; passed. On-device navigation for this change remains unmeasured.
+
 - At `7266a8447f01e8853ce640122f36b39670e00f3f`, Ubuntu X11 passed 155 enabled tests using the [desktop filter](#desktop-checks) plus the URI, file, media source, keyboard, scanner, language, controller topology and add-on version suites. A clean staged install passed the default playback driver, `--video-queue` and `--home-posters` at 1280×720 under Xvfb. The private D-Bus test and 26 packaging and update tests passed.
 - The [200-candidate benchmark](#hardware-acceptance) measured a median p95 of 1.53 ms versus 1.67 ms before cleanup in five alternating desktop runs of 120 samples each at `-O0`. This measures ranking alone. Pi latency remains unmeasured.
 - The pinned image recipe applied and all 31 Kodi patches replayed. Both GBM/GLES configurations generated with the LibreELEC toolchains. GCC 13.2 cross-compiled 16 selected production files per target with `-O0 -fno-lto`. No complete image or hardware run was performed. A prior ARM32 QEMU probe at `37f259543cc61ab0813e09f15fcd3b9bb798b240` read a sparse file beyond 4 GiB. Verify the time ABI and large-file playback on Pi 3.
