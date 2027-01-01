@@ -58,20 +58,6 @@
 					<scroll>true</scroll>
 					<label>$INFO[Window.Property(ApplianceSection)]</label>
 				</control>
-				<control type="button" id="44">
-					<left>@sort</left>
-					<top>20</top>
-					<width>156</width>
-					<height>80</height>
-					<align>center</align>
-					<font>font32</font>
-					<include>ApplianceButton</include>
-					<label>$LOCALIZE[42191]</label>
-					<visible>String.IsEqual(Window.Property(ApplianceBrowseSort),true) + !Container(20).HasPrevious</visible>
-					<onleft>11</onleft>
-					<onright>noop</onright>
-					<ondown>20</ondown>
-				</control>
 				<control type="group">
 					<top>120</top>
 					<visible>String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
@@ -90,7 +76,7 @@
 						<width>@shelfWidth</width>
 						<height>@shelfHeight</height>
 						<orientation>vertical</orientation>
-						<scrolltime tween="cubic" easing="out">220</scrolltime>
+						<scrolltime tween="cubic" easing="out">270</scrolltime>
 						<onup>noop</onup>
 						<ondown>noop</ondown>
 						<include content="ApplianceShelf">
@@ -197,43 +183,41 @@
 						<onleft>11</onleft>
 						<onright>noop</onright>
 						<include content="ApplianceBrowseButton">
+							<param name="id" value="44" />
+							<param name="label" value="$LOCALIZE[42191]" />
+							<param name="icon" value="appliance/sort.png" />
+							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseSort),true)" />
+						</include>
+						<include content="ApplianceBrowseButton">
 							<param name="id" value="51" />
-							<param name="width" value="150" />
-							<param name="textwidth" value="82" />
 							<param name="label" value="$LOCALIZE[20410]" />
 							<param name="icon" value="icons/infodialogs/trailer.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceTrailer),true)" />
 						</include>
 						<include content="ApplianceBrowseButton">
 							<param name="id" value="21" />
-							<param name="width" value="236" />
-							<param name="textwidth" value="168" />
 							<param name="label" value="$LOCALIZE[16103]" />
 							<param name="icon" value="appliance/watched.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
 						</include>
 						<include content="ApplianceBrowseButton">
 							<param name="id" value="22" />
-							<param name="width" value="244" />
-							<param name="textwidth" value="176" />
 							<param name="label" value="$LOCALIZE[42180]" />
 							<param name="icon" value="appliance/reset.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
 						</include>
 						<include content="ApplianceBrowseButton">
 							<param name="id" value="42" />
-							<param name="width" value="218" />
-							<param name="textwidth" value="150" />
 							<param name="label" value="$LOCALIZE[42184]" />
 							<param name="icon" value="appliance/refresh.png" />
 							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseRefresh),true)" />
 						</include>
 						<include content="ApplianceBrowseButton">
 							<param name="id" value="50" />
-							<param name="width" value="232" />
-							<param name="textwidth" value="164" />
 							<param name="label" value="$INFO[Window.Property(ApplianceSaveShow)]" />
-							<param name="icon_x" value="5" />
+							<!-- The bookmark has a wide transparent border. -->
+							<param name="icon_x" value="-5" />
+							<param name="text_x" value="42" />
 							<param name="icon_size" value="56" />
 							<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
 							<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceSaveShow))" />
@@ -241,6 +225,7 @@
 					</control>
 					<control type="panel" id="20">
 						<pagecontrol>49</pagecontrol>
+						<scrolltime>250</scrolltime>
 						<toppreview>154</toppreview>
 						<include>AppliancePartialRow</include>
 						<preloaditems>2</preloaditems>
@@ -268,7 +253,7 @@
 						<visible>!String.IsEqual(Window.Property(AppliancePagedCatalog),true)</visible>
 						<left>@scrollbar</left>
 						<top>@scrollbarTop</top>
-						<width>6</width>
+						<width>4</width>
 						<height>@scrollbarHeight</height>
 					</control>
 				</control>

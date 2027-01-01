@@ -21,7 +21,7 @@ struct PosterLayout
 
   static PosterLayout Calculate(int width, int height, bool home)
   {
-    constexpr int MIN_HEIGHT = 240;
+    constexpr int MIN_HEIGHT = 300;
     constexpr int MIN_GAP = 10; // Includes the six-unit progress strip.
     const int header = home ? 34 : 0;
     // Reserve the next row's heading and at least one fifth of its poster.

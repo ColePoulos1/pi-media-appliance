@@ -50,8 +50,11 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
 TEST(TestAppliancePlayback, ResponsivePosterRows)
 {
   const auto home = PosterLayout::Calculate(1694, 942, true);
-  EXPECT_EQ(10, home.columns);
-  EXPECT_EQ(10, PosterLayout::Calculate(1694, 926, false).columns);
+  const auto grid = PosterLayout::Calculate(1694, 926, false);
+  EXPECT_EQ(7, home.columns);
+  EXPECT_EQ(2, 942 / home.pitchY);
+  EXPECT_EQ(7, grid.columns);
+  EXPECT_EQ(2, 926 / grid.pitchY);
 
   for (const bool shelf : {false, true})
   {
@@ -63,7 +66,7 @@ TEST(TestAppliancePlayback, ResponsivePosterRows)
         const int visible = height % layout.pitchY - layout.headerHeight;
         EXPECT_GE(5 * visible, layout.posterHeight);
         EXPECT_LT(5 * visible, 4 * layout.posterHeight);
-        EXPECT_GE(layout.posterWidth, 160);
+        EXPECT_GE(layout.posterWidth, 200);
         EXPECT_EQ(3 * layout.posterWidth, 2 * layout.posterHeight);
         EXPECT_GE(layout.pitchX - layout.posterWidth, 10);
         EXPECT_LT(layout.pitchX - layout.posterWidth, 34);

@@ -34,8 +34,10 @@
 #include "filesystem/Directory.h"
 #include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
+#include "guilib/GUIButtonControl.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIKeyboardFactory.h"
+#include "guilib/GUITextLayout.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "guilib/WindowIDs.h"
@@ -84,6 +86,7 @@ namespace
 {
 constexpr int USE_LOCAL_MEDIA = 10;
 constexpr int SEARCH = 11;
+constexpr int HOME_FEED = 58;
 constexpr int CONTINUE_WATCHING = 13;
 constexpr int APPLIANCE_SETTINGS = 14;
 constexpr int FAVORITES = 54;
@@ -91,8 +94,7 @@ constexpr int LOCAL_MEDIA = 55;
 constexpr int WATCHED = 57;
 constexpr int SECTION_TITLE = 15;
 constexpr int BROWSE_ACTIONS = 43;
-constexpr int SORT_LOCAL = 44;
-constexpr char LOCAL_SORT[] = "appliance.localsort";
+constexpr int SORT_COLLECTION = 44;
 constexpr int SAVE_SHOW = 50;
 constexpr int PLAY_TRAILER = 51;
 constexpr int MARK_WATCHED = 21;
@@ -159,8 +161,23 @@ std::vector<int> GenreIds(const CVariant& details)
 
 bool IsRailButton(int control)
 {
-  return control == SEARCH || control == FAVORITES || control == LOCAL_MEDIA ||
-         control == WATCHED || control == APPLIANCE_SETTINGS;
+  return control == SEARCH || control == HOME_FEED || control == FAVORITES ||
+         control == LOCAL_MEDIA || control == WATCHED || control == APPLIANCE_SETTINGS;
+}
+
+const char* CollectionSortSetting(int view)
+{
+  switch (view)
+  {
+    case LOCAL_MEDIA:
+      return "appliance.localsort";
+    case FAVORITES:
+      return "appliance.savedsort";
+    case WATCHED:
+      return "appliance.watchedsort";
+    default:
+      return nullptr;
+  }
 }
 
 const Feed* FindFeed(int control)
@@ -587,12 +604,11 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   const int moreLeft = homeDimensions.at("@inset") + homeDimensions.at("@listWidth");
   const int moreWidth = shelfWidth - moreLeft;
   constexpr int actionsLeft = 550;
-  const int scrollbarInset = GetCoordsRes().iHeight / 10;
+  const int scrollbarInset = GetCoordsRes().iHeight / 20;
   homeDimensions.insert({{"@shelfWidth", shelfWidth}, {"@moreLeft", moreLeft},
                          {"@moreWidth", moreWidth},
                          {"@content", content}, {"@shelfHeight", shelfHeight},
                          {"@contentLeft", contentLeft}, {"@importLeft", -contentLeft},
-                         {"@sort", content - 156},
                          {"@scrollbar", content + 46}, {"@scrollbarTop", scrollbarInset - 18},
                          {"@scrollbarHeight", GetCoordsRes().iHeight - 2 * scrollbarInset},
                          {"@actionsLeft", actionsLeft}, {"@actions", content - actionsLeft},
@@ -1071,8 +1087,19 @@ void CGUIWindowHome::PrefetchGrid(bool retry)
   RequestCatalog(CatalogRequest::More, NextPage(route, m_catalogGrid));
 }
 
+void CGUIWindowHome::UpdateActivePage()
+{
+  int page = 0;
+  if (m_settingsOpen)
+    page = APPLIANCE_SETTINGS;
+  else if (!m_catalogShow.isObject() && (!m_titleView || IsRailButton(m_titleView)))
+    page = m_titleView ? m_titleView : HOME_FEED;
+  SetProperty("ApplianceActivePage", page);
+}
+
 void CGUIWindowHome::ShowTitles()
 {
+  UpdateActivePage();
   const bool browsing = m_catalogShow.isObject();
   const bool home = m_titleView == 0 && !browsing;
   SetProperty("ApplianceAtHome", home);
@@ -1097,6 +1124,23 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceBrowseWatch", browsing && !unmatchedShow);
   SetProperty("ApplianceBrowseRefresh", browsing && !unmatchedShow && !m_catalogSeason.isObject() &&
               !KODI::APPLIANCE::IsLocalOnly());
+  // Fit each action to its current label, including the shorter Save Show state.
+  // Radio button descriptions append a selection indicator that is never drawn.
+  const auto fitAction = [this](int id)
+  {
+    if (auto* button = dynamic_cast<CGUIButtonControl*>(GetControl(id)))
+    {
+      const auto& label = button->GetLabelInfo();
+      CGUITextLayout text(label.font, false);
+      text.Update(button->CGUIButtonControl::GetDescription());
+      button->SetWidth(label.offsetX + std::ceil(text.GetTextWidth()) + 16.f);
+    }
+  };
+  if (browsing && !unmatchedShow)
+  {
+    for (int id : {PLAY_TRAILER, MARK_WATCHED, RESET_WATCHED, REFRESH_DATA, SAVE_SHOW})
+      fitAction(id);
+  }
   // Reserve room for a trailer even before its lookup completes. Season pages
   // can use the space that Refresh Data occupies on the show page.
   if (auto* heading = GetControl(SECTION_TITLE))
@@ -1120,9 +1164,13 @@ void CGUIWindowHome::ShowTitles()
   const bool showWatching = home || (!browsing && m_titleView == CONTINUE_WATCHING);
   const bool showWatched = !browsing && m_titleView == WATCHED;
   const bool localGrid = !browsing && m_titleView == LOCAL_MEDIA;
-  const auto order =
-      localGrid ? CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(LOCAL_SORT)
-                : std::string{};
+  const bool savedGrid = !browsing && m_titleView == FAVORITES;
+  const auto* sortSetting = browsing ? nullptr : CollectionSortSetting(m_titleView);
+  if (sortSetting)
+    fitAction(SORT_COLLECTION);
+  const auto order = sortSetting
+                         ? CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(sortSetting)
+                         : std::string{};
   const bool byAdded = order == "added";
   const bool byWatched = order == "watched";
   const auto folders = showWatched || search || unmatchedShow || localGrid
@@ -1152,7 +1200,7 @@ void CGUIWindowHome::ShowTitles()
       it->second = FavoriteTarget(episode);
     return it->second;
   };
-  // Local Media sorts a series by its newest local episode.
+  // A series takes the newest eligible episode date for this collection.
   const auto updateDate = [](CFileItem& card, const std::string& date)
   {
     if (date > card.GetProperty("ApplianceSortDate").asString())
@@ -1201,6 +1249,8 @@ void CGUIWindowHome::ShowTitles()
             const int id = SeriesFavoriteId(card->GetPath());
             auto& group = series[id];
             group.card = card;
+            if (showWatched && byAdded && tag->m_dateAdded.IsValid())
+              updateDate(*card, tag->m_dateAdded.GetAsDBDateTime());
             group.started |= progress.watched || inProgress;
             group.progress[tag->m_iSeason].try_emplace(tag->m_iEpisode, progress);
             if (showWatching && inProgress)
@@ -1211,7 +1261,7 @@ void CGUIWindowHome::ShowTitles()
             const auto known = m_downloadedSeasons.find(id);
             if (!needCard && known != m_downloadedSeasons.end() && known->second.count(tag->m_iSeason))
               continue;
-            if (HasDownloadedCopy(title, byAdded ? &added : nullptr))
+            if (HasDownloadedCopy(title, needCard && byAdded ? &added : nullptr))
             {
               m_downloadedSeasons[id].insert(tag->m_iSeason);
               if (!needCard)
@@ -1244,7 +1294,11 @@ void CGUIWindowHome::ShowTitles()
         const bool match = search &&
             StringUtils::FindWords(item->GetLabel().c_str(), query.c_str()) != std::string::npos;
         if ((showWatching && inProgress) || (showWatched && progress.watched))
+        {
+          if (byAdded && tag->m_dateAdded.IsValid())
+            updateDate(*item, tag->m_dateAdded.GetAsDBDateTime());
           activity.emplace_back(progress.activity, item);
+        }
         if (!match && !needLocal)
           continue;
         std::string added;
@@ -1386,7 +1440,7 @@ void CGUIWindowHome::ShowTitles()
       {
         const auto progress = GetWatchProgress(*file->GetVideoInfoTag());
         SetWatchProperties(*file, progress);
-        if (byWatched)
+        if (localGrid && byWatched)
           updateDate(*file, database.GetLastPlayed(file->GetPath()).GetAsDBDateTime());
         if (showWatched && progress.watched)
           activity.emplace_back(database.GetLastPlayed(file->GetPath()), file);
@@ -1412,10 +1466,13 @@ void CGUIWindowHome::ShowTitles()
     }
   }
 
-  if (!browsing && m_titleView == FAVORITES)
+  if (savedGrid)
   {
     CFileItemList saved;
     CServiceBroker::GetFavouritesService().GetAll(saved);
+    // Kodi appends favourites without timestamps. Visit newest first before grouping shows.
+    if (byAdded)
+      std::reverse(saved.begin(), saved.end());
     std::map<int, CFileItemPtr> savedShows;
     for (const auto& entry : saved)
     {
@@ -1437,6 +1494,8 @@ void CGUIWindowHome::ShowTitles()
         if (title.episode.empty())
         {
           auto movie = std::make_shared<CFileItem>(*found->second);
+          if (byWatched && movie->GetVideoInfoTag()->m_lastPlayed.IsValid())
+            updateDate(*movie, movie->GetVideoInfoTag()->m_lastPlayed.GetAsDBDateTime());
           movie->SetLabel(entry->GetLabel());
           movie->SetArt("thumb", entry->GetArt("thumb"));
           movie->SetProperty("ApplianceDownloaded", HasDownloadedCopy(title));
@@ -1459,6 +1518,14 @@ void CGUIWindowHome::ShowTitles()
       {
         show = std::make_shared<CFileItem>(*card);
         show->SetProperty("ApplianceCatalogType", "tv");
+        if (byWatched)
+        {
+          auto path = show->GetPath();
+          URIUtils::RemoveSlashAtEnd(path);
+          const auto progress = m_catalogProgress.find(path);
+          if (progress != m_catalogProgress.end() && progress->second.activity.IsValid())
+            updateDate(*show, progress->second.activity.GetAsDBDateTime());
+        }
         if (!episodeKey.empty())
           show->SetProperty("ApplianceContinueEpisode", episodeKey);
         grid.Add(show);
@@ -1543,7 +1610,7 @@ void CGUIWindowHome::ShowTitles()
     const int season = episodes ? m_catalogSeason["season_number"].asInteger(-1) : -1;
     m_trailer.Bind(*this, episodes && season < 0 ? nullptr : m_browseFavorite.get(), season);
   }
-  SetProperty("ApplianceBrowseSort", localGrid && !grid.IsEmpty());
+  SetProperty("ApplianceBrowseSort", sortSetting && !grid.IsEmpty());
   if (home)
   {
     BindShelf(CONTINUE_WATCHING, grid);
@@ -1556,7 +1623,8 @@ void CGUIWindowHome::ShowTitles()
       RestoreBrowseFocus();
     return;
   }
-  if (localGrid)
+  // Saved insertion order and Watched activity order are already newest first.
+  if (sortSetting && !(savedGrid && byAdded) && !(showWatched && byWatched))
   {
     grid.Sort(SortByLabel, SortOrderAscending, SortAttributeIgnoreFolders);
     if (byAdded || byWatched)
@@ -1589,7 +1657,7 @@ void CGUIWindowHome::ShowTitles()
                     m_titleView == CONTINUE_WATCHING ? 42029 : 42028;
   SetProperty("ApplianceEmpty", grid.IsEmpty() ? g_localizeStrings.Get(empty) : std::string{});
   const int focus = GetFocusedControlID();
-  if ((m_titles.IsEmpty() && (focus == TITLE_LIST || focus == SORT_LOCAL)) ||
+  if ((m_titles.IsEmpty() && (focus == TITLE_LIST || focus == SORT_COLLECTION)) ||
       (m_waitingForContent && !m_titles.IsEmpty()))
     RestoreBrowseFocus();
 }
@@ -2697,6 +2765,11 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           RequestNextShelf();
         }
         return true;
+      case HOME_FEED:
+        m_originShelf = 0;
+        ShowHomeFeed();
+        RestoreBrowseFocus();
+        return true;
       case FAVORITES:
       case LOCAL_MEDIA:
       case WATCHED:
@@ -2738,13 +2811,15 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         if (GetProperty("ApplianceBrowseRefresh").asBoolean())
           RefreshData(m_catalogShow["id"].asInteger());
         return true;
-      case SORT_LOCAL:
+      case SORT_COLLECTION:
       {
         auto* dialog = CServiceBroker::GetGUI()->GetWindowManager().GetWindow<CGUIDialogSelect>(
             WINDOW_DIALOG_SELECT);
-        const auto setting =
-            CServiceBroker::GetSettingsComponent()->GetSettings()->GetSetting(LOCAL_SORT);
-        if (GetProperty("ApplianceBrowseSort").asBoolean() && setting &&
+        const auto* id = CollectionSortSetting(m_titleView);
+        if (!id || !GetProperty("ApplianceBrowseSort").asBoolean())
+          return true;
+        const auto setting = CServiceBroker::GetSettingsComponent()->GetSettings()->GetSetting(id);
+        if (setting &&
             EditChoice(*dialog, std::static_pointer_cast<CSettingString>(setting)))
         {
           m_titles.Clear();
@@ -2753,7 +2828,11 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         return true;
       }
       case APPLIANCE_SETTINGS:
+        m_settingsOpen = true;
+        UpdateActivePage();
         OpenApplianceSettings();
+        m_settingsOpen = false;
+        UpdateActivePage();
         return true;
       default:
       {

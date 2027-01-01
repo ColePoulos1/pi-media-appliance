@@ -170,6 +170,12 @@
 					<onright>140</onright>
 					<onleft>140</onleft>
 					<include content="InfoDialogMetadata">
+						<param name="control_id" value="151" />
+						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[42265]: [/COLOR]$VAR[VideoInfoLength]" />
+						<param name="altlabel" value="$LOCALIZE[42265]: $VAR[VideoInfoLength]" />
+						<param name="visible" value="!String.IsEmpty(ListItem.Duration)" />
+					</include>
+					<include content="InfoDialogMetadata">
 						<param name="control_id" value="146" />
 						<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[40003]: [/COLOR]$INFO[ListItem.VideoVersionName]" />
 						<param name="altlabel" value="$LOCALIZE[40003]: $INFO[ListItem.VideoVersionname]" />
@@ -653,23 +659,6 @@
 					<param name="visible" value="true" />
 				</include>
 			</control>
-			<control type="label">
-				<right>80</right>
-				<top>970</top>
-				<align>right</align>
-				<width>1400</width>
-				<height>44</height>
-				<font>font20_title</font>
-				<textcolor>99FFFFFF</textcolor>
-				<shadowcolor>text_shadow</shadowcolor>
-				<haspath>true</haspath>
-				<label>$VAR[VideoInfoBottomLabelVar]</label>
-				<visible>Control.HasFocus(6)</visible>
-				<animation effect="fade" start="0" end="100" time="300" delay="300">WindowOpen</animation>
-				<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
-				<animation effect="fade" start="0" end="100" time="300">Visible</animation>
-				<animation effect="fade" start="100" end="0" time="200">Hidden</animation>
-			</control>
 			<include content="InfoDialogTopBarInfo">
 				<param name="main_label" value="$VAR[VideoInfoMainLabelVar]" />
 				<param name="sub_label" value="$VAR[VideoInfoSubLabelVar]" />
@@ -683,7 +672,6 @@
 			<width>1920</width>
 			<bottom>0</bottom>
 			<height>70</height>
-			<include>MediaFlags</include>
 			<control type="group">
 				<visible>Control.HasFocus(50) + !String.IsEqual(ListItem.DBType,set)</visible>
 				<animation effect="fade" time="200">VisibleChange</animation>

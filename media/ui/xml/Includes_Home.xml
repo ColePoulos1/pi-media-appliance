@@ -67,7 +67,7 @@
 						<left>-36</left>
 						<width>400</width>
 						<height>100%</height>
-						<texture border="35" colordiffuse="D60C211E">appliance/round.png</texture>
+						<texture border="35" colordiffuse="E80C211E">appliance/round.png</texture>
 					</control>
 					<!-- Turn the skin's vertical fade into a soft shadow along the pane. -->
 					<control type="image">
@@ -90,7 +90,7 @@
 			<control type="group">
 				<left>24</left>
 				<centertop>50%</centertop>
-				<height>496</height>
+				<height>600</height>
 				<include content="ApplianceNavigationButton">
 					<param name="id" value="11" />
 					<param name="top" value="0" />
@@ -99,21 +99,31 @@
 					<param name="size" value="36" />
 					<param name="offset" value="22" />
 					<param name="up" value="noop" />
+					<param name="down" value="58" />
+				</include>
+				<include content="ApplianceNavigationButton">
+					<param name="id" value="58" />
+					<param name="top" value="104" />
+					<param name="label" value="10000" />
+					<param name="icon" value="osd/fullscreen/buttons/home.png" />
+					<param name="size" value="72" />
+					<param name="offset" value="4" />
+					<param name="up" value="11" />
 					<param name="down" value="54" />
 				</include>
 				<include content="ApplianceNavigationButton">
 					<param name="id" value="54" />
-					<param name="top" value="104" />
+					<param name="top" value="208" />
 					<param name="label" value="42110" />
 					<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
 					<param name="size" value="76" />
 					<param name="offset" value="2" />
-					<param name="up" value="11" />
+					<param name="up" value="58" />
 					<param name="down" value="55" />
 				</include>
 				<include content="ApplianceNavigationButton">
 					<param name="id" value="55" />
-					<param name="top" value="208" />
+					<param name="top" value="312" />
 					<param name="label" value="42260" />
 					<param name="icon" value="appliance/downloaded.png" />
 					<param name="size" value="44" />
@@ -123,7 +133,7 @@
 				</include>
 				<include content="ApplianceNavigationButton">
 					<param name="id" value="57" />
-					<param name="top" value="312" />
+					<param name="top" value="416" />
 					<param name="label" value="16102" />
 					<param name="icon" value="appliance/watched.png" />
 					<param name="size" value="44" />
@@ -133,7 +143,7 @@
 				</include>
 				<include content="ApplianceNavigationButton">
 					<param name="id" value="14" />
-					<param name="top" value="416" />
+					<param name="top" value="520" />
 					<param name="label" value="5" />
 					<param name="icon" value="icons/settings.png" />
 					<param name="size" value="44" />
@@ -146,6 +156,18 @@
 	</include>
 	<include name="ApplianceNavigationButton">
 		<definition>
+			<!-- Leave a gap outside the white focus disc so the current page stays distinct. -->
+			<control type="group">
+				<top>$PARAM[top]</top>
+				<visible>String.IsEqual(Window.Property(ApplianceActivePage),$PARAM[id]) + !Window.IsVisible(movieinformation)</visible>
+				<control type="image">
+					<left>-8</left>
+					<top>-8</top>
+					<width>96</width>
+					<height>96</height>
+					<texture>appliance/badge-ring.png</texture>
+				</control>
+			</control>
 			<control type="radiobutton" id="$PARAM[id]">
 				<top>$PARAM[top]</top>
 				<width>80</width>
@@ -191,15 +213,16 @@
 	</include>
 	<include name="ApplianceBrowseButton">
 		<param name="icon_x">16</param>
+		<param name="text_x">62</param>
 		<param name="icon_size">32</param>
 		<definition>
 			<control type="radiobutton" id="$PARAM[id]">
-				<width>$PARAM[width]</width>
+				<width>240</width>
 				<height>72</height>
 				<include>ApplianceButton</include>
 				<font>font10</font>
-				<textoffsetx>56</textoffsetx>
-				<textwidth>$PARAM[textwidth]</textwidth>
+				<textoffsetx>$PARAM[text_x]</textoffsetx>
+				<textwidth>240</textwidth>
 				<radioposx>$PARAM[icon_x]</radioposx>
 				<radiowidth>$PARAM[icon_size]</radiowidth>
 				<radioheight>$PARAM[icon_size]</radioheight>
@@ -485,7 +508,7 @@
 					<top>@headerHeight</top>
 					<width>@listWidth</width>
 					<height>@listHeight</height>
-					<scrolltime tween="cubic" easing="out">180</scrolltime>
+					<scrolltime tween="cubic" easing="out">220</scrolltime>
 					<orientation>horizontal</orientation>
 					<onleft>11</onleft>
 					<onright>noop</onright>
