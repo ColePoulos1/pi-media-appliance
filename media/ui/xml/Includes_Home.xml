@@ -321,11 +321,12 @@
 	</include>
 	<include name="ApplianceBadge">
 		<param name="focused">false</param>
+		<param name="visible">true</param>
 		<definition>
 			<control type="group">
 				<left>$PARAM[left]</left>
 				<top>$PARAM[top]</top>
-				<visible>String.IsEqual(ListItem.Property($PARAM[property]),true)</visible>
+				<visible>String.IsEqual(ListItem.Property($PARAM[property]),true) + [$PARAM[visible]]</visible>
 				<control type="image">
 					<width>28</width>
 					<height>28</height>
@@ -366,6 +367,8 @@
 	<include name="ApplianceWatchBadges">
 		<param name="download_x">10</param>
 		<param name="watched_x">186</param>
+		<param name="download_visible">true</param>
+		<param name="watched_visible">true</param>
 		<param name="top">10</param>
 		<param name="focused">false</param>
 		<definition>
@@ -373,6 +376,7 @@
 				<param name="left" value="$PARAM[download_x]" />
 				<param name="top" value="$PARAM[top]" />
 				<param name="property" value="ApplianceDownloaded" />
+				<param name="visible" value="$PARAM[download_visible]" />
 				<param name="icon" value="appliance/downloaded.png" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
@@ -380,6 +384,7 @@
 				<param name="left" value="$PARAM[watched_x]" />
 				<param name="top" value="$PARAM[top]" />
 				<param name="property" value="ApplianceWatched" />
+				<param name="visible" value="$PARAM[watched_visible]" />
 				<param name="icon" value="appliance/watched.png" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
@@ -389,6 +394,8 @@
 		<param name="focused">false</param>
 		<definition>
 			<include content="ApplianceWatchBadges">
+				<param name="download_visible" value="!String.IsEqual(Window.Property(ApplianceActivePage),55)" />
+				<param name="watched_visible" value="!String.IsEqual(Window.Property(ApplianceActivePage),57)" />
 				<param name="watched_x" value="$PARAM[watched_x]" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
