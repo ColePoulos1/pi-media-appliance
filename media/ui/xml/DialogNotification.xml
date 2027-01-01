@@ -7,7 +7,11 @@
 			<top>85</top>
 			<right>0</right>
 			<width>640</width>
-			<include>OpenClose_Right</include>
+			<height>160</height>
+			<include>Animation_DialogPopupOpenClose</include>
+			<include content="ApplianceShadow">
+				<param name="tint" value="88FFFFFF" />
+			</include>
 			<visible>String.IsEmpty(Window(Home).Property(script.cinemavision.running))</visible>
 			<control type="image">
 				<left>0</left>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <window>
 	<defaultcontrol always="true">300</defaultcontrol>
-	<include>Keyboard_Slide_Up</include>
+	<include>Animation_DialogPopupOpenClose</include>
 	<depth>DepthDialog+</depth>
 	<controls>
 		<control type="group">
@@ -9,7 +9,6 @@
 			<centerleft>50%</centerleft>
 			<width>100%</width>
 			<visible>!Window.IsVisible(numericinput)</visible>
-			<include>Animation_DialogPopupVisible</include>
 			<control type="image">
 				<left>0</left>
 				<bottom>0</bottom>
@@ -19,6 +18,12 @@
 			</control>
 			<control type="image">
 				<left>0</left>
+				<width>100%</width>
+				<height>590</height>
+				<bottom>-88</bottom>
+				<texture border="100">appliance/elevation.png</texture>
+			</control>
+			<control type="image">
 				<bottom>0</bottom>
 				<width>100%</width>
 				<height>470</height>

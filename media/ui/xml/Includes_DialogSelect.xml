@@ -1,5 +1,45 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <includes>
+	<!-- FitMenu sizes this surface to the settings available on the board. -->
+	<include name="ApplianceSettingsLayout">
+		<control type="group" id="22000">
+			<centertop>50%</centertop>
+			<centerleft>50%</centerleft>
+			<height>854</height>
+			<width>774</width>
+			<include content="DialogBackgroundCommons">
+				<param name="dismiss_id" value="7" />
+				<param name="dismiss_action" value="noop" />
+				<param name="width" value="774" />
+				<param name="height" value="854" />
+				<param name="header_label" value="" />
+				<param name="header_id" value="1" />
+				<param name="header_height" value="116" />
+			</include>
+			<control type="image">
+				<left>42</left>
+				<top>104</top>
+				<width>690</width>
+				<height>1</height>
+				<texture>appliance/divider.png</texture>
+				<visible>!String.IsEmpty(Control.GetLabel(1))</visible>
+			</control>
+			<control type="list" id="3">
+				<left>42</left>
+				<top>118</top>
+				<width>690</width>
+				<height>700</height>
+				<onup>3</onup>
+				<ondown>3</ondown>
+				<scrolltime>150</scrolltime>
+				<include content="DefaultSimpleListLayout">
+					<param name="width" value="690" />
+					<param name="list_id" value="3" />
+					<param name="font" value="font27" />
+				</include>
+			</control>
+		</control>
+	</include>
 	<include name="DefaultDialogSelectLayout">
 		<control type="group" id="22000">
 			<centertop>50%</centertop>
@@ -15,6 +55,14 @@
 				<param name="header_id" value="1" />
 				<param name="header_right" value="240" />
 			</include>
+			<control type="image">
+				<left>30</left>
+				<top>81</top>
+				<width>880</width>
+				<height>1</height>
+				<texture>appliance/divider.png</texture>
+				<visible>!String.IsEmpty(Control.GetLabel(1))</visible>
+			</control>
 			<control type="list" id="3">
 				<left>30</left>
 				<top>88</top>

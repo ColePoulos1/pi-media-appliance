@@ -4,18 +4,28 @@
 	<backgroundcolor>FF0C191C</backgroundcolor>
 	<controls>
 		<include>ApplianceBackground</include>
-		<control type="group">
+		<control type="group" id="59">
+			<animation type="WindowOpen" condition="String.IsEqual(Window.Property(ApplianceMotion),enter)">
+				<effect type="slide" start="32,0" end="0,0" time="180" tween="cubic" easing="out" />
+				<effect type="fade" start="15" end="100" time="140" />
+			</animation>
+			<animation type="WindowOpen" condition="String.IsEqual(Window.Property(ApplianceMotion),back)">
+				<effect type="slide" start="-24,0" end="0,0" time="180" tween="cubic" easing="out" />
+				<effect type="fade" start="15" end="100" time="140" />
+			</animation>
+			<animation effect="fade" start="15" end="100" time="140" condition="String.IsEqual(Window.Property(ApplianceMotion),page)">WindowOpen</animation>
 			<left>@contentLeft</left>
 			<top>18</top>
 			<control type="image" id="47">
-				<top>30</top>
+				<top>23</top>
+				<left>@inset</left>
 				<width>204</width>
 				<height>60</height>
 				<include>ColdiLogo</include>
-				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true) | [String.IsEqual(Window.Property(ApplianceAtHome),true) + !Container(23).HasPrevious + !ControlGroup(56).HasFocus]</visible>
+				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true) | [String.IsEqual(Window.Property(ApplianceAtHome),true) + !Container(23).HasPrevious + [!ControlGroup(56).HasFocus | Window.IsVisible(selectdialog)]]</visible>
 			</control>
 			<control type="label" id="46">
-				<centerleft>832</centerleft>
+				<centerleft>796</centerleft>
 				<top>228</top>
 				<width>@content</width>
 				<height>120</height>
@@ -26,7 +36,7 @@
 				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
 			</control>
 			<control type="grouplist" id="18">
-				<centerleft>832</centerleft>
+				<centerleft>796</centerleft>
 				<top>342</top>
 				<width>540</width>
 				<height>360</height>
@@ -49,12 +59,53 @@
 			</control>
 			<control type="group">
 				<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
+				<control type="group">
+					<visible>!String.IsEmpty(Window.Property(ApplianceParent))</visible>
+					<control type="image">
+						<left>-92</left>
+						<top>-40</top>
+						<width>@sheetShadowWidth</width>
+						<height>@sheetShadowHeight</height>
+						<texture border="100">appliance/elevation.png</texture>
+					</control>
+					<control type="image">
+						<left>-32</left>
+						<top>4</top>
+						<width>@sheetWidth</width>
+						<height>@sheetHeight</height>
+						<include>ApplianceDialogSurface</include>
+					</control>
+				</control>
+				<include content="ApplianceDestinationDivider">
+					<param name="top" value="106" />
+					<param name="visible" value="Control.IsVisible(47)" />
+				</include>
+				<include content="ApplianceDestinationDivider">
+					<param name="top" value="117" />
+					<param name="visible" value="Control.IsVisible(15) + String.IsEmpty(Window.Property(ApplianceParent)) + String.IsEmpty(Window.Property(ApplianceQuery))" />
+				</include>
+				<include content="ApplianceDestinationDivider">
+					<param name="top" value="143" />
+					<param name="visible" value="Control.IsVisible(15) + [!String.IsEmpty(Window.Property(ApplianceParent)) | !String.IsEmpty(Window.Property(ApplianceQuery))]" />
+				</include>
+				<control type="label" id="60">
+					<visible>Control.IsVisible(15)</visible>
+					<top>17</top>
+					<width>1300</width>
+					<height>36</height>
+					<aligny>center</aligny>
+					<font>font20_title</font>
+					<textcolor>FF87DEC9</textcolor>
+					<scroll>true</scroll>
+					<label>$VAR[ApplianceContext]</label>
+				</control>
 				<control type="label" id="15">
-					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true) + !Container(20).HasPrevious + !ControlGroup(56).HasFocus</visible>
+					<animation effect="slide" end="0,29" time="0" condition="!String.IsEmpty(Window.Property(ApplianceParent)) | !String.IsEmpty(Window.Property(ApplianceQuery))">Conditional</animation>
+					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true) + !Container(20).HasPrevious + [!ControlGroup(56).HasFocus | Window.IsVisible(selectdialog)]</visible>
 					<width>1330</width>
 					<height>120</height>
 					<aligny>center</aligny>
-					<font>font40_title</font>
+					<font>font52_title</font>
 					<scroll>true</scroll>
 					<label>$INFO[Window.Property(ApplianceSection)]</label>
 				</control>
@@ -76,7 +127,7 @@
 						<width>@shelfWidth</width>
 						<height>@shelfHeight</height>
 						<orientation>vertical</orientation>
-						<scrolltime tween="cubic" easing="out">270</scrolltime>
+						<scrolltime tween="cubic" easing="out">180</scrolltime>
 						<onup>noop</onup>
 						<ondown>noop</ondown>
 						<include content="ApplianceShelf">
@@ -157,13 +208,9 @@
 				</control>
 				<control type="group">
 					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
-					<animation type="Conditional" reversible="false" condition="String.IsEqual(Window.Property(ApplianceExpandedShelf),true)">
-						<effect type="slide" start="72,0" end="0,0" time="170" tween="cubic" easing="out" />
-						<effect type="fade" start="30" end="100" time="130" />
-					</animation>
 					<control type="label">
 						<width>@content</width>
-						<top>136</top>
+						<top>146</top>
 						<height>94</height>
 						<aligny>center</aligny>
 						<align>center</align>
@@ -173,6 +220,7 @@
 						<visible>!Container(20).HasPrevious</visible>
 						<left>@actionsLeft</left>
 						<top>24</top>
+						<animation effect="slide" end="0,22" time="0" condition="String.IsEqual(Window.Property(ApplianceBrowsingShow),true)">Conditional</animation>
 						<width>@actions</width>
 						<height>72</height>
 						<orientation>horizontal</orientation>
@@ -225,12 +273,12 @@
 					</control>
 					<control type="panel" id="20">
 						<pagecontrol>49</pagecontrol>
-						<scrolltime>250</scrolltime>
-						<toppreview>154</toppreview>
+						<scrolltime>180</scrolltime>
+						<toppreview>158</toppreview>
 						<include>AppliancePartialRow</include>
 						<preloaditems>2</preloaditems>
 						<ondown>noop</ondown>
-						<top>136</top>
+						<top>146</top>
 						<width>@listWidth</width>
 						<height>@gridHeight</height>
 						<orientation>vertical</orientation>

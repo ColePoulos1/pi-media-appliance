@@ -1,0 +1,317 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<window>
+	<defaultcontrol always="true">8</defaultcontrol>
+	<onload>SetProperty(infobackground,$ESCINFO[ListItem.Art(fanart)],home)</onload>
+	<onunload>ClearProperty(infobackground,home)</onunload>
+	<controls>
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture colordiffuse="B0000000">colors/white.png</texture>
+			<animation effect="fade" start="0" end="100" time="150">WindowOpen</animation>
+			<animation effect="fade" start="100" end="0" time="130">WindowClose</animation>
+		</control>
+		<control type="group">
+			<centerleft>50%</centerleft>
+			<centertop>50%</centertop>
+			<width>1628</width>
+			<height>840</height>
+			<include>Animation_DialogPopupOpenClose</include>
+			<include>ApplianceShadow</include>
+			<control type="image">
+				<width>1628</width>
+				<height>840</height>
+				<include>ApplianceDialogSurface</include>
+			</control>
+			<control type="group">
+				<left>64</left>
+				<top>69</top>
+				<width>468</width>
+				<height>702</height>
+				<include content="ApplianceShadow">
+					<param name="tint" value="99FFFFFF" />
+				</include>
+				<include content="AppliancePosterPlaceholder">
+					<param name="width" value="468" />
+					<param name="height" value="702" />
+					<param name="cx" value="234" />
+					<param name="cy" value="351" />
+					<param name="size" value="168" />
+				</include>
+				<control type="image">
+					<width>468</width>
+					<height>702</height>
+					<aspectratio>scale</aspectratio>
+					<texture diffuse="appliance/poster-mask.png" background="true">$VAR[InfoDialogPosterVar]</texture>
+				</control>
+				<control type="image">
+					<visible>String.IsEmpty(ListItem.Art(poster)) + String.IsEmpty(ListItem.Art(season.poster)) + String.IsEmpty(ListItem.Art(tvshow.poster))</visible>
+					<width>468</width>
+					<height>702</height>
+					<aspectratio>keep</aspectratio>
+					<texture background="true">$INFO[ListItem.Art(thumb)]</texture>
+				</control>
+				<include content="ApplianceWatchBadges">
+					<param name="download_x" value="16" />
+					<param name="watched_x" value="424" />
+					<param name="top" value="16" />
+				</include>
+				<!-- Up from the synopsis exposes the full Kodi metadata list. -->
+				<control type="group">
+					<animation effect="fade" start="100" end="0" time="100" condition="!ControlGroup(4000).HasFocus">Conditional</animation>
+					<control type="image">
+						<width>468</width>
+						<height>702</height>
+						<texture border="23" colordiffuse="FF102A29">appliance/row.png</texture>
+					</control>
+					<control type="grouplist" id="4000">
+						<left>8</left>
+						<top>20</top>
+						<width>452</width>
+						<height>650</height>
+						<itemgap>1</itemgap>
+						<orientation>vertical</orientation>
+						<onleft>139</onleft>
+						<onright>139</onright>
+						<onup>50</onup>
+						<ondown>5000</ondown>
+						<include>VideoInfoMetadataRows</include>
+					</control>
+				</control>
+			</control>
+			<control type="group">
+				<left>600</left>
+				<top>98</top>
+				<width>956</width>
+				<height>724</height>
+				<control type="label">
+					<width>956</width>
+					<height>42</height>
+					<font>font20_title</font>
+					<textcolor>FF87DEC9</textcolor>
+					<scroll>true</scroll>
+					<label>$VAR[ApplianceDetailContext]</label>
+				</control>
+				<control type="label">
+					<top>36</top>
+					<width>956</width>
+					<height>96</height>
+					<font>appliance_detail_title</font>
+					<scroll>true</scroll>
+					<label>$VAR[ApplianceDetailTitle]</label>
+				</control>
+				<control type="image">
+					<top>140</top>
+					<width>956</width>
+					<height>1</height>
+					<texture>appliance/divider.png</texture>
+				</control>
+				<control type="label">
+					<top>152</top>
+					<width>956</width>
+					<height>54</height>
+					<font>font13</font>
+					<textcolor>FFD5EAE5</textcolor>
+					<scroll>true</scroll>
+					<label>$VAR[ApplianceDetailMeta]</label>
+				</control>
+				<control type="button" id="139">
+					<top>240</top>
+					<width>956</width>
+					<height>192</height>
+					<label></label>
+					<include>ApplianceRowButton</include>
+					<onclick condition="!String.IsEmpty(ListItem.Plot)">SetProperty(TextViewer_Header,$LOCALIZE[207],home)</onclick>
+					<onclick condition="!String.IsEmpty(ListItem.Plot)">SetProperty(TextViewer_Text,$ESCINFO[ListItem.Plot],home)</onclick>
+					<onclick condition="!String.IsEmpty(ListItem.Plot)">ActivateWindow(1102)</onclick>
+					<onup>4000</onup>
+					<onleft>4000</onleft>
+					<onright>4000</onright>
+					<ondown>5000</ondown>
+				</control>
+				<control type="textbox">
+					<left>34</left>
+					<top>267</top>
+					<width>888</width>
+					<height>145</height>
+					<font>font13</font>
+					<textcolor>$VAR[AppliancePlotText]</textcolor>
+					<label fallback="19055">$INFO[ListItem.Plot]</label>
+					<autoscroll delay="10000" time="5000" repeat="10000">Skin.HasSetting(AutoScroll)</autoscroll>
+				</control>
+				<control type="grouplist" id="5000">
+					<top>482</top>
+					<width>956</width>
+					<height>72</height>
+					<orientation>horizontal</orientation>
+					<itemgap>16</itemgap>
+					<onleft>6</onleft>
+					<onright>18</onright>
+					<onup>139</onup>
+					<ondown>5001</ondown>
+					<control type="group" id="5008">
+						<width>180</width>
+						<height>72</height>
+						<onup>139</onup>
+						<ondown>5001</ondown>
+						<control type="radiobutton" id="8">
+							<width>180</width>
+							<height>72</height>
+							<onleft>6</onleft>
+							<onright>11</onright>
+							<onup>139</onup>
+							<ondown>5001</ondown>
+							<include>ApplianceButton</include>
+							<font>font12</font>
+							<textoffsetx>66</textoffsetx>
+							<textwidth>105</textwidth>
+							<radioposx>22</radioposx>
+							<radiowidth>32</radiowidth>
+							<radioheight>32</radioheight>
+							<include content="ApplianceActionIcon">
+								<param name="icon" value="icons/infodialogs/play.png" />
+							</include>
+							<label>$VAR[VideoInfoPlayButtonLabelVar]</label>
+						</control>
+						<control type="progress" id="5018">
+							<left>28</left>
+							<top>58</top>
+							<width>124</width>
+							<height>6</height>
+							<texturebg colordiffuse="$VAR[ApplianceResumeTrack]">colors/white.png</texturebg>
+							<midtexture colordiffuse="$VAR[ApplianceResumeFill]">colors/white.png</midtexture>
+							<info>ListItem.PercentPlayed</info>
+							<visible>String.IsEqual(Window.Property(ApplianceTitle),true) + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+						</control>
+						<!-- Keep sub-pixel starts visible without changing the resume percentage. -->
+						<control type="image">
+							<left>28</left>
+							<top>58</top>
+							<width>6</width>
+							<height>6</height>
+							<texture colordiffuse="$VAR[ApplianceResumeFill]">colors/white.png</texture>
+							<visible>String.IsEqual(Window.Property(ApplianceTitle),true) + Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+						</control>
+					</control>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="11" />
+						<param name="width" value="180" />
+						<param name="icon" value="icons/infodialogs/trailer.png" />
+						<param name="label" value="$LOCALIZE[20410]" />
+						<param name="visible" value="String.IsEqual(Window.Property(ApplianceTrailer),true) | [!String.IsEqual(Window.Property(ApplianceTitle),true) + !String.IsEmpty(ListItem.Trailer)]" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="16" />
+						<param name="width" value="268" />
+						<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
+						<param name="label" value="$INFO[Window.Property(ApplianceFavoriteLabel)]" />
+						<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceFavoriteLabel))" />
+						<param name="icon_size" value="64" />
+						<param name="icon_left" value="6" />
+					</include>
+				</control>
+				<control type="grouplist" id="5001">
+					<top>566</top>
+					<width>956</width>
+					<height>72</height>
+					<orientation>horizontal</orientation>
+					<scrolltime>150</scrolltime>
+					<itemgap>16</itemgap>
+					<onleft>16</onleft>
+					<onright>8</onright>
+					<onup>5000</onup>
+					<ondown>50</ondown>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="18" />
+						<param name="width" value="275" />
+						<param name="icon" value="appliance/watched.png" />
+						<param name="label" value="$INFO[Window.Property(ApplianceWatchLabel)]" />
+						<param name="visible" value="String.IsEqual(Window.Property(ApplianceTitle),true)" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="19" />
+						<param name="width" value="245" />
+						<param name="icon" value="appliance/refresh.png" />
+						<param name="label" value="$LOCALIZE[42184]" />
+						<param name="visible" value="String.IsEqual(Window.Property(ApplianceCanRefresh),true)" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="102" />
+						<param name="width" value="210" />
+						<param name="icon" value="icons/infodialogs/image.png" />
+						<param name="label" value="$LOCALIZE[31028]" />
+						<param name="onclick_1" value="SetProperty(fanart,$ESCINFO[ListItem.Art(fanart)],home)" />
+						<param name="onclick_2" value="ActivateWindow(1104)" />
+						<param name="visible" value="!String.IsEmpty(ListItem.Art(fanart))" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="13" />
+						<param name="width" value="230" />
+						<param name="icon" value="icons/infodialogs/director.png" />
+						<param name="label" value="$LOCALIZE[31123]" />
+						<param name="visible" value="!String.IsEmpty(ListItem.Director)" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="14" />
+						<param name="width" value="270" />
+						<param name="icon" value="icons/infodialogs/versions.png" />
+						<param name="label" value="$LOCALIZE[40000]" />
+						<param name="visible" value="String.IsEqual(ListItem.DBType,movie) + String.IsEqual(ListItem.Property(ApplianceDownloaded),true)" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="443" />
+						<param name="width" value="250" />
+						<param name="icon" value="icons/infodialogs/set.png" />
+						<param name="label" value="$LOCALIZE[20457]" />
+						<param name="onclick_1" value="Dialog.Close(all,true)" />
+						<param name="onclick_2" value="ActivateWindow(Videos,videodb://movies/sets/$INFO[ListItem.SetId]/?setid=$INFO[ListItem.SetId])" />
+						<param name="visible" value="!String.IsEmpty(ListItem.SetID)" />
+					</include>
+					<include content="ApplianceDetailButton">
+						<param name="id" value="6" />
+						<param name="width" value="215" />
+						<param name="icon" value="icons/infodialogs/update.png" />
+						<param name="label" value="$LOCALIZE[184]" />
+						<param name="visible" value="Control.IsEnabled(6) + !String.IsEqual(Window.Property(ApplianceTitle),true) + !String.IsEqual(Window.Property(ApplianceCanRefresh),true)" />
+					</include>
+				</control>
+				<control type="list" id="50">
+					<top>650</top>
+					<width>956</width>
+					<height>72</height>
+					<onup>5001</onup>
+					<ondown>139</ondown>
+					<onleft>50</onleft>
+					<onright>50</onright>
+					<orientation>horizontal</orientation>
+					<itemlayout width="315" height="72">
+						<control type="label">
+							<width>300</width>
+							<height>72</height>
+							<aligny>center</aligny>
+							<font>font12</font>
+							<label>$INFO[ListItem.Label]</label>
+						</control>
+					</itemlayout>
+					<focusedlayout width="315" height="72">
+						<control type="image">
+							<width>306</width>
+							<height>72</height>
+							<texture border="23">appliance/row.png</texture>
+							<visible>Control.HasFocus(50)</visible>
+						</control>
+						<control type="label">
+							<left>10</left>
+							<width>286</width>
+							<height>72</height>
+							<aligny>center</aligny>
+							<font>font12</font>
+							<scroll>true</scroll>
+							<label>$INFO[ListItem.Label]</label>
+							<textcolor>$VAR[ApplianceCastText]</textcolor>
+						</control>
+					</focusedlayout>
+				</control>
+			</control>
+		</control>
+	</controls>
+</window>

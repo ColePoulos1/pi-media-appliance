@@ -15,6 +15,7 @@
 #include "ServiceBroker.h"
 #include "TextureCache.h"
 #include "Util.h"
+#include "dialogs/ApplianceAction.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogFileBrowser.h"
 #include "dialogs/GUIDialogProgress.h"
@@ -156,8 +157,9 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
       if (iControl == CONTROL_BTN_APPLIANCE_RESET || iControl == CONTROL_BTN_APPLIANCE_WATCHED)
       {
         const auto scope = KODI::APPLIANCE::GetWatchScope(*m_movieItem);
-        if (scope && KODI::APPLIANCE::ChangeWatched(
-                         *m_movieItem, *scope, iControl == CONTROL_BTN_APPLIANCE_WATCHED))
+        const bool watched = iControl == CONTROL_BTN_APPLIANCE_WATCHED &&
+                             GetProperty("ApplianceCanMarkWatched").asBoolean();
+        if (scope && KODI::APPLIANCE::ChangeWatched(*m_movieItem, *scope, watched))
           Close();
         return true;
       }
@@ -170,6 +172,8 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
           const bool episode = !KODI::APPLIANCE::GetTitle(*m_movieItem).episode.empty();
           SetProperty("ApplianceFavoriteLabel", g_localizeStrings.Get(
               KODI::APPLIANCE::FavoriteActionLabel(*favorite, episode)));
+          if (GetControl(5001))
+            KODI::APPLIANCE::FitAction(GetControl(CONTROL_BTN_APPLIANCE_FAVORITE), 22.f);
         }
         return true;
       }
@@ -300,6 +304,23 @@ bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
   }
 
   return CGUIDialog::OnMessage(message);
+}
+
+void CGUIDialogVideoInfo::AllocResources(bool forceLoad)
+{
+  // This dialog is cached across opens. Reload its controls only when switching
+  // between an appliance leaf and the standard Kodi information window.
+  const bool appliance = !m_movieItem->m_bIsFolder &&
+                         (m_movieItem->HasProperty("ApplianceMediaFolder") ||
+                          m_movieItem->GetProperty("ApplianceDownloaded").asBoolean() ||
+                          !KODI::APPLIANCE::GetTitle(*m_movieItem).key.empty());
+  const char* layout = appliance ? "DialogApplianceInfo.xml" : "DialogVideoInfo.xml";
+  if (GetProperty("xmlfile").asString() != layout)
+  {
+    SetProperty("xmlfile", layout);
+    forceLoad = true;
+  }
+  CGUIDialog::AllocResources(forceLoad);
 }
 
 void CGUIDialogVideoInfo::OnInitWindow()
@@ -601,6 +622,18 @@ void CGUIDialogVideoInfo::Update()
   m_movieItem->SetProperty("ApplianceResume", resumable && leaf);
   SetProperty("ApplianceCanReset", scope && (!leaf || progress.watched || resumable));
   SetProperty("ApplianceCanMarkWatched", scope && (!leaf || !progress.watched));
+  if (auto* playGroup = GetControl(5008); playGroup && GetControl(5001)) // DialogApplianceInfo.xml
+  {
+    SetProperty("ApplianceWatchLabel", g_localizeStrings.Get(progress.watched ? 42180 : 16103));
+    for (int id : {CONTROL_BTN_PLAY, CONTROL_BTN_PLAY_TRAILER, CONTROL_BTN_APPLIANCE_FAVORITE,
+                   CONTROL_BTN_APPLIANCE_WATCHED, CONTROL_BTN_APPLIANCE_REFRESH,
+                   CONTROL_BTN_MANAGE_VIDEO_VERSIONS, CONTROL_BTN_DIRECTOR, CONTROL_BTN_REFRESH,
+                   102, 443})
+      KODI::APPLIANCE::FitAction(GetControl(id), 22.f);
+    playGroup->SetWidth(GetControl(CONTROL_BTN_PLAY)->GetWidth());
+    if (auto* progressBar = GetControl(5018))
+      progressBar->SetWidth(playGroup->GetWidth() - 56.f);
+  }
   if (resumable)
     CONTROL_ENABLE(CONTROL_BTN_RESUME);
   else

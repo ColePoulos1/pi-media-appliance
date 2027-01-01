@@ -168,6 +168,9 @@ void CGUIDialogContextMenu::SetupButtons()
     }
   }
 
+  if (auto* shadow = GetControl(22003); shadow && pControl)
+    shadow->SetHeight(pControl->GetHeight() + 120);
+
   // update our default control
   if (pGroupList)
     m_defaultControl = pGroupList->GetID();

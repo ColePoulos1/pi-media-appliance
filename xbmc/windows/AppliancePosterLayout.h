@@ -23,18 +23,19 @@ struct PosterLayout
   {
     constexpr int MIN_HEIGHT = 300;
     constexpr int MIN_GAP = 10; // Includes the six-unit progress strip.
-    const int header = home ? 34 : 0;
+    const int header = home ? 56 : 0;
     // Reserve the next row's heading and at least one fifth of its poster.
     const int available = height - header;
     const int rows = std::max(1, (available - MIN_HEIGHT / 5) / (MIN_HEIGHT + header + MIN_GAP));
     const int gap = home ? 16 : 28;
-    // Aim for half a poster. If the last whole row would barely fit, grow the
-    // artwork with the extra space, keeping its 2:3 shape and the gap bounded.
     const int artwork = available - rows * (header + gap);
-    const int scale = std::max(MIN_HEIGHT / 3, 2 * artwork / (3 * (2 * rows + 1)));
+    // Home reserves more space for headings. Aim for a quarter of the next
+    // cover there and half a cover in uninterrupted grids.
+    const int divisor = home ? 4 : 2;
+    const int scale = std::max(MIN_HEIGHT / 3, divisor * artwork / (3 * (divisor * rows + 1)));
     const int posterWidth = 2 * scale;
     const int posterHeight = 3 * scale;
-    const int pitchY = std::clamp((available - posterHeight / 2) / rows,
+    const int pitchY = std::clamp((available - posterHeight / divisor) / rows,
                                   posterHeight + header + MIN_GAP, posterHeight + header + gap);
 
     const int columns = std::max(1, (width + MIN_GAP) / (posterWidth + MIN_GAP));

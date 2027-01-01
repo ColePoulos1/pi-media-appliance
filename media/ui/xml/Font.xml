@@ -84,6 +84,12 @@
 		</font>
 		<!-- Title Fonts -->
 		<font>
+			<name>appliance_detail_title</name>
+			<filename>NotoSans-Regular.ttf</filename>
+			<size>66</size>
+			<style>bold</style>
+		</font>
+		<font>
 			<name>font_flag</name>
 			<filename>NotoSans-Regular.ttf</filename>
 			<size>18</size>
@@ -229,6 +235,12 @@
 			<style>lighten</style>
 		</font>
 		<!-- Title Fonts -->
+		<font>
+			<name>appliance_detail_title</name>
+			<filename>arial.ttf</filename>
+			<size>66</size>
+			<style>bold</style>
+		</font>
 		<font>
 			<name>font_flag</name>
 			<filename>arial.ttf</filename>

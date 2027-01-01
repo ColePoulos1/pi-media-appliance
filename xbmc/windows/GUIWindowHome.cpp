@@ -22,6 +22,7 @@
 #include "application/ApplicationComponents.h"
 #include "application/ApplicationPlayer.h"
 #include "application/ApplicationPowerHandling.h"
+#include "dialogs/ApplianceAction.h"
 #include "dialogs/GUIDialogApplianceUpdate.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogContextMenu.h"
@@ -34,10 +35,9 @@
 #include "filesystem/Directory.h"
 #include "filesystem/ReadOnlyMedia.h"
 #include "filesystem/SpecialProtocol.h"
-#include "guilib/GUIButtonControl.h"
 #include "guilib/GUIComponent.h"
 #include "guilib/GUIKeyboardFactory.h"
-#include "guilib/GUITextLayout.h"
+#include "guilib/GUIPanelContainer.h"
 #include "guilib/GUIWindowManager.h"
 #include "guilib/LocalizeStrings.h"
 #include "guilib/WindowIDs.h"
@@ -92,6 +92,8 @@ constexpr int APPLIANCE_SETTINGS = 14;
 constexpr int FAVORITES = 54;
 constexpr int LOCAL_MEDIA = 55;
 constexpr int WATCHED = 57;
+constexpr int PAGE_CONTENT = 59;
+constexpr int SECTION_CONTEXT = 60;
 constexpr int SECTION_TITLE = 15;
 constexpr int BROWSE_ACTIONS = 43;
 constexpr int SORT_COLLECTION = 44;
@@ -103,6 +105,8 @@ constexpr int REFRESH_DATA = 42;
 constexpr int TORBOX_ACCOUNT = 16;
 constexpr int NETWORK_SETTINGS = 17;
 constexpr int TITLE_LIST = 20;
+// ApplianceShelfPreview prefixes the two-digit shelf ID with 8.
+constexpr int MORE_BUTTON_BASE = 800;
 constexpr int RECOMMENDED_MOVIES = 27;
 constexpr int RECOMMENDED_SHOWS = 52;
 
@@ -574,14 +578,15 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   using KODI::APPLIANCE::PosterLayout;
   // The fixed rail occupies the left margin. Keep the right margin for the
   // next poster on Home and the scrollbar in finite collections.
-  constexpr int contentLeft = 128;
+  constexpr int contentLeft = 164;
   const int shelfWidth = GetCoordsRes().iWidth - contentLeft;
-  const int content = shelfWidth - 98;
+  const int content = shelfWidth - 70;
   const int shelfHeight = GetCoordsRes().iHeight - 138;
-  const int gridHeight = shelfHeight - 16;
-  const int available = std::lround(content / x);
+  const int gridHeight = shelfHeight - 26;
+  const int available = std::lround((shelfWidth - 98) / x);
   const auto shelf = PosterLayout::Calculate(available, std::lround(shelfHeight / y), true);
-  const auto grid = PosterLayout::Calculate(available, std::lround(gridHeight / y), false);
+  const auto grid =
+      PosterLayout::Calculate(std::lround(content / x), std::lround(gridHeight / y), false);
   // Collect one extra eligible title to distinguish overflow from an exact fit.
   m_shelfCapacity = shelf.columns;
   m_gridPrefetch = 4 * grid.columns;
@@ -607,9 +612,12 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   const int scrollbarInset = GetCoordsRes().iHeight / 20;
   homeDimensions.insert({{"@shelfWidth", shelfWidth}, {"@moreLeft", moreLeft},
                          {"@moreWidth", moreWidth},
+                         {"@sheetWidth", shelfWidth + 8}, {"@sheetHeight", GetCoordsRes().iHeight - 44},
+                         {"@sheetShadowWidth", shelfWidth + 128},
+                         {"@sheetShadowHeight", GetCoordsRes().iHeight + 76},
                          {"@content", content}, {"@shelfHeight", shelfHeight},
                          {"@contentLeft", contentLeft}, {"@importLeft", -contentLeft},
-                         {"@scrollbar", content + 46}, {"@scrollbarTop", scrollbarInset - 18},
+                         {"@scrollbar", content + 18}, {"@scrollbarTop", scrollbarInset - 18},
                          {"@scrollbarHeight", GetCoordsRes().iHeight - 2 * scrollbarInset},
                          {"@actionsLeft", actionsLeft}, {"@actions", content - actionsLeft},
                          {"@playerTop", GetCoordsRes().iHeight - 56},
@@ -671,7 +679,18 @@ bool CGUIWindowHome::OnAction(const CAction &action)
     g_application.StopPlaying();
     return true;
   }
-  const int focus = GetFocusedControlID();
+  int focus = GetFocusedControlID();
+  if (m_shelves.count(focus - MORE_BUTTON_BASE))
+  {
+    focus -= MORE_BUTTON_BASE;
+    if (back || action.GetID() == ACTION_MOVE_LEFT)
+    {
+      SET_CONTROL_FOCUS(focus, 0);
+      return true;
+    }
+    if (!vertical)
+      return CGUIWindow::OnAction(action);
+  }
   if (IsRailButton(focus))
   {
     // A late catalog response shouldn't close the rail once the viewer is navigating it.
@@ -707,7 +726,7 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       const int last = shelf->second.Size() - 1;
       if (selected.GetParam1() == last)
       {
-        OpenTitleGrid(shelf->first);
+        SET_CONTROL_FOCUS(MORE_BUTTON_BASE + focus, 0);
         return true;
       }
     }
@@ -1102,13 +1121,35 @@ void CGUIWindowHome::ShowTitles()
   UpdateActivePage();
   const bool browsing = m_catalogShow.isObject();
   const bool home = m_titleView == 0 && !browsing;
+  const bool expanded = m_titleView != 0 && !IsRailButton(m_titleView);
+  const int depth = static_cast<int>(expanded) + static_cast<int>(browsing) +
+                    static_cast<int>(m_catalogSeason.isObject());
+  // Replay only on a change of destination or level, never when a page of
+  // results arrives. Reset an unfinished transition before a repeated key.
+  const int previousDepth = GetProperty("ApplianceDepth").asInteger();
+  if (depth != previousDepth || m_titleView != GetProperty("ApplianceView").asInteger())
+  {
+    SetProperty("ApplianceDepth", depth);
+    SetProperty("ApplianceView", m_titleView);
+    SetProperty("ApplianceMotion", depth > previousDepth ? "enter" :
+                                   depth < previousDepth ? "back" : "page");
+    if (auto* content = GetControl(PAGE_CONTENT))
+    {
+      content->CGUIControl::ResetAnimation(ANIM_TYPE_WINDOW_OPEN);
+      content->CGUIControl::QueueAnimation(ANIM_TYPE_WINDOW_OPEN);
+    }
+  }
   SetProperty("ApplianceAtHome", home);
-  SetProperty("ApplianceExpandedShelf", m_titleView != 0 && m_titleView != SEARCH);
+  SetProperty("ApplianceExpandedShelf", expanded);
   SetProperty("ApplianceBrowsingShow", browsing);
   SetProperty("AppliancePagedCatalog", !browsing && (m_titleView == SEARCH || FindFeed(m_titleView)));
-  if (auto* panel = GetControl(TITLE_LIST))
+  if (auto* panel = dynamic_cast<CGUIPanelContainer*>(GetControl(TITLE_LIST)))
   {
-    panel->SetPosition(browsing ? 0 : m_gridInset, panel->GetYPosition());
+    const bool query = m_titleView == SEARCH && !m_search.empty();
+    const int top = depth ? 180 : (query ? 194 : 164);
+    panel->SetPosition(browsing ? 8 : m_gridInset, top - 18);
+    panel->SetTopPreview(top - (depth ? 22 : 0));
+    panel->SetHeight(GetCoordsRes().iHeight - top - (depth ? 22 : 0));
     panel->SetWidth(browsing ? GetCoordsRes().iWidth - 170 : m_gridWidth);
   }
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
@@ -1124,22 +1165,10 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceBrowseWatch", browsing && !unmatchedShow);
   SetProperty("ApplianceBrowseRefresh", browsing && !unmatchedShow && !m_catalogSeason.isObject() &&
               !KODI::APPLIANCE::IsLocalOnly());
-  // Fit each action to its current label, including the shorter Save Show state.
-  // Radio button descriptions append a selection indicator that is never drawn.
-  const auto fitAction = [this](int id)
-  {
-    if (auto* button = dynamic_cast<CGUIButtonControl*>(GetControl(id)))
-    {
-      const auto& label = button->GetLabelInfo();
-      CGUITextLayout text(label.font, false);
-      text.Update(button->CGUIButtonControl::GetDescription());
-      button->SetWidth(label.offsetX + std::ceil(text.GetTextWidth()) + 16.f);
-    }
-  };
   if (browsing && !unmatchedShow)
   {
     for (int id : {PLAY_TRAILER, MARK_WATCHED, RESET_WATCHED, REFRESH_DATA, SAVE_SHOW})
-      fitAction(id);
+      KODI::APPLIANCE::FitAction(GetControl(id), 16.f);
   }
   // Reserve room for a trailer even before its lookup completes. Season pages
   // can use the space that Refresh Data occupies on the show page.
@@ -1155,6 +1184,8 @@ void CGUIWindowHome::ShowTitles()
         width += refresh->GetWidth();
     }
     heading->SetWidth(width);
+    if (auto* context = GetControl(SECTION_CONTEXT))
+      context->SetWidth(width);
   }
   SetProperty("ApplianceLocalOnly", KODI::APPLIANCE::IsLocalOnly());
   SetProperty("ApplianceQuery", m_titleView == SEARCH ? m_search : std::string{});
@@ -1167,7 +1198,7 @@ void CGUIWindowHome::ShowTitles()
   const bool savedGrid = !browsing && m_titleView == FAVORITES;
   const auto* sortSetting = browsing ? nullptr : CollectionSortSetting(m_titleView);
   if (sortSetting)
-    fitAction(SORT_COLLECTION);
+    KODI::APPLIANCE::FitAction(GetControl(SORT_COLLECTION), 16.f);
   const auto order = sortSetting
                          ? CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(sortSetting)
                          : std::string{};
@@ -1613,6 +1644,8 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceBrowseSort", sortSetting && !grid.IsEmpty());
   if (home)
   {
+    SetProperty("ApplianceParent", std::string{});
+    SetProperty("ApplianceSection", std::string{});
     BindShelf(CONTINUE_WATCHING, grid);
     BindCatalogShelf(RECOMMENDED_MOVIES);
     BindCatalogShelf(RECOMMENDED_SHOWS);
@@ -1643,9 +1676,20 @@ void CGUIWindowHome::ShowTitles()
                       m_titleView == LOCAL_MEDIA ? 42160 : m_titleView == WATCHED ? 16102 :
                       m_titleView == RECOMMENDED_MOVIES ? 42259 :
                       m_titleView == RECOMMENDED_SHOWS ? 42261 : 283;
-  auto section = browsing ? m_catalogShow["name"].asString() : g_localizeStrings.Get(heading);
+  const auto& destination = g_localizeStrings.Get(m_titleView ? heading : 10000);
+  std::string parent;
   if (episodes)
-    section += " - " + SeasonLabel(m_catalogSeason["season_number"].asInteger());
+    parent = m_catalogShow["name"].asString();
+  else if (browsing)
+    parent = destination;
+  else if (expanded)
+    parent = g_localizeStrings.Get(10000);
+  SetProperty("ApplianceParent", parent);
+  auto section = browsing ? m_catalogShow["name"].asString() : destination;
+  if (episodes)
+    section = SeasonLabel(m_catalogSeason["season_number"].asInteger());
+  else if (search)
+    section = m_search.empty() ? g_localizeStrings.Get(137) : "“" + m_search + "”";
   if (!grid.IsEmpty() && m_catalogError)
     section += " · " + g_localizeStrings.Get(m_catalogError);
   SetProperty("ApplianceSection", section);
@@ -1669,7 +1713,7 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
   const int count = std::min(m_shelfCapacity, cards.Size());
   for (int i = 0; i < count; ++i)
     preview.Add(cards.Get(i));
-  // Keep the overflow indicator outside the list so focus always lands on a title.
+  // The separate grid button leaves the last poster selected for the return trip.
   const auto id = std::to_string(control);
   std::string art;
   if (overflow)
@@ -1680,6 +1724,8 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
   SetProperty("ApplianceMoreArt" + id, art);
   SetProperty("ApplianceMore" + id, overflow);
   BindCards(control, m_shelves[control], preview);
+  if (!overflow && GetFocusedControlID() == MORE_BUTTON_BASE + control)
+    SET_CONTROL_FOCUS(control, 0);
 }
 
 void CGUIWindowHome::BindCatalogShelf(int control)
@@ -2202,7 +2248,9 @@ void CGUIWindowHome::OpenApplianceSettings()
     const int updates = KODI::APPLIANCE::UPDATE::Enabled() ? dialog->Add("System Updates") : -1;
     const int power = dialog->Add(g_localizeStrings.Get(33060));
     dialog->SetInitialFocus(selected);
+    SetProperty("ApplianceSettingsRoot", true);
     dialog->Open();
+    SetProperty("ApplianceSettingsRoot", false);
     if (!dialog->IsConfirmed())
       return;
 
@@ -2837,6 +2885,12 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
       default:
       {
         const int sender = message.GetSenderId();
+        const int shelf = sender - MORE_BUTTON_BASE;
+        if (m_shelves.count(shelf) && GetProperty("ApplianceMore" + std::to_string(shelf)).asBoolean())
+        {
+          OpenTitleGrid(shelf);
+          return true;
+        }
         if (sender != TITLE_LIST && !m_shelves.count(sender))
           break;
         const int action = message.GetParam1();

@@ -3,13 +3,13 @@
 	<visible>Window.IsActive(fullscreenvideo)</visible>
 	<visible>![Window.IsActive(sliderdialog) | Window.IsActive(pvrosdchannels) | Window.IsActive(pvrchannelguide) | Window.IsActive(pvrguideinfo) | Window.IsActive(1110)]</visible>
 	<visible>Player.Seeking | Player.HasPerformedSeek(3) | [Player.Paused + !Player.Caching] | Player.Forwarding | Player.Rewinding | Player.ShowInfo | Window.IsActive(fullscreeninfo) | Player.ShowTime | Window.IsActive(videoosd) | Window.IsActive(musicosd) | Window.IsActive(playerprocessinfo) | !String.IsEmpty(Player.SeekNumeric) | !String.IsEmpty(PVR.ChannelNumberInput)</visible>
-	<include>Animation_BottomSlide</include>
+	<include>Animation_DialogPopupOpenClose</include>
 	<depth>DepthOSD</depth>
 	<zorder>0</zorder>
 	<controls>
 		<include>PVRChannelNumberInput</include>
 		<control type="group">
-			<animation effect="slide" start="0,200" end="0,0" time="300" tween="cubic" easing="out">VisibleChange</animation>
+			<animation effect="slide" start="0,18" end="0,0" time="150" tween="cubic" easing="out">VisibleChange</animation>
 			<visible>Player.ShowInfo | Window.IsActive(fullscreeninfo) | Player.ShowTime | Window.IsActive(videoosd) | Window.IsActive(musicosd) | Window.IsActive(playerprocessinfo) | Window.IsActive(pvrosdchannels) | Window.IsActive(pvrchannelguide) | ![!String.IsEmpty(Player.SeekNumeric) | Player.Seeking | Player.HasPerformedSeek(3) | Player.Forwarding | Player.Rewinding | Player.Paused] | !String.IsEmpty(PVR.ChannelNumberInput)</visible>
 			<visible>!Player.HasGame</visible>
 			<bottom>0</bottom>
@@ -55,7 +55,6 @@
 					<width>800</width>
 					<height>50</height>
 					<align>right</align>
-					<include>Animation_BottomSlide</include>
 					<orientation>horizontal</orientation>
 					<itemgap>5</itemgap>
 					<visible>[Player.ShowInfo | Window.IsActive(fullscreeninfo)] + !Player.ChannelPreviewActive + Window.IsActive(fullscreenvideo)</visible>
@@ -91,7 +90,6 @@
 					<width>800</width>
 					<height>50</height>
 					<align>right</align>
-					<include>Animation_BottomSlide</include>
 					<orientation>horizontal</orientation>
 					<itemgap>10</itemgap>
 					<visible>Player.ShowInfo + !Player.ChannelPreviewActive + Window.IsActive(visualisation)</visible>
@@ -315,12 +313,9 @@
 				<shadowcolor>text_shadow</shadowcolor>
 				<font>WeatherTemp</font>
 			</control>
-			<control type="image">
-				<left>0</left>
-				<width>100%</width>
-				<height>240</height>
-				<include>ApplianceDialogSurface</include>
-			</control>
+			<include content="ApplianceOverlay">
+				<param name="height" value="240" />
+			</include>
 			<control type="image">
 				<left>20</left>
 				<top>20</top>
@@ -382,12 +377,9 @@
 			<animation effect="fade" start="100" end="0" time="100">Hidden</animation>
 			<bottom>0</bottom>
 			<height>470</height>
-			<control type="image">
-				<left>0</left>
-				<width>100%</width>
-				<height>330</height>
-				<include>ApplianceDialogSurface</include>
-			</control>
+			<include content="ApplianceOverlay">
+				<param name="height" value="330" />
+			</include>
 			<control type="image">
 				<depth>DepthOSD+</depth>
 				<left>10</left>

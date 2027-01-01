@@ -16,14 +16,9 @@
 		<control type="group">
 			<bottom>0</bottom>
 			<height>550</height>
-			<control type="image">
-				<left>0</left>
-				<width>100%</width>
-				<height>410</height>
-				<animation effect="fade" start="0" end="100" time="300">WindowOpen</animation>
-				<animation effect="fade" start="100" end="0" time="300">WindowClose</animation>
-				<include>ApplianceDialogSurface</include>
-			</control>
+			<include content="ApplianceOverlay">
+				<param name="height" value="410" />
+			</include>
 			<control type="textbox">
 				<left>0</left>
 				<top>1</top>

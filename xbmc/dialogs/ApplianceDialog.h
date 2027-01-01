@@ -45,6 +45,8 @@ inline void FitMenu(CGUIControlGroup& window, int listId, float rowHeight, int f
   const float offset = (panel->GetHeight() - height) / 2;
   panel->SetPosition(panel->GetXPosition(), panel->GetYPosition() + offset);
   panel->SetHeight(height);
+  if (auto* shadow = panel->GetControl(22003))
+    shadow->SetHeight(height + 120); // Match the skin's 60-unit padding on both sides.
   surface->SetHeight(height);
   shield->SetHeight(height);
 }

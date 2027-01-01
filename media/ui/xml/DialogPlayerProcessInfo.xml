@@ -10,13 +10,12 @@
 			<bottom>0</bottom>
 			<height>250</height>
 			<animation effect="slide" end="0,-20" time="150" condition="VideoPlayer.Content(LiveTV)">conditional</animation>
-			<control type="image">
-				<left>30</left>
-				<top>-220</top>
-				<right>30</right>
-				<height>330</height>
-				<include>ApplianceDialogSurface</include>
-			</control>
+			<include content="ApplianceOverlay">
+				<param name="left" value="30" />
+				<param name="top" value="-220" />
+				<param name="height" value="330" />
+				<param name="width" value="1860" />
+			</include>
 			<control type="grouplist">
 				<left>50</left>
 				<top>-204</top>

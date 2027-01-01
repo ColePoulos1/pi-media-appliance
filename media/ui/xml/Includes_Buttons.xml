@@ -13,7 +13,7 @@
 		<textureradiooffdisabled colordiffuse="disabled">$PARAM[texture]</textureradiooffdisabled>
 		<include>ApplianceOSDButtonBackground</include>
 		<width>76</width>
-		<animation center="38,38" effect="zoom" end="100" reversible="false" start="95" time="480" tween="back">Focus</animation>
+		<animation center="38,38" effect="zoom" end="100" start="96" time="100" tween="cubic" easing="out">Focus</animation>
 		<height>76</height>
 		<radiowidth>74</radiowidth>
 		<radioheight>74</radioheight>
@@ -407,5 +407,149 @@
 				<label>$INFO[ListItem.Label]</label>
 			</control>
 		</focusedlayout>
+	</include>
+	<include name="VideoInfoMetadataRows">
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="151" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[42265]: [/COLOR]$VAR[VideoInfoLength]" />
+			<param name="altlabel" value="$LOCALIZE[42265]: $VAR[VideoInfoLength]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Duration)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="146" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[40003]: [/COLOR]$INFO[ListItem.VideoVersionName]" />
+			<param name="altlabel" value="$LOCALIZE[40003]: $INFO[ListItem.VideoVersionname]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.VideoVersionName)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="147" />
+			<param name="label" value="$INFO[ListItem.Director,[COLOR FFB2DCFF]$LOCALIZE[20339]: [/COLOR]]" />
+			<param name="altlabel" value="$INFO[ListItem.Director,$LOCALIZE[20339]: ]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Director)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="148" />
+			<param name="label" value="$INFO[ListItem.Writer,[COLOR FFB2DCFF]$LOCALIZE[20417]: [/COLOR]]" />
+			<param name="altlabel" value="$INFO[ListItem.Writer,$LOCALIZE[20417]: ]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Writer)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="149" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[563]: [/COLOR]$INFO[ListItem.RatingAndVotes]" />
+			<param name="altlabel" value="$LOCALIZE[563]: $INFO[ListItem.RatingAndVotes]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.RatingAndVotes)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="150" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[515]: [/COLOR]$INFO[ListItem.Genre]" />
+			<param name="altlabel" value="$LOCALIZE[515]: $INFO[ListItem.Genre]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Genre) + [String.IsEqual(ListItem.DBType,musicvideo) | String.IsEqual(ListItem.DBType,movie)]" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="152" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[21875]: [/COLOR]$INFO[ListItem.Country]" />
+			<param name="altlabel" value="$LOCALIZE[21875]: $INFO[ListItem.Country]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Country)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="153" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[29909]: [/COLOR]$INFO[ListItem.Studio]" />
+			<param name="altlabel" value="$LOCALIZE[29909]: $INFO[ListItem.Studio]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Studio)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="154" />
+			<param name="label" value="[COLOR FFB2DCFF]$VAR[FirstAiredLabel]: [/COLOR]$INFO[ListItem.Premiered]" />
+			<param name="altlabel" value="$VAR[FirstAiredLabel]: $INFO[ListItem.Premiered]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Premiered)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="155" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[31048]: [/COLOR]$INFO[ListItem.Season,, $LOCALIZE[36905]]$INFO[ListItem.Episode, (, $LOCALIZE[20453])]" />
+			<param name="altlabel" value="$LOCALIZE[31048]: $INFO[ListItem.Season,, $LOCALIZE[36905]]$INFO[ListItem.Episode, (, $LOCALIZE[20453])]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Season) + String.IsEqual(ListItem.DBType,tvshow)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="156" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[31048]: [/COLOR]$INFO[ListItem.Episode,, $LOCALIZE[20453]]" />
+			<param name="altlabel" value="$LOCALIZE[31048]: $INFO[ListItem.Episode,, $LOCALIZE[20453]]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Episode) + String.IsEqual(ListItem.DBType,season)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="157" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[31017]: [/COLOR]$INFO[ListItem.Mpaa]" />
+			<param name="altlabel" value="$LOCALIZE[31017]: $INFO[ListItem.Mpaa]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Mpaa)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="158" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[20457]: [/COLOR]$INFO[ListItem.Set]" />
+			<param name="altlabel" value="$LOCALIZE[20457]: $INFO[ListItem.Set]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Set)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="159" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[20459]: [/COLOR]$INFO[ListItem.Tag]" />
+			<param name="altlabel" value="$LOCALIZE[20459]: $INFO[ListItem.Tag]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Tag)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="160" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[126]: [/COLOR]$INFO[ListItem.Status]" />
+			<param name="altlabel" value="$LOCALIZE[126]: $INFO[ListItem.Status]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.Status)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="161" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[570]: [/COLOR]$INFO[ListItem.DateAdded]" />
+			<param name="altlabel" value="$LOCALIZE[570]: $INFO[ListItem.DateAdded]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.DateAdded) + [String.IsEqual(ListItem.DBType,episode) | String.IsEqual(ListItem.DBType,movie) | String.IsEqual(ListItem.DBType,musicvideo) | String.IsEqual(ListItem.DBType,video)]" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="163" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[576]: [/COLOR]$INFO[ListItem.PlayCount]" />
+			<param name="altlabel" value="$LOCALIZE[576]: $INFO[ListItem.PlayCount]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.PlayCount)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="164" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[568]: [/COLOR]$INFO[ListItem.LastPlayed]" />
+			<param name="altlabel" value="$LOCALIZE[568]: $INFO[ListItem.LastPlayed]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.LastPlayed)" />
+		</include>
+		<include content="InfoDialogMetadata">
+			<param name="control_id" value="165" />
+			<param name="label" value="[COLOR FFB2DCFF]$LOCALIZE[564]: [/COLOR][CAPITALIZE]$INFO[ListItem.DBType][/CAPITALIZE]" />
+			<param name="altlabel" value="$LOCALIZE[564]: [CAPITALIZE]$INFO[ListItem.DBType][/CAPITALIZE]" />
+			<param name="visible" value="!String.IsEmpty(ListItem.DBType)" />
+		</include>
+	</include>
+	<include name="ApplianceDetailButton">
+		<param name="visible">true</param>
+		<param name="icon_size">32</param>
+		<param name="icon_left">22</param>
+		<param name="onclick_1">noop</param>
+		<param name="onclick_2">noop</param>
+		<definition>
+			<control type="radiobutton" id="$PARAM[id]">
+				<width>$PARAM[width]</width>
+				<height>72</height>
+				<font>font12</font>
+				<textoffsetx>66</textoffsetx>
+				<textwidth>240</textwidth>
+				<aligny>center</aligny>
+				<radioposx>$PARAM[icon_left]</radioposx>
+				<radiowidth>$PARAM[icon_size]</radiowidth>
+				<radioheight>$PARAM[icon_size]</radioheight>
+				<include>ApplianceButton</include>
+				<include content="ApplianceActionIcon">
+					<param name="icon" value="$PARAM[icon]" />
+				</include>
+				<label>$PARAM[label]</label>
+				<visible>$PARAM[visible]</visible>
+				<onclick>$PARAM[onclick_1]</onclick>
+				<onclick>$PARAM[onclick_2]</onclick>
+			</control>
+		</definition>
 	</include>
 </includes>

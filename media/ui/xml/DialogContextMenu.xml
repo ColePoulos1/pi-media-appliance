@@ -12,8 +12,6 @@
 			<top>-1080</top>
 			<width>5760</width>
 			<height>3240</height>
-			<animation effect="fade" start="0" end="100" time="300">WindowOpen</animation>
-			<animation effect="fade" start="100" end="0" time="200">WindowClose</animation>
 			<texture colordiffuse="B0FFFFFF">colors/black.png</texture>
 		</control>
 		<control type="button">
@@ -26,13 +24,18 @@
 			<onclick>Action(close)</onclick>
 		</control>
 		<control type="group">
+			<width>490</width>
+			<height>820</height>
+			<include content="ApplianceShadow">
+				<param name="id" value="22003" />
+			</include>
 			<control type="image" id="999">
 				<description>background image</description>
 				<left>0</left>
 				<top>0</top>
 				<width>490</width>
 				<height>820</height>
-				<texture border="23" colordiffuse="F20C211E">appliance/row.png</texture>
+				<include>ApplianceDialogSurface</include>
 			</control>
 			<control type="grouplist" id="996">
 				<description>grouplist for context buttons</description>

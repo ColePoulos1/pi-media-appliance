@@ -12,11 +12,11 @@
 			<centertop>50%</centertop>
 			<width>1020</width>
 			<height>480</height>
-			<control type="image">
-				<width>1020</width>
-				<height>480</height>
-				<texture border="35" colordiffuse="FF0C211E">appliance/round.png</texture>
-			</control>
+			<include>Animation_DialogPopupOpenClose</include>
+			<include content="ApplianceOverlay">
+				<param name="width" value="1020" />
+				<param name="height" value="480" />
+			</include>
 			<control type="label" id="1">
 				<left>48</left>
 				<top>28</top>

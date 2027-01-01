@@ -484,4 +484,26 @@
 		<value condition="ListItem.IsStereoscopic">$INFO[ListItem.Duration,$LOCALIZE[180]: ][CR]$VAR[VideoCodecVar,, ]$INFO[ListItem.VideoResolution,| , ]$VAR[VideoResolutionTypeVar,, ]$VAR[VideoHDRVar,| , ]| 3D $INFO[ListItem.VideoAspect,| ,:1 ]$VAR[AudioCodecVar,| , ]$VAR[AudioChannelsVar]</value>
 		<value>$INFO[ListItem.Duration,$LOCALIZE[180]: ][CR]$VAR[VideoCodecVar,, ]$INFO[ListItem.VideoResolution,| , ]$VAR[VideoResolutionTypeVar,, ]$VAR[VideoHDRVar,| , ]$INFO[ListItem.VideoAspect,| ,:1 ]$VAR[AudioCodecVar,| , ]$VAR[AudioChannelsVar]</value>
 	</variable>
+	<variable name="ApplianceContext">
+		<value condition="!String.IsEmpty(Window.Property(ApplianceParent))">←  $INFO[Window.Property(ApplianceParent)]</value>
+		<value condition="!String.IsEmpty(Window.Property(ApplianceQuery))">$LOCALIZE[283]</value>
+		<value></value>
+	</variable>
+	<variable name="ApplianceDetailContext">
+		<value condition="String.IsEqual(ListItem.DBType,episode)">$INFO[ListItem.TVShowTitle,,   /   ]$INFO[ListItem.Season,Season ,   /   ]$INFO[ListItem.Episode,Episode ]</value>
+		<value condition="String.IsEqual(ListItem.DBType,movie)">Movie</value>
+		<value>Video</value>
+	</variable>
+	<variable name="ApplianceDetailTitle">
+		<value condition="!String.IsEmpty(ListItem.Title)">$INFO[ListItem.Title]</value>
+		<value>$INFO[ListItem.Label]</value>
+	</variable>
+	<variable name="ApplianceDetailMeta">
+		<value condition="!String.IsEmpty(ListItem.Duration)">$INFO[ListItem.Year,,    ·    ]$INFO[ListItem.Genre,,    ·    ]$VAR[VideoInfoLength]</value>
+		<value>$INFO[ListItem.Year]$INFO[ListItem.Genre,    ]</value>
+	</variable>
+	<variable name="ApplianceCastText">
+		<value condition="Control.HasFocus(50)">FF0C211E</value>
+		<value>white</value>
+	</variable>
 </includes>

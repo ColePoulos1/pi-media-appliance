@@ -9,14 +9,18 @@
 			<include>FullScreenDimensions</include>
 			<texture>appliance/background.png</texture>
 		</control>
+		<control type="image">
+			<include>FullScreenDimensions</include>
+			<texture>appliance/shade.png</texture>
+		</control>
 	</include>
 	<include name="ApplianceButton">
 		<focusedcolor>FF0C211E</focusedcolor>
 		<texturefocus border="35">appliance/round.png</texturefocus>
-		<texturenofocus border="35" colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
+		<texturenofocus border="35">appliance/pill.png</texturenofocus>
 	</include>
 	<include name="ApplianceDialogSurface">
-		<texture border="35" colordiffuse="F50C211E">appliance/round.png</texture>
+		<texture border="38">appliance/glass.png</texture>
 	</include>
 	<include name="ApplianceFocusedLabel">
 		<textcolor>FF0C211E</textcolor>
@@ -25,14 +29,14 @@
 	<include name="ApplianceRowButton">
 		<focusedcolor>FF0C211E</focusedcolor>
 		<texturefocus border="23">appliance/row.png</texturefocus>
-		<texturenofocus border="23" colordiffuse="20FFFFFF">appliance/row.png</texturenofocus>
+		<texturenofocus border="23" colordiffuse="11FFFFFF">appliance/row.png</texturenofocus>
 	</include>
 	<include name="ApplianceListRow">
 		<control type="image">
 			<top>4</top>
 			<bottom>4</bottom>
 			<width>100%</width>
-			<texture border="23" colordiffuse="20FFFFFF">appliance/row.png</texture>
+			<texture border="23" colordiffuse="11FFFFFF">appliance/row.png</texture>
 		</control>
 	</include>
 	<include name="ApplianceListFocus">
@@ -51,23 +55,75 @@
 		<font>font32</font>
 		<include>ApplianceButton</include>
 	</include>
+	<include name="ApplianceShadow">
+		<param name="tint">FFFFFFFF</param>
+		<param name="id">0</param>
+		<definition>
+			<control type="image" id="$PARAM[id]">
+				<left>-60</left>
+				<top>-32</top>
+				<right>-60</right>
+				<bottom>-88</bottom>
+				<texture border="100" colordiffuse="$PARAM[tint]">appliance/elevation.png</texture>
+			</control>
+		</definition>
+	</include>
+	<include name="ApplianceOverlay">
+		<param name="left">0</param>
+		<param name="top">0</param>
+		<param name="width">100%</param>
+		<definition>
+			<control type="group">
+				<left>$PARAM[left]</left>
+				<top>$PARAM[top]</top>
+				<width>$PARAM[width]</width>
+				<height>$PARAM[height]</height>
+				<include>ApplianceShadow</include>
+				<control type="image">
+					<width>100%</width>
+					<height>100%</height>
+					<include>ApplianceDialogSurface</include>
+				</control>
+			</control>
+		</definition>
+	</include>
+	<include name="ApplianceDestinationDivider">
+		<definition>
+			<control type="image">
+				<top>$PARAM[top]</top>
+				<width>@content</width>
+				<height>1</height>
+				<texture>appliance/divider.png</texture>
+				<visible>$PARAM[visible]</visible>
+			</control>
+		</definition>
+	</include>
 	<include name="ApplianceNavigation">
 		<control type="group" id="56">
 			<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
+			<control type="image">
+				<left>13</left>
+				<centertop>50%</centertop>
+				<width>102</width>
+				<height>626</height>
+				<texture>appliance/rail.png</texture>
+				<visible>![ControlGroup(56).HasFocus + !Window.IsVisible(selectdialog)]</visible>
+				<animation effect="fade" time="100">VisibleChange</animation>
+			</control>
 			<control type="group">
-				<visible>ControlGroup(56).HasFocus</visible>
+				<visible>[ControlGroup(56).HasFocus + !Window.IsVisible(selectdialog)]</visible>
 				<animation effect="fade" start="0" end="100" time="140">VisibleChange</animation>
 				<control type="image">
 					<include>FullScreenDimensions</include>
-					<texture colordiffuse="66000000">colors/white.png</texture>
+					<texture colordiffuse="92000000">colors/white.png</texture>
 				</control>
 				<control type="group">
-					<animation effect="slide" start="-240,0" end="0,0" time="160" tween="cubic" easing="out">VisibleChange</animation>
+					<animation effect="slide" start="-100,0" end="0,0" time="160" tween="cubic" easing="out">VisibleChange</animation>
 					<control type="image">
 						<left>-36</left>
 						<width>400</width>
 						<height>100%</height>
-						<texture border="35" colordiffuse="E80C211E">appliance/round.png</texture>
+						<texture border="38" colordiffuse="F5FFFFFF">appliance/glass.png</texture>
 					</control>
 					<!-- Turn the skin's vertical fade into a soft shadow along the pane. -->
 					<control type="image">
@@ -165,7 +221,7 @@
 					<top>-8</top>
 					<width>96</width>
 					<height>96</height>
-					<texture>appliance/badge-ring.png</texture>
+					<texture colordiffuse="DCFFFFFF">appliance/badge-ring.png</texture>
 				</control>
 			</control>
 			<control type="radiobutton" id="$PARAM[id]">
@@ -176,7 +232,8 @@
 				<textcolor>00FFFFFF</textcolor>
 				<focusedcolor>00FFFFFF</focusedcolor>
 				<texturefocus>appliance/round.png</texturefocus>
-				<texturenofocus colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
+				<texturenofocus colordiffuse="08FFFFFF">appliance/round.png</texturenofocus>
+				<animation effect="fade" start="100" end="80" time="90" condition="!Control.HasFocus($PARAM[id]) + !String.IsEqual(Window.Property(ApplianceActivePage),$PARAM[id])">Conditional</animation>
 				<radioposx>$PARAM[offset]</radioposx>
 				<radiowidth>$PARAM[size]</radiowidth>
 				<radioheight>$PARAM[size]</radioheight>
@@ -196,9 +253,9 @@
 				<aligny>center</aligny>
 				<font>font32_title</font>
 				<label>$LOCALIZE[$PARAM[label]]</label>
-				<visible>ControlGroup(56).HasFocus</visible>
+				<visible>[ControlGroup(56).HasFocus + !Window.IsVisible(selectdialog)]</visible>
 				<animation effect="fade" start="0" end="100" time="120">VisibleChange</animation>
-				<animation effect="fade" start="100" end="65" time="100" condition="!Control.HasFocus($PARAM[id])">Conditional</animation>
+				<animation effect="fade" start="100" end="85" time="100" condition="!Control.HasFocus($PARAM[id])">Conditional</animation>
 			</control>
 		</definition>
 	</include>
@@ -249,7 +306,7 @@
 			<control type="image">
 				<width>$PARAM[width]</width>
 				<height>$PARAM[height]</height>
-				<texture colordiffuse="20FFFFFF">colors/white.png</texture>
+				<texture colordiffuse="20FFFFFF">appliance/poster-mask.png</texture>
 				<visible>$PARAM[visible]</visible>
 			</control>
 			<control type="image">
@@ -272,7 +329,7 @@
 				<control type="image">
 					<width>28</width>
 					<height>28</height>
-					<texture colordiffuse="20FFFFFF">appliance/round.png</texture>
+					<texture colordiffuse="D6081C1C">appliance/round.png</texture>
 					<visible>![$PARAM[focused]]</visible>
 				</control>
 				<control type="image">
@@ -340,7 +397,7 @@
 				<width>$PARAM[width]</width>
 				<height>6</height>
 				<texturebg colordiffuse="FF32534A">colors/white.png</texturebg>
-				<midtexture>colors/white.png</midtexture>
+				<midtexture colordiffuse="FF5CE6BE">colors/white.png</midtexture>
 				<info>ListItem.PercentPlayed</info>
 				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 			</control>
@@ -349,13 +406,13 @@
 				<top>$PARAM[height]</top>
 				<width>6</width>
 				<height>6</height>
-				<texture>colors/white.png</texture>
+				<texture colordiffuse="FF5CE6BE">colors/white.png</texture>
 				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
 			</control>
 			<control type="image">
 				<width>$PARAM[width]</width>
 				<height>$PARAM[height]</height>
-				<texture border="8">buttons/thumbnail_focused.png</texture>
+				<texture border="20" infill="false">appliance/focus.png</texture>
 				<visible>$PARAM[focused]</visible>
 			</control>
 		</definition>
@@ -386,7 +443,7 @@
 			<control type="image">
 				<width>@posterWidth</width>
 				<height>@posterHeight</height>
-				<texture background="true">$VAR[ApplianceCardArt]</texture>
+				<texture diffuse="appliance/poster-mask.png" background="true">$VAR[ApplianceCardArt]</texture>
 				<aspectratio>scale</aspectratio>
 			</control>
 			<include content="ApplianceCardOverlay">
@@ -410,7 +467,7 @@
 			<control type="image">
 				<width>224</width>
 				<height>336</height>
-				<texture background="true">$VAR[ApplianceCardArt]</texture>
+				<texture diffuse="appliance/poster-mask.png" background="true">$VAR[ApplianceCardArt]</texture>
 				<aspectratio>scale</aspectratio>
 			</control>
 			<control type="group">
@@ -418,7 +475,7 @@
 				<control type="image">
 					<width>224</width>
 					<height>336</height>
-					<texture colordiffuse="AAFFFFFF">colors/black.png</texture>
+					<texture colordiffuse="AA000000">appliance/poster-mask.png</texture>
 				</control>
 				<control type="image">
 					<left>11</left>
@@ -499,9 +556,11 @@
 				<visible>Integer.IsGreater(Container($PARAM[id]).NumItems,0)</visible>
 				<control type="label">
 					<width>@content</width>
+					<left>@inset</left>
 					<height>@headerHeight</height>
+					<aligny>center</aligny>
 					<label>$LOCALIZE[$PARAM[label]]</label>
-					<font>font25_title</font>
+					<font>font30_title</font>
 				</control>
 				<control type="list" id="$PARAM[id]">
 					<left>@inset</left>
@@ -518,7 +577,7 @@
 				</control>
 				<include content="ApplianceShelfPreview">
 					<param name="id" value="$PARAM[id]" />
-					<param name="active" value="Control.HasFocus($PARAM[id]) + Integer.IsEqual(Container($PARAM[id]).CurrentItem,Container($PARAM[id]).NumItems)" />
+					<param name="active" value="Control.HasFocus(8$PARAM[id]) | [Control.HasFocus($PARAM[id]) + Integer.IsEqual(Container($PARAM[id]).CurrentItem,Container($PARAM[id]).NumItems)]" />
 				</include>
 			</control>
 		</definition>
@@ -545,34 +604,32 @@
 						<control type="image">
 							<width>@posterWidth</width>
 							<height>@posterHeight</height>
-							<texture colordiffuse="FF2C5457">colors/white.png</texture>
+							<texture colordiffuse="FF2C5457">appliance/poster-mask.png</texture>
 						</control>
 						<control type="image">
 							<width>@posterWidth</width>
 							<height>@posterHeight</height>
-							<texture background="true">$INFO[Window.Property(ApplianceMoreArt$PARAM[id])]</texture>
+							<texture diffuse="appliance/poster-mask.png" background="true">$INFO[Window.Property(ApplianceMoreArt$PARAM[id])]</texture>
 							<aspectratio>scale</aspectratio>
 						</control>
 					</control>
 				</control>
-				<control type="group">
+				<control type="radiobutton" id="8$PARAM[id]">
 					<centerleft>50%</centerleft>
 					<centertop>50%</centertop>
 					<width>64</width>
 					<height>64</height>
 					<visible>$PARAM[active]</visible>
-					<control type="image">
-						<width>64</width>
-						<height>64</height>
-						<texture colordiffuse="A6000000">appliance/round.png</texture>
-					</control>
-					<control type="image">
-						<left>14</left>
-						<top>14</top>
-						<width>36</width>
-						<height>36</height>
-						<texture>appliance/grid.png</texture>
-					</control>
+					<onright>noop</onright>
+					<texturefocus>appliance/round.png</texturefocus>
+					<texturenofocus colordiffuse="A6000000">appliance/round.png</texturenofocus>
+					<radioposx>14</radioposx>
+					<radioposy>14</radioposy>
+					<radiowidth>36</radiowidth>
+					<radioheight>36</radioheight>
+					<include content="ApplianceActionIcon">
+						<param name="icon" value="appliance/grid.png" />
+					</include>
 				</control>
 			</control>
 		</definition>

@@ -49,12 +49,18 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
 
 TEST(TestAppliancePlayback, ResponsivePosterRows)
 {
-  const auto home = PosterLayout::Calculate(1694, 942, true);
-  const auto grid = PosterLayout::Calculate(1694, 926, false);
+  const auto home = PosterLayout::Calculate(1658, 942, true);
+  const auto grid = PosterLayout::Calculate(1686, 916, false);
   EXPECT_EQ(7, home.columns);
   EXPECT_EQ(2, 942 / home.pitchY);
   EXPECT_EQ(7, grid.columns);
-  EXPECT_EQ(2, 926 / grid.pitchY);
+  // Collections, search results and inset shelves share one column pitch.
+  for (int viewport : {916, 886, 878})
+  {
+    EXPECT_EQ(2, viewport / grid.pitchY);
+    EXPECT_GE(5 * (viewport % grid.pitchY), grid.posterHeight);
+    EXPECT_LT(5 * (viewport % grid.pitchY), 4 * grid.posterHeight);
+  }
 
   for (const bool shelf : {false, true})
   {

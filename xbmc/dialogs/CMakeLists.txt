@@ -30,7 +30,8 @@ set(SOURCES GUIDialogApplianceUpdate.cpp
             GUIDialogVolumeBar.cpp
             GUIDialogYesNo.cpp)
 
-set(HEADERS ApplianceDialog.h
+set(HEADERS ApplianceAction.h
+            ApplianceDialog.h
             GUIDialogApplianceUpdate.h
             GUIDialogBoxBase.h
             GUIDialogBusy.h

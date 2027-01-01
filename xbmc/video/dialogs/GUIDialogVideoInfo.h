@@ -69,6 +69,7 @@ public:
   static void ShowFor(const CFileItem& item);
 
 protected:
+  void AllocResources(bool forceLoad) override;
   void OnInitWindow() override;
   void Update();
   void SetLabel(int iControl, const std::string& strLabel);

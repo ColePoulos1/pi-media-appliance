@@ -8,15 +8,12 @@
 			<top>20</top>
 			<centerleft>50%</centerleft>
 			<width>840</width>
-			<control type="image">
-				<left>-20</left>
-				<top>-30</top>
-				<width>840</width>
-				<height>155</height>
-				<include>ApplianceDialogSurface</include>
-				<bordertexture border="21" infill="false">overlays/shadow.png</bordertexture>
-				<bordersize>20</bordersize>
-			</control>
+			<height>135</height>
+			<include content="ApplianceOverlay">
+				<param name="top" value="-10" />
+				<param name="width" value="840" />
+				<param name="height" value="155" />
+			</include>
 			<control type="label" id="10">
 				<description>Dialog header</description>
 				<left>40</left>
