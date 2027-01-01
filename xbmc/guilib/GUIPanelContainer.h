@@ -27,6 +27,8 @@ public:
   CGUIPanelContainer* Clone() const override { return new CGUIPanelContainer(*this); }
 
   void SetPartialRowBrightness(float value) { m_partialRowBrightness = value; }
+  void SetTopPreview(float height) { m_topPreview = height; }
+  CRect CalcRenderRegion() const override;
   void Process(unsigned int currentTime, CDirtyRegionList &dirtyregions) override;
   void Render() override;
   bool OnAction(const CAction &action) override;
@@ -58,8 +60,10 @@ protected:
 
   int GetCurrentRow() const;
   int GetCurrentColumn() const;
+  void GetPanelCacheOffsets(int& before, int& after) const;
 
   float m_partialRowBrightness{1.0f};
+  float m_topPreview{0.0f};
   int m_itemsPerRow;
 };
 

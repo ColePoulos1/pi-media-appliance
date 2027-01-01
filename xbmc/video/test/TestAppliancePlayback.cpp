@@ -49,13 +49,13 @@ FileCandidate Remote(const TitleContext& title, char hashDigit, FileSize size)
 
 TEST(TestAppliancePlayback, ResponsivePosterRows)
 {
-  const auto home = PosterLayout::Calculate(1724, 942, true);
+  const auto home = PosterLayout::Calculate(1694, 942, true);
   EXPECT_EQ(10, home.columns);
-  EXPECT_EQ(10, PosterLayout::Calculate(1724, 926, false).columns);
+  EXPECT_EQ(10, PosterLayout::Calculate(1694, 926, false).columns);
 
   for (const bool shelf : {false, true})
   {
-    for (const int width : {1200, 1552, 1724, 1780, 2300})
+    for (const int width : {1200, 1552, 1694, 1780, 2300})
     {
       for (int height = 600; height <= 1440; ++height)
       {

@@ -51,11 +51,103 @@
 		<font>font32</font>
 		<include>ApplianceButton</include>
 	</include>
-	<include name="ApplianceHeaderButton">
+	<include name="ApplianceNavigation">
+		<control type="group" id="56">
+			<visible>String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
+			<control type="group">
+				<visible>ControlGroup(56).HasFocus</visible>
+				<animation effect="fade" start="0" end="100" time="140">VisibleChange</animation>
+				<control type="image">
+					<include>FullScreenDimensions</include>
+					<texture colordiffuse="66000000">colors/white.png</texture>
+				</control>
+				<control type="group">
+					<animation effect="slide" start="-240,0" end="0,0" time="160" tween="cubic" easing="out">VisibleChange</animation>
+					<control type="image">
+						<left>-36</left>
+						<width>400</width>
+						<height>100%</height>
+						<texture border="35" colordiffuse="D60C211E">appliance/round.png</texture>
+					</control>
+					<!-- Turn the skin's vertical fade into a soft shadow along the pane. -->
+					<control type="image">
+						<centerleft>410</centerleft>
+						<centertop>50%</centertop>
+						<width>1080</width>
+						<height>92</height>
+						<texture colordiffuse="A0FFFFFF">overlays/overlayfade.png</texture>
+						<animation effect="rotate" end="-90" center="auto" time="0" condition="true">Conditional</animation>
+					</control>
+				</control>
+				<control type="image">
+					<left>64</left>
+					<top>48</top>
+					<width>204</width>
+					<height>60</height>
+					<include>ColdiLogo</include>
+				</control>
+			</control>
+			<control type="group">
+				<left>24</left>
+				<centertop>50%</centertop>
+				<height>496</height>
+				<include content="ApplianceNavigationButton">
+					<param name="id" value="11" />
+					<param name="top" value="0" />
+					<param name="label" value="137" />
+					<param name="icon" value="icons/search.png" />
+					<param name="size" value="36" />
+					<param name="offset" value="22" />
+					<param name="up" value="noop" />
+					<param name="down" value="54" />
+				</include>
+				<include content="ApplianceNavigationButton">
+					<param name="id" value="54" />
+					<param name="top" value="104" />
+					<param name="label" value="42110" />
+					<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
+					<param name="size" value="76" />
+					<param name="offset" value="2" />
+					<param name="up" value="11" />
+					<param name="down" value="55" />
+				</include>
+				<include content="ApplianceNavigationButton">
+					<param name="id" value="55" />
+					<param name="top" value="208" />
+					<param name="label" value="42260" />
+					<param name="icon" value="appliance/downloaded.png" />
+					<param name="size" value="44" />
+					<param name="offset" value="18" />
+					<param name="up" value="54" />
+					<param name="down" value="57" />
+				</include>
+				<include content="ApplianceNavigationButton">
+					<param name="id" value="57" />
+					<param name="top" value="312" />
+					<param name="label" value="16102" />
+					<param name="icon" value="appliance/watched.png" />
+					<param name="size" value="44" />
+					<param name="offset" value="18" />
+					<param name="up" value="55" />
+					<param name="down" value="14" />
+				</include>
+				<include content="ApplianceNavigationButton">
+					<param name="id" value="14" />
+					<param name="top" value="416" />
+					<param name="label" value="5" />
+					<param name="icon" value="icons/settings.png" />
+					<param name="size" value="44" />
+					<param name="offset" value="18" />
+					<param name="up" value="57" />
+					<param name="down" value="noop" />
+				</include>
+			</control>
+		</control>
+	</include>
+	<include name="ApplianceNavigationButton">
 		<definition>
 			<control type="radiobutton" id="$PARAM[id]">
-				<left>$PARAM[left]</left>
-				<top>20</top>
+				<top>$PARAM[top]</top>
 				<width>80</width>
 				<height>80</height>
 				<label>$LOCALIZE[$PARAM[label]]</label>
@@ -63,17 +155,28 @@
 				<focusedcolor>00FFFFFF</focusedcolor>
 				<texturefocus>appliance/round.png</texturefocus>
 				<texturenofocus colordiffuse="20FFFFFF">appliance/round.png</texturenofocus>
-				<radioposx>18</radioposx>
-				<radiowidth>44</radiowidth>
-				<radioheight>44</radioheight>
+				<radioposx>$PARAM[offset]</radioposx>
+				<radiowidth>$PARAM[size]</radiowidth>
+				<radioheight>$PARAM[size]</radioheight>
 				<include content="ApplianceActionIcon">
 					<param name="icon" value="$PARAM[icon]" />
 				</include>
-				<onleft>$PARAM[onleft]</onleft>
-				<onright>$PARAM[onright]</onright>
-				<ondown condition="Control.IsVisible(21) + Integer.IsEqual(Container(20).NumItems,0)">21</ondown>
-				<ondown condition="Control.IsVisible(42) + Integer.IsEqual(Container(20).NumItems,0)">42</ondown>
-				<ondown>20</ondown>
+				<onup>$PARAM[up]</onup>
+				<ondown>$PARAM[down]</ondown>
+				<onleft>noop</onleft>
+				<onright>noop</onright>
+			</control>
+			<control type="label">
+				<left>104</left>
+				<top>$PARAM[top]</top>
+				<width>210</width>
+				<height>80</height>
+				<aligny>center</aligny>
+				<font>font32_title</font>
+				<label>$LOCALIZE[$PARAM[label]]</label>
+				<visible>ControlGroup(56).HasFocus</visible>
+				<animation effect="fade" start="0" end="100" time="120">VisibleChange</animation>
+				<animation effect="fade" start="100" end="65" time="100" condition="!Control.HasFocus($PARAM[id])">Conditional</animation>
 			</control>
 		</definition>
 	</include>
@@ -87,15 +190,15 @@
 		</definition>
 	</include>
 	<include name="ApplianceBrowseButton">
-		<param name="icon_x">22</param>
+		<param name="icon_x">16</param>
 		<param name="icon_size">32</param>
 		<definition>
 			<control type="radiobutton" id="$PARAM[id]">
 				<width>$PARAM[width]</width>
 				<height>72</height>
 				<include>ApplianceButton</include>
-				<font>font12</font>
-				<textoffsetx>64</textoffsetx>
+				<font>font10</font>
+				<textoffsetx>56</textoffsetx>
 				<textwidth>$PARAM[textwidth]</textwidth>
 				<radioposx>$PARAM[icon_x]</radioposx>
 				<radiowidth>$PARAM[icon_size]</radiowidth>
@@ -108,14 +211,6 @@
 			</control>
 		</definition>
 	</include>
-	<variable name="ApplianceSearchLabel">
-		<value condition="String.IsEqual(Window.Property(ApplianceWideSearchPrompt),true)">$LOCALIZE[42258]</value>
-		<value>$LOCALIZE[137]</value>
-	</variable>
-	<variable name="ApplianceSearchTint">
-		<value condition="Control.HasFocus(11)">FF0C211E</value>
-		<value>white</value>
-	</variable>
 	<variable name="ApplianceCardArt">
 		<value condition="!String.IsEmpty(ListItem.Art(poster))">$INFO[ListItem.Art(poster)]</value>
 		<value condition="!String.IsEmpty(ListItem.Art(thumb))">$INFO[ListItem.Art(thumb)]</value>
@@ -380,7 +475,7 @@
 				<height>@pitchY</height>
 				<visible>Integer.IsGreater(Container($PARAM[id]).NumItems,0)</visible>
 				<control type="label">
-					<width>1724</width>
+					<width>@content</width>
 					<height>@headerHeight</height>
 					<label>$LOCALIZE[$PARAM[label]]</label>
 					<font>font25_title</font>
@@ -392,7 +487,7 @@
 					<height>@listHeight</height>
 					<scrolltime tween="cubic" easing="out">180</scrolltime>
 					<orientation>horizontal</orientation>
-					<onleft>noop</onleft>
+					<onleft>11</onleft>
 					<onright>noop</onright>
 					<include content="ApplianceCardLayouts">
 						<param name="id" value="$PARAM[id]" />

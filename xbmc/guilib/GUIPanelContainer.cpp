@@ -29,6 +29,21 @@ CGUIPanelContainer::CGUIPanelContainer(int parentID, int controlID, float posX, 
 
 CGUIPanelContainer::~CGUIPanelContainer(void) = default;
 
+void CGUIPanelContainer::GetPanelCacheOffsets(int& before, int& after) const
+{
+  GetCacheOffsets(before, after);
+  // Keep the previous row drawable even while preloading in the other direction.
+  if (m_topPreview > 0.0f)
+    before = std::max(before, 1);
+}
+
+CRect CGUIPanelContainer::CalcRenderRegion() const
+{
+  CRect region = CGUIControl::CalcRenderRegion();
+  region.y1 -= m_topPreview;
+  return region;
+}
+
 void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dirtyregions)
 {
   ValidateOffset();
@@ -44,7 +59,7 @@ void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dir
   int offset = (int)(m_scroller.GetValue() / m_layout->Size(m_orientation));
 
   int cacheBefore, cacheAfter;
-  GetCacheOffsets(cacheBefore, cacheAfter);
+  GetPanelCacheOffsets(cacheBefore, cacheAfter);
 
   // Free memory not used on screen
   if ((int)m_items.size() > m_itemsPerPage + cacheBefore + cacheAfter)
@@ -70,8 +85,8 @@ void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dir
 
       if (m_orientation == VERTICAL)
       {
-        const CGUIRowBrightness tint(m_partialRowBrightness, pos, m_layout->Size(VERTICAL),
-                                     m_posY + m_height);
+        const CGUIRowBrightness tint(m_partialRowBrightness, pos - m_posY, m_layout->Size(VERTICAL),
+                                     m_height, m_topPreview);
         ProcessItem(origin.x + col * m_layout->Size(HORIZONTAL), pos, item, focused, currentTime,
                     dirtyregions);
       }
@@ -105,9 +120,10 @@ void CGUIPanelContainer::Render()
   int offset = (int)(m_scroller.GetValue() / m_layout->Size(m_orientation));
 
   int cacheBefore, cacheAfter;
-  GetCacheOffsets(cacheBefore, cacheAfter);
+  GetPanelCacheOffsets(cacheBefore, cacheAfter);
 
-  if (CServiceBroker::GetWinSystem()->GetGfxContext().SetClipRegion(m_posX, m_posY, m_width, m_height))
+  if (CServiceBroker::GetWinSystem()->GetGfxContext().SetClipRegion(
+          m_posX, m_posY - m_topPreview, m_width, m_height + m_topPreview))
   {
     CPoint origin = CPoint(m_posX, m_posY) + m_renderOffset;
     float pos = (m_orientation == VERTICAL) ? origin.y : origin.x;
@@ -583,7 +599,8 @@ void CGUIPanelContainer::SelectItem(int item)
 
 bool CGUIPanelContainer::HasPreviousPage() const
 {
-  return (GetOffset() > 0);
+  // Keep the header hidden until the preview has actually scrolled away.
+  return GetOffset() > 0 || (m_topPreview > 0 && m_scroller.GetValue() > 0);
 }
 
 bool CGUIPanelContainer::HasNextPage() const

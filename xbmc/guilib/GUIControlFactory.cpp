@@ -1255,6 +1255,10 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       bool snapToItem{false};
       XMLUtils::GetBoolean(pControlNode, "snaptoitem", snapToItem);
       list->SetSnapToItem(snapToItem);
+      float topPreview{0.0f};
+      if (orientation == VERTICAL &&
+          XMLUtils::GetFloat(pControlNode, "toppreview", topPreview, 0.0f, height))
+        list->SetTopPreview(topPreview);
       float brightness{1.0f};
       if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
       {
@@ -1564,6 +1568,10 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       pcontrol->LoadListProvider(pControlNode, defaultControl, defaultAlways);
       pcontrol->SetType(viewType, viewLabel);
       pcontrol->SetPageControl(pageControl);
+      float topPreview{0.0f};
+      if (orientation == VERTICAL &&
+          XMLUtils::GetFloat(pControlNode, "toppreview", topPreview, 0.0f, height))
+        pcontrol->SetTopPreview(topPreview);
       float brightness{1.0f};
       if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
         pcontrol->SetPartialRowBrightness(brightness);

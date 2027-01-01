@@ -54,7 +54,9 @@ private:
   bool Load(TiXmlElement* root) override;
   void OnDeinitWindow(int nextWindowID) override;
   void ShowHomeFeed();
+  std::vector<int> HomeRows() const;
   void RestoreBrowseFocus();
+  void OpenTitleGrid(int view);
   void ShowTitles();
   void DecorateCards(const CFileItemList& cards);
   void PrefetchGrid(bool retry);
@@ -125,7 +127,9 @@ private:
   std::string m_showCard;
   std::string m_seasonCard;
   int m_openSeason{-1};
-  int m_originShelf{11};
+  int m_originShelf{0};
+  int m_railReturn{0};
+  bool m_waitingForContent{false};
   int m_shelfColumn{0};
   int m_trendingError{0};
   std::string m_search;

@@ -36,6 +36,8 @@ public:
   float GetHeight() const override;
   virtual float Size() const;
   void SetInvalid() override;
+  void SetTopPreview(float height) { m_topPreview = height; }
+  CRect CalcRenderRegion() const override;
 
   void SetPartialRowBrightness(float value, const std::string& condition)
   {
@@ -73,6 +75,7 @@ protected:
   EVENT_RESULT OnMouseEvent(const CPoint& point, const KODI::MOUSE::CMouseEvent& event) override;
   bool IsControlOnScreen(float pos, const CGUIControl* control) const;
   void ValidateOffset();
+  float SnapOffset(float target) const;
   void CalculateItemGap();
   inline float Size(const CGUIControl *control) const;
   void ScrollTo(float offset);
@@ -122,6 +125,7 @@ protected:
   int m_focusedPosition;
 
   float m_partialRowBrightness{1.0f};
+  float m_topPreview{0.0f};
   KODI::GUILIB::GUIINFO::CGUIInfoBool m_dimPartialRow{true};
   bool m_snapToItem{false};
   float m_totalSize;

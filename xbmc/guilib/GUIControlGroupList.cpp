@@ -82,7 +82,7 @@ void CGUIControlGroupList::Process(unsigned int currentTime, CDirtyRegionList &d
     // with respect to animations
     CGUIControl *control = *it;
     const CGUIRowBrightness tint(m_dimPartialRow ? m_partialRowBrightness : 1.0f,
-                                 pos - m_scroller.GetValue(), Size(control), Size());
+                                 pos - m_scroller.GetValue(), Size(control), Size(), m_topPreview);
     if (m_orientation == VERTICAL)
       CServiceBroker::GetWinSystem()->GetGfxContext().SetOrigin(m_posX, m_posY + pos - m_scroller.GetValue());
     else
@@ -105,10 +105,18 @@ void CGUIControlGroupList::Process(unsigned int currentTime, CDirtyRegionList &d
   CGUIControl::Process(currentTime, dirtyregions);
 }
 
+CRect CGUIControlGroupList::CalcRenderRegion() const
+{
+  CRect region = CGUIControl::CalcRenderRegion();
+  region.y1 -= m_topPreview;
+  return region;
+}
+
 void CGUIControlGroupList::Render()
 {
   // we run through the controls, rendering as we go
-  bool render(CServiceBroker::GetWinSystem()->GetGfxContext().SetClipRegion(m_posX, m_posY, m_width, m_height));
+  const bool render = CServiceBroker::GetWinSystem()->GetGfxContext().SetClipRegion(
+      m_posX, m_posY - m_topPreview, m_width, m_height + m_topPreview);
   float pos = GetAlignOffset();
   float focusedPos = 0;
   CGUIControl *focusedControl = NULL;
@@ -196,12 +204,7 @@ bool CGUIControlGroupList::OnMessage(CGUIMessage& message)
           {
             float target = offset + Size(control) - Size();
             if (m_snapToItem)
-            {
-              // Leave the partial item at the trailing edge of the viewport.
-              const auto first = GetFocusableControlAt(target, 1);
-              if (first.control && first.offset < target)
-                target = std::min(offset, first.offset + Size(first.control) + m_itemGap);
-            }
+              target = std::min(offset, SnapOffset(target));
             ScrollTo(target);
           }
           break;
@@ -259,6 +262,14 @@ bool CGUIControlGroupList::OnMessage(CGUIMessage& message)
   return CGUIControlGroup::OnMessage(message);
 }
 
+float CGUIControlGroupList::SnapOffset(float target) const
+{
+  const auto first = GetFocusableControlAt(target, 1);
+  if (first.control && first.offset < target)
+    return first.offset + Size(first.control) + m_itemGap;
+  return target;
+}
+
 void CGUIControlGroupList::ValidateOffset()
 {
   // calculate item gap. this needs to be done
@@ -266,6 +277,9 @@ void CGUIControlGroupList::ValidateOffset()
   CalculateItemGap();
   // calculate how many items we have on this page
   m_totalSize = GetTotalSize();
+  // Keep the same sliver above the first full row on the final page, too.
+  if (m_topPreview > 0.0f && m_snapToItem && m_totalSize > Size())
+    m_totalSize = Size() + SnapOffset(m_totalSize - Size());
   // check our m_offset range
   if (m_scroller.GetValue() > m_totalSize - Size())
     m_scroller.SetValue(m_totalSize - Size());
@@ -478,7 +492,7 @@ bool CGUIControlGroupList::GetCondition(int condition, int data) const
   case CONTAINER_HAS_NEXT:
     return (m_totalSize >= Size() && m_scroller.GetValue() < m_totalSize - Size());
   case CONTAINER_HAS_PREVIOUS:
-    return (m_scroller.GetValue() > 0);
+    return m_scroller.GetValue() > 0 || (m_topPreview > 0 && m_scroller.IsScrollingDown());
   case CONTAINER_POSITION:
     return (m_focusedPosition == data);
   default:

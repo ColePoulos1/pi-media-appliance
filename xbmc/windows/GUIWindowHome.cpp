@@ -84,10 +84,13 @@ namespace
 {
 constexpr int USE_LOCAL_MEDIA = 10;
 constexpr int SEARCH = 11;
-constexpr int SEARCH_ICON = 52;
-constexpr int FAVORITES = 12;
 constexpr int CONTINUE_WATCHING = 13;
 constexpr int APPLIANCE_SETTINGS = 14;
+constexpr int FAVORITES = 54;
+constexpr int LOCAL_MEDIA = 55;
+constexpr int WATCHED = 57;
+constexpr int SECTION_TITLE = 15;
+constexpr int BROWSE_ACTIONS = 43;
 constexpr int SORT_LOCAL = 44;
 constexpr char LOCAL_SORT[] = "appliance.localsort";
 constexpr int SAVE_SHOW = 50;
@@ -98,10 +101,7 @@ constexpr int REFRESH_DATA = 42;
 constexpr int TORBOX_ACCOUNT = 16;
 constexpr int NETWORK_SETTINGS = 17;
 constexpr int TITLE_LIST = 20;
-// Shelf IDs follow the vertical order in Home.xml for m_shelves navigation.
-constexpr int LOCAL_MEDIA = 26;
 constexpr int RECOMMENDED = 27;
-constexpr int WATCHED = 53;
 constexpr int TRENDING = 28;
 constexpr int RETRY_FEEDS = 29;
 constexpr int ANIME = 45;
@@ -148,6 +148,12 @@ std::vector<int> GenreIds(const CVariant& details)
     if (const auto id = (*it)["id"].asInteger(); id > 0)
       ids.emplace_back(id);
   return ids;
+}
+
+bool IsRailButton(int control)
+{
+  return control == SEARCH || control == FAVORITES || control == LOCAL_MEDIA ||
+         control == WATCHED || control == APPLIANCE_SETTINGS;
 }
 
 const Feed* FindFeed(int control)
@@ -542,9 +548,10 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   const float x = std::max(1.f, sx / sy);
   const float y = std::max(1.f, sy / sx);
   using KODI::APPLIANCE::PosterLayout;
-  // Home.xml starts 98 units from each side. The grid sits 16 units
-  // below the Home shelf origin when the show toolbar is hidden.
-  const int shelfWidth = GetCoordsRes().iWidth - 98;
+  // The fixed rail occupies the left margin. Keep the right margin for the
+  // next poster on Home and the scrollbar in finite collections.
+  constexpr int contentLeft = 128;
+  const int shelfWidth = GetCoordsRes().iWidth - contentLeft;
   const int content = shelfWidth - 98;
   const int shelfHeight = GetCoordsRes().iHeight - 138;
   const int gridHeight = shelfHeight - 16;
@@ -572,11 +579,16 @@ bool CGUIWindowHome::Load(TiXmlElement* root)
   // Continue the same pitch into the right margin, beyond the focusable list.
   const int moreLeft = homeDimensions.at("@inset") + homeDimensions.at("@listWidth");
   const int moreWidth = shelfWidth - moreLeft;
+  constexpr int actionsLeft = 550;
+  const int scrollbarInset = GetCoordsRes().iHeight / 10;
   homeDimensions.insert({{"@shelfWidth", shelfWidth}, {"@moreLeft", moreLeft},
                          {"@moreWidth", moreWidth},
                          {"@content", content}, {"@shelfHeight", shelfHeight},
-                         {"@sort", content - 502}, {"@settings", content - 80},
-                         {"@scrollbar", content + 46}, {"@actions", content - 290},
+                         {"@contentLeft", contentLeft}, {"@importLeft", -contentLeft},
+                         {"@sort", content - 156},
+                         {"@scrollbar", content + 46}, {"@scrollbarTop", scrollbarInset - 18},
+                         {"@scrollbarHeight", GetCoordsRes().iHeight - 2 * scrollbarInset},
+                         {"@actionsLeft", actionsLeft}, {"@actions", content - actionsLeft},
                          {"@playerTop", GetCoordsRes().iHeight - 56},
                          {"@importTop", GetCoordsRes().iHeight - 86},
                          {"@screenWidth", GetCoordsRes().iWidth}});
@@ -602,21 +614,67 @@ CGUIWindowHome::~CGUIWindowHome(void)
   CServiceBroker::GetAnnouncementManager()->RemoveAnnouncer(this);
 }
 
+std::vector<int> CGUIWindowHome::HomeRows() const
+{
+  // Follow the visible order in Home.xml, independently of control IDs.
+  std::vector<int> rows;
+  const auto append = [&](int control)
+  {
+    const auto shelf = m_shelves.find(control);
+    if (shelf != m_shelves.end() && !shelf->second.IsEmpty())
+      rows.push_back(control);
+  };
+  append(CONTINUE_WATCHING);
+  append(RECOMMENDED);
+  for (const auto& feed : FEEDS)
+  {
+    append(feed.control);
+    if (feed.control == TRENDING && GetProperty("ApplianceRetryFeeds").asBoolean())
+      rows.push_back(RETRY_FEEDS);
+  }
+  return rows;
+}
+
 bool CGUIWindowHome::OnAction(const CAction &action)
 {
   const bool vertical = action.GetID() == ACTION_MOVE_UP || action.GetID() == ACTION_MOVE_DOWN;
   if (!vertical)
     m_shelfColumn = 0;
 
-  if ((action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU) &&
-      GetProperty("ApplianceLoading").asBoolean())
+  const bool back = action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU;
+  if (back && GetProperty("ApplianceLoading").asBoolean())
   {
     g_application.StopPlaying();
     return true;
   }
+  const int focus = GetFocusedControlID();
+  if (IsRailButton(focus))
+  {
+    // A late catalog response shouldn't close the rail once the viewer is navigating it.
+    if (vertical || action.GetID() == ACTION_SELECT_ITEM)
+      m_waitingForContent = false;
+    if (action.GetID() == ACTION_MOVE_RIGHT || back)
+    {
+      // The container keeps its own selection and scroll position while the rail is open.
+      if (m_railReturn && GetFirstFocusableControl(m_railReturn))
+      {
+        SET_CONTROL_FOCUS(m_railReturn, 0);
+        return true;
+      }
+      const bool home = !m_titleView && !m_catalogShow.isObject();
+      if (home ? !HomeRows().empty() : !m_titles.IsEmpty())
+      {
+        RestoreBrowseFocus();
+        return true;
+      }
+      // Back must still leave an empty page or cancel a pending search.
+      if (!back)
+        return true;
+    }
+  }
   if (action.GetID() == ACTION_MOVE_RIGHT && !m_titleView && !m_catalogShow.isObject())
   {
-    const auto shelf = m_shelves.find(GetFocusedControlID());
+    const auto shelf = m_shelves.find(focus);
     if (shelf != m_shelves.end() &&
         GetProperty("ApplianceMore" + std::to_string(shelf->first)).asBoolean())
     {
@@ -625,31 +683,16 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       const int last = shelf->second.Size() - 1;
       if (selected.GetParam1() == last)
       {
-        m_originShelf = shelf->first;
-        CancelCatalog();
-        m_titleView = m_originShelf;
-        if (FindFeed(m_titleView))
-          m_catalogGrid = m_feeds.at(m_titleView);
-        ShowTitles();
-        SET_CONTROL_FOCUS(TITLE_LIST, 0);
+        OpenTitleGrid(shelf->first);
         return true;
       }
     }
   }
   if (vertical && !m_titleView && !m_catalogShow.isObject() &&
-      GetProperty("ApplianceSetupComplete").asBoolean())
+      (focus == RETRY_FEEDS || m_shelves.count(focus)))
   {
-    std::vector<int> shelves{SEARCH};
-    for (const auto& [control, cards] : m_shelves)
-    {
-      if (!cards.IsEmpty())
-        shelves.push_back(control);
-      if (control == TRENDING && GetProperty("ApplianceRetryFeeds").asBoolean())
-        shelves.push_back(RETRY_FEEDS);
-    }
-    const int focus = GetFocusedControlID();
-    const bool header = focus == APPLIANCE_SETTINGS;
-    const auto current = std::find(shelves.begin(), shelves.end(), header ? SEARCH : focus);
+    const auto shelves = HomeRows();
+    const auto current = std::find(shelves.begin(), shelves.end(), focus);
     if (current != shelves.end())
     {
       const auto index = std::distance(shelves.begin(), current);
@@ -658,9 +701,7 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       {
         // Kodi takes a one-based column and clamps it to the last item. Keep the
         // requested column across short rows while moving vertically.
-        if (index == 0 || next == 0)
-          m_shelfColumn = 0;
-        else if (!m_shelfColumn)
+        if (!m_shelfColumn && focus != RETRY_FEEDS)
         {
           CGUIMessage selected(GUI_MSG_ITEM_SELECTED, GetID(), focus);
           OnMessage(selected);
@@ -685,7 +726,7 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       return true;
     }
   }
-  if (action.GetID() == ACTION_NAV_BACK || action.GetID() == ACTION_PREVIOUS_MENU)
+  if (back)
   {
     CancelCatalog();
     if (m_catalogSeason.isObject())
@@ -693,7 +734,7 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       m_catalogSeason = {};
       m_restoreCard = m_seasonCard;
       ShowTitles();
-      SET_CONTROL_FOCUS(TITLE_LIST, 0);
+      RestoreBrowseFocus();
       return true;
     }
     if (m_catalogShow.isObject())
@@ -710,18 +751,10 @@ bool CGUIWindowHome::OnAction(const CAction &action)
       RestoreBrowseFocus();
       return true;
     }
-    if (GetFocusedControlID() == RETRY_FEEDS || m_shelves.count(GetFocusedControlID()))
+    if (focus == RETRY_FEEDS || m_shelves.count(focus))
     {
-      // Returning to the header should also bring the top rows back into view.
-      for (const auto& [control, cards] : m_shelves)
-      {
-        if (!cards.IsEmpty())
-        {
-          SET_CONTROL_FOCUS(control, 0);
-          break;
-        }
-      }
-      SET_CONTROL_FOCUS(SEARCH, 0);
+      m_originShelf = 0;
+      RestoreBrowseFocus();
       return true;
     }
   }
@@ -735,15 +768,46 @@ bool CGUIWindowHome::OnAction(const CAction &action)
 
 void CGUIWindowHome::RestoreBrowseFocus()
 {
+  m_railReturn = 0;
   int focus = SEARCH;
-  if (m_titleView)
+  if (m_titleView || m_catalogShow.isObject())
   {
     if (!m_titles.IsEmpty())
       focus = TITLE_LIST;
+    else if (m_catalogShow.isObject() && GetProperty("ApplianceBrowseWatch").asBoolean())
+      focus = MARK_WATCHED;
+    else if (IsRailButton(m_titleView))
+      focus = m_titleView;
   }
-  else if (m_shelves.count(m_originShelf) && !m_shelves.at(m_originShelf).IsEmpty())
-    focus = m_originShelf;
+  else
+  {
+    const auto rows = HomeRows();
+    if (std::find(rows.begin(), rows.end(), m_originShelf) != rows.end())
+      focus = m_originShelf;
+    else if (!rows.empty())
+      focus = rows.front();
+  }
+  m_waitingForContent = IsRailButton(focus);
   SET_CONTROL_FOCUS(focus, 0);
+}
+
+void CGUIWindowHome::OpenTitleGrid(int view)
+{
+  CancelCatalog();
+  m_titleView = view;
+  m_originShelf = IsRailButton(view) ? 0 : view;
+  m_catalogGrid = {};
+  m_catalogShow = {};
+  m_catalogSeason = {};
+  m_catalogError = 0;
+  m_restoreCard.clear();
+  m_titles.Clear();
+  if (FindFeed(view))
+    m_catalogGrid = m_feeds.at(view);
+  else if (view == SEARCH && !m_search.empty())
+    RequestCatalog(CatalogRequest::Search, "/search/multi?query=" + CURL::Encode(m_search));
+  ShowTitles();
+  RestoreBrowseFocus();
 }
 
 void CGUIWindowHome::OnInitWindow()
@@ -760,7 +824,11 @@ void CGUIWindowHome::OnInitWindow()
     SET_CONTROL_FOCUS(step, 0);
   }
   if (setupComplete && !m_titleView && !m_catalogShow.isObject())
+  {
     ShowHomeFeed();
+    if (GetFocusedControlID() == SEARCH && !m_railReturn)
+      RestoreBrowseFocus();
+  }
   else if (setupComplete)
     ShowTitles();
 }
@@ -888,7 +956,7 @@ void CGUIWindowHome::RequestNextShelf()
     m_retryingFeeds = !m_failedFeeds.empty();
     SetProperty("ApplianceRetryFeeds", false);
     if (GetFocusedControlID() == RETRY_FEEDS)
-      SET_CONTROL_FOCUS(SEARCH, 0);
+      RestoreBrowseFocus();
   }
   while (m_retryingFeeds && m_nextShelf < FEEDS.size() &&
          !m_failedFeeds.count(FEEDS[m_nextShelf].control))
@@ -925,9 +993,11 @@ void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileI
   int index = std::max(0, selected.GetParam1());
   const auto previous = index < current.Size() ? current.Get(index) : nullptr;
   const std::string path = !restore.empty() ? restore : previous ? previous->GetPath() : "";
-  const bool keepIndex = previous && (control == FAVORITES || m_titleView == FAVORITES ||
-                                      control == WATCHED || m_titleView == WATCHED ||
-                                      control == RECOMMENDED || m_titleView == RECOMMENDED);
+  // A removal can shift the remaining cards in place. Opening a show's
+  // seasons or episodes starts a new list and must not inherit that index.
+  const bool keepIndex = previous && !m_catalogShow.isObject() &&
+                         (m_titleView == FAVORITES || m_titleView == WATCHED ||
+                          control == RECOMMENDED || m_titleView == RECOMMENDED);
   DecorateCards(cards);
   current.Assign(cards);
   index = keepIndex ? std::min(index, std::max(0, current.Size() - 1)) : 0;
@@ -998,24 +1068,10 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceExpandedShelf", m_titleView != 0 && m_titleView != SEARCH);
   SetProperty("ApplianceBrowsingShow", browsing);
   SetProperty("AppliancePagedCatalog", !browsing && (m_titleView == SEARCH || FindFeed(m_titleView)));
-  auto* settings = GetControl(APPLIANCE_SETTINGS);
-  auto* searchButton = GetControl(SEARCH);
-  auto* icon = GetControl(SEARCH_ICON);
-  if (settings && searchButton && icon)
-  {
-    constexpr float gap = 24.f;
-    const float right = settings->GetXPosition() - gap;
-    const float left = home ? GetCoordsRes().iWidth / 2.f - 98.f : right - 218.f;
-    SetProperty("ApplianceWideSearchPrompt", home && right - left >= 560.f);
-    searchButton->SetPosition(left, searchButton->GetYPosition());
-    searchButton->SetWidth(right - left);
-    icon->SetPosition(left + 30.f, icon->GetYPosition());
-  }
   if (auto* panel = GetControl(TITLE_LIST))
   {
     panel->SetPosition(browsing ? 0 : m_gridInset, panel->GetYPosition());
     panel->SetWidth(browsing ? GetCoordsRes().iWidth - 170 : m_gridWidth);
-    panel->SetHeight(browsing ? 832 : GetCoordsRes().iHeight - 154);
   }
   const bool unmatchedShow = browsing && m_catalogShow.isMember("unmatched");
   m_browseFavorite.reset();
@@ -1030,26 +1086,41 @@ void CGUIWindowHome::ShowTitles()
   SetProperty("ApplianceBrowseWatch", browsing && !unmatchedShow);
   SetProperty("ApplianceBrowseRefresh", browsing && !unmatchedShow && !m_catalogSeason.isObject() &&
               !KODI::APPLIANCE::IsLocalOnly());
+  // Reserve room for a trailer even before its lookup completes. Season pages
+  // can use the space that Refresh Data occupies on the show page.
+  if (auto* heading = GetControl(SECTION_TITLE))
+  {
+    const auto* actions = GetControl(BROWSE_ACTIONS);
+    const auto* refresh = GetControl(REFRESH_DATA);
+    float width = 1330.f;
+    if (browsing && actions && !unmatchedShow)
+    {
+      width = actions->GetXPosition() - 24.f;
+      if (refresh && !GetProperty("ApplianceBrowseRefresh").asBoolean())
+        width += refresh->GetWidth();
+    }
+    heading->SetWidth(width);
+  }
   SetProperty("ApplianceLocalOnly", KODI::APPLIANCE::IsLocalOnly());
   SetProperty("ApplianceQuery", m_titleView == SEARCH ? m_search : std::string{});
   auto query = m_search;
   StringUtils::ToLower(query);
   const bool search = !browsing && m_titleView == SEARCH;
   const bool showWatching = home || (!browsing && m_titleView == CONTINUE_WATCHING);
-  const bool showWatched = home || (!browsing && m_titleView == WATCHED);
+  const bool showWatched = !browsing && m_titleView == WATCHED;
   const bool localGrid = !browsing && m_titleView == LOCAL_MEDIA;
-  SetProperty("ApplianceBrowseSort", localGrid);
-  const bool listLocal = home || localGrid;
   const auto order =
       localGrid ? CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(LOCAL_SORT)
                 : std::string{};
   const bool byAdded = order == "added";
   const bool byWatched = order == "watched";
-  const auto folders = showWatched || search || unmatchedShow || listLocal
+  const auto folders = showWatched || search || unmatchedShow || localGrid
                            ? KODI::APPLIANCE::MediaFolders()
                            : CVariant{};
   using namespace KODI::APPLIANCE;
-  CFileItemList favorites, watching, watched, local, grid;
+  const bool needLocal = localGrid && !folders.empty();
+  // Home builds Continue Watching here. Each other page builds only its selected collection.
+  CFileItemList grid;
   m_libraryTitles.clear();
   m_downloadedSeasons.clear();
   std::map<int, CFileItemPtr> seriesCards;
@@ -1062,8 +1133,7 @@ void CGUIWindowHome::ShowTitles()
     bool started{false};
   };
   std::map<int, Series> series;
-  using Activity = std::vector<std::pair<CDateTime, CFileItemPtr>>;
-  Activity ongoing, completed;
+  std::vector<std::pair<CDateTime, CFileItemPtr>> activity;
   const auto seriesCard = [&](const CFileItem& episode) -> CFileItemPtr
   {
     auto [it, inserted] = seriesCards.try_emplace(episode.GetVideoInfoTag()->m_iIdShow);
@@ -1071,7 +1141,7 @@ void CGUIWindowHome::ShowTitles()
       it->second = FavoriteTarget(episode);
     return it->second;
   };
-  // Sort the expanded local grid only. A series uses its newest local episode.
+  // Local Media sorts a series by its newest local episode.
   const auto updateDate = [](CFileItem& card, const std::string& date)
   {
     if (date > card.GetProperty("ApplianceSortDate").asString())
@@ -1112,8 +1182,6 @@ void CGUIWindowHome::ShowTitles()
         const bool inProgress = !progress.watched && progress.fraction > 0;
         SetWatchProperties(*item, progress);
         m_catalogProgress.emplace("appliance://catalog/" + title.key, progress);
-        const bool needLocal = listLocal && !folders.empty() &&
-                               (!home || local.Size() <= m_shelfCapacity);
         if (!title.episode.empty())
         {
           // Episodes only contribute to the parent show outside its own browser.
@@ -1127,8 +1195,7 @@ void CGUIWindowHome::ShowTitles()
             if (showWatching && inProgress)
               group.episodeKeys.emplace(std::make_pair(tag->m_iSeason, tag->m_iEpisode), title.key);
             std::string added;
-            // A series may be outside the Local Media preview or have anchors
-            // in a different directory. Use Kodi's actual episode membership.
+            // Collect download badges for every view, but build local cards only in Local Media.
             const bool needCard = needLocal && (!group.localCard || byAdded || byWatched);
             const auto known = m_downloadedSeasons.find(id);
             if (!needCard && known != m_downloadedSeasons.end() && known->second.count(tag->m_iSeason))
@@ -1143,7 +1210,7 @@ void CGUIWindowHome::ShowTitles()
                 group.localCard = std::make_shared<CFileItem>(*card);
                 group.localCard->SetProperty("ApplianceCatalogType", "tv");
                 group.localCard->SetProperty("ApplianceLocalShow", true);
-                local.Add(group.localCard);
+                grid.Add(group.localCard);
               }
               if (byAdded)
                 updateDate(*group.localCard,
@@ -1166,7 +1233,7 @@ void CGUIWindowHome::ShowTitles()
         const bool match = search &&
             StringUtils::FindWords(item->GetLabel().c_str(), query.c_str()) != std::string::npos;
         if ((showWatching && inProgress) || (showWatched && progress.watched))
-          (progress.watched ? completed : ongoing).emplace_back(progress.activity, item);
+          activity.emplace_back(progress.activity, item);
         if (!match && !needLocal)
           continue;
         std::string added;
@@ -1177,7 +1244,7 @@ void CGUIWindowHome::ShowTitles()
             updateDate(*item, added.empty() ? tag->m_dateAdded.GetAsDBDateTime() : added);
           if (byWatched)
             updateDate(*item, tag->m_lastPlayed.GetAsDBDateTime());
-          local.Add(item);
+          grid.Add(item);
         }
         if (match || downloaded)
           decorateMovie(*item, downloaded);
@@ -1223,7 +1290,7 @@ void CGUIWindowHome::ShowTitles()
                         group.episodeKeys.at({summary.season, summary.episode}));
     else if (summary.card == SeriesProgress::Card::Season)
       card->SetProperty("ApplianceContinueSeason", summary.season);
-    (summary.show.watched ? completed : ongoing).emplace_back(summary.show.activity, card);
+    activity.emplace_back(summary.show.activity, card);
   }
 
   if (collectHistory && historyValid)
@@ -1251,7 +1318,7 @@ void CGUIWindowHome::ShowTitles()
         const auto key = StringUtils::ToLower(episode->series);
         if (!unmatchedShow)
         {
-          if ((!listLocal && !search) || (home && local.Size() > m_shelfCapacity) ||
+          if ((!localGrid && !search) ||
               (search && StringUtils::FindWords(key.c_str(), query.c_str()) == std::string::npos))
             continue;
           auto& card = unmatchedGroups[key];
@@ -1262,7 +1329,7 @@ void CGUIWindowHome::ShowTitles()
             card->SetProperty("ApplianceCatalogType", "tv");
             card->SetProperty("ApplianceDownloaded", true);
             card->SetProperty("ApplianceUnmatchedShow", key);
-            (search ? grid : local).Add(card);
+            grid.Add(card);
           }
           if (byAdded && file->second.isString())
             updateDate(*card, file->second.asString());
@@ -1295,10 +1362,8 @@ void CGUIWindowHome::ShowTitles()
         tag->m_iEpisode = episode->episode;
       }
       unmatchedByDirectory[URIUtils::GetDirectory(path)].Add(item);
-      if (search || unmatchedShow)
+      if (search || unmatchedShow || localGrid)
         grid.Add(item);
-      else if (listLocal && (!home || local.Size() <= m_shelfCapacity))
-        local.Add(item);
     }
   }
   if (database.IsOpen())
@@ -1313,11 +1378,11 @@ void CGUIWindowHome::ShowTitles()
         if (byWatched)
           updateDate(*file, database.GetLastPlayed(file->GetPath()).GetAsDBDateTime());
         if (showWatched && progress.watched)
-          completed.emplace_back(database.GetLastPlayed(file->GetPath()), file);
+          activity.emplace_back(database.GetLastPlayed(file->GetPath()), file);
       }
     }
   }
-  const auto addByActivity = [&](Activity& activity, CFileItemList& cards)
+  if (showWatching || showWatched)
   {
     std::sort(activity.begin(), activity.end(), [](const auto& a, const auto& b)
               {
@@ -1328,17 +1393,15 @@ void CGUIWindowHome::ShowTitles()
     // Defer artwork and index lookups until the newest cards are known.
     for (const auto& [time, card] : activity)
     {
-      if (home && cards.Size() > m_shelfCapacity)
+      if (home && grid.Size() > m_shelfCapacity)
         break;
       if (!card->HasProperty("ApplianceDownloaded") && SeriesFavoriteId(card->GetPath()) <= 0)
         decorateMovie(*card, HasDownloadedCopy(GetTitle(*card)));
-      cards.Add(card);
+      grid.Add(card);
     }
-  };
-  addByActivity(ongoing, watching);
-  addByActivity(completed, watched);
+  }
 
-  if (home || (!browsing && m_titleView == FAVORITES))
+  if (!browsing && m_titleView == FAVORITES)
   {
     CFileItemList saved;
     CServiceBroker::GetFavouritesService().GetAll(saved);
@@ -1366,7 +1429,7 @@ void CGUIWindowHome::ShowTitles()
           movie->SetLabel(entry->GetLabel());
           movie->SetArt("thumb", entry->GetArt("thumb"));
           movie->SetProperty("ApplianceDownloaded", HasDownloadedCopy(title));
-          favorites.Add(movie);
+          grid.Add(movie);
           continue;
         }
         // Older profiles and remote clients can save individual episodes.
@@ -1387,7 +1450,7 @@ void CGUIWindowHome::ShowTitles()
         show->SetProperty("ApplianceCatalogType", "tv");
         if (!episodeKey.empty())
           show->SetProperty("ApplianceContinueEpisode", episodeKey);
-        favorites.Add(show);
+        grid.Add(show);
       }
       else
         show->ClearProperty("ApplianceContinueEpisode");
@@ -1469,43 +1532,32 @@ void CGUIWindowHome::ShowTitles()
     const int season = episodes ? m_catalogSeason["season_number"].asInteger(-1) : -1;
     m_trailer.Bind(*this, episodes && season < 0 ? nullptr : m_browseFavorite.get(), season);
   }
+  SetProperty("ApplianceBrowseSort", localGrid && !grid.IsEmpty());
   if (home)
   {
-    BindShelf(FAVORITES, favorites);
-    BindShelf(CONTINUE_WATCHING, watching);
-    BindShelf(LOCAL_MEDIA, local);
+    BindShelf(CONTINUE_WATCHING, grid);
     BindCatalogShelf(RECOMMENDED);
-    BindShelf(WATCHED, watched);
     for (const auto& entry : FEEDS)
       BindCatalogShelf(entry.control);
     const int focus = GetFocusedControlID();
-    if (m_shelves.count(focus) && m_shelves.at(focus).IsEmpty())
-    {
-      SET_CONTROL_FOCUS(SEARCH, 0);
-    }
+    if ((m_shelves.count(focus) && m_shelves.at(focus).IsEmpty()) || m_waitingForContent)
+      RestoreBrowseFocus();
     return;
   }
-  if (!browsing && m_titleView == CONTINUE_WATCHING)
-    grid.Assign(watching);
   if (localGrid)
   {
-    local.Sort(SortByLabel, SortOrderAscending, SortAttributeIgnoreFolders);
+    grid.Sort(SortByLabel, SortOrderAscending, SortAttributeIgnoreFolders);
     if (byAdded || byWatched)
     {
       // Stable sort keeps equal or unknown dates alphabetical.
-      std::stable_sort(local.begin(), local.end(),
+      std::stable_sort(grid.begin(), grid.end(),
                        [](const CFileItemPtr& a, const CFileItemPtr& b)
                        {
                          return a->GetProperty("ApplianceSortDate").asString() >
                                 b->GetProperty("ApplianceSortDate").asString();
                        });
     }
-    grid.Assign(local);
   }
-  if (!browsing && m_titleView == WATCHED)
-    grid.Assign(watched);
-  if (!browsing && m_titleView == FAVORITES)
-    grid.Assign(favorites);
   const int heading = m_titleView == FAVORITES ? 42110 : feed ? feed->label :
                       m_titleView == CONTINUE_WATCHING ? 42025 :
                       m_titleView == LOCAL_MEDIA ? 42160 : m_titleView == WATCHED ? 16102 :
@@ -1523,10 +1575,10 @@ void CGUIWindowHome::ShowTitles()
                     m_titleView == FAVORITES ? 42111 :
                     m_titleView == CONTINUE_WATCHING ? 42029 : 42028;
   SetProperty("ApplianceEmpty", grid.IsEmpty() ? g_localizeStrings.Get(empty) : std::string{});
-  if (m_titles.IsEmpty() && GetFocusedControlID() == TITLE_LIST)
-  {
-    SET_CONTROL_FOCUS(SEARCH, 0);
-  }
+  const int focus = GetFocusedControlID();
+  if ((m_titles.IsEmpty() && (focus == TITLE_LIST || focus == SORT_LOCAL)) ||
+      (m_waitingForContent && !m_titles.IsEmpty()))
+    RestoreBrowseFocus();
 }
 
 void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
@@ -1535,12 +1587,7 @@ void CGUIWindowHome::BindShelf(int control, const CFileItemList& cards)
   const bool overflow = cards.Size() > m_shelfCapacity;
   const int count = std::min(m_shelfCapacity, cards.Size());
   for (int i = 0; i < count; ++i)
-  {
-    // Local movies can also appear in Continue Watching or Watched. Kodi caches
-    // the processed layouts on each item, so two rows must not share one.
-    const auto card = cards.Get(i);
-    preview.Add(control == LOCAL_MEDIA ? std::make_shared<CFileItem>(*card) : card);
-  }
+    preview.Add(cards.Get(i));
   // Keep the overflow indicator outside the list so focus always lands on a title.
   const auto id = std::to_string(control);
   std::string art;
@@ -1564,10 +1611,9 @@ void CGUIWindowHome::BindCatalogShelf(int control)
   else if (it != m_feeds.end())
     AddCatalogCards(it->second["results"], cards, keys, control, false);
   BindShelf(control, cards);
-  if (cards.IsEmpty() && GetFocusedControlID() == control)
-  {
-    SET_CONTROL_FOCUS(SEARCH, 0);
-  }
+  if ((cards.IsEmpty() && GetFocusedControlID() == control) ||
+      (m_waitingForContent && (!cards.IsEmpty() || GetProperty("ApplianceRetryFeeds").asBoolean())))
+    RestoreBrowseFocus();
   if (control == TRENDING)
     SetProperty("ApplianceTrendingEmpty", g_localizeStrings.Get(
         m_shelfRequest && m_nextShelf < FEEDS.size() && FEEDS[m_nextShelf].control <= TRENDING
@@ -2577,12 +2623,17 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
     return true;
   switch ( message.GetMessage() )
   {
+  case GUI_MSG_SETFOCUS:
+    if (IsRailButton(message.GetControlId()) && !IsRailButton(GetFocusedControlID()) &&
+        !m_waitingForContent)
+      m_railReturn = GetFocusedControlID();
+    break;
   case GUI_MSG_WINDOW_INIT:
     if (const int series = KODI::APPLIANCE::SeriesFavoriteId(message.GetStringParam()); series > 0)
     {
       CGUIWindow::OnMessage(message);
-      m_originShelf = FAVORITES;
-      m_titleView = 0;
+      m_originShelf = 0;
+      m_titleView = FAVORITES;
       m_catalogShow = {};
       m_catalogSeason = {};
       BrowseShow(series);
@@ -2608,7 +2659,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         SetProperty("ApplianceSetupComplete", true);
         OfferRemoteSetup();
         ShowHomeFeed();
-        SET_CONTROL_FOCUS(SEARCH, 0);
+        RestoreBrowseFocus();
         return true;
       }
       case TORBOX_ACCOUNT:
@@ -2616,8 +2667,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         {
           SetProperty("ApplianceSetupComplete", true);
           OfferRemoteSetup();
-          SET_CONTROL_FOCUS(SEARCH, 0);
           ShowHomeFeed();
+          RestoreBrowseFocus();
         }
         return true;
       case NETWORK_SETTINGS:
@@ -2630,6 +2681,11 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           RequestNextShelf();
         }
         return true;
+      case FAVORITES:
+      case LOCAL_MEDIA:
+      case WATCHED:
+        OpenTitleGrid(message.GetSenderId());
+        return true;
       case SEARCH:
       {
         std::string query;
@@ -2637,21 +2693,7 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
           return true;
         StringUtils::Trim(query);
         m_search = std::move(query);
-        CancelCatalog();
-        m_catalogGrid = {};
-        m_catalogShow = {};
-        m_catalogSeason = {};
-        m_catalogError = 0;
-        if (!m_search.empty())
-          RequestCatalog(CatalogRequest::Search, "/search/multi?query=" + CURL::Encode(m_search));
-        m_titleView = SEARCH;
-        m_originShelf = SEARCH;
-        m_restoreCard.clear();
-        ShowTitles();
-        if (!m_titles.IsEmpty())
-        {
-          SET_CONTROL_FOCUS(TITLE_LIST, 0);
-        }
+        OpenTitleGrid(SEARCH);
         return true;
       }
       case PLAY_TRAILER:
@@ -2948,12 +2990,8 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         break;
     }
     ShowTitles();
-    if ((((request == CatalogRequest::Search || request == CatalogRequest::More) &&
-          GetFocusedControlID() == SEARCH) ||
-         request == CatalogRequest::Show || request == CatalogRequest::Season) && !m_titles.IsEmpty())
-    {
-      SET_CONTROL_FOCUS(TITLE_LIST, 0);
-    }
+    if (request == CatalogRequest::Show || request == CatalogRequest::Season)
+      RestoreBrowseFocus();
     return true;
   }
   case GUI_MSG_NOTIFY_ALL:
@@ -2984,6 +3022,9 @@ bool CGUIWindowHome::OnMessage(CGUIMessage& message)
         m_catalogShow = {};
         m_catalogSeason = {};
         m_titleView = 0;
+        m_originShelf = 0;
+        m_railReturn = 0;
+        m_waitingForContent = false;
         m_catalogError = 0;
         m_search.clear();
         m_titles.Clear();
