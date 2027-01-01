@@ -74,7 +74,7 @@ name=pi-media-$(printf '%s' "$job" | sha256sum | cut -c1-16)
 printf '%s\n' "$name" > container-name
 if [[ $action == start ]]; then
   mkdir sources tools
-  cp "$scripts"/{worker.sh,verify.py,targets.py,stage-test-ssh.sh,archives.py} tools/
+  cp "$scripts"/{worker.sh,build_cache.py,verify.py,targets.py,stage-test-ssh.sh,archives.py} tools/
   if [[ -n "$public" ]]; then
     awk '{print $1, $2}' "$public" > tools/test-ssh.pub
     ssh-keygen -lf tools/test-ssh.pub >/dev/null
@@ -110,6 +110,19 @@ if [[ $action == start ]]; then
   sed -i 's|addons/resource.language.en_gb/resources/strings.po|media/english/strings.po|g' \
     "$kodi_patches/kodi-999.30-PR25679-backport-LFE-mixing.patch" \
     LibreELEC/projects/RPi/patches/kodi/0012-DVDVideoCodecDRMPRIME-Add-setting-to-enable-hw-deint.patch
+  # Include every OS recipe input, but not the changing Kodi URL and digest.
+  # SSH test images also build GDB. Other private settings enter at packaging only.
+  case ${APPLIANCE_CLEAN_BUILD:-0} in
+    0)
+      {
+        printf '%s\n' "$le_pin" "$board" "test-ssh=${public:+yes}"
+        cat "$repo/docs/appliance/libreelec-private-image.patch"
+        cat "$scripts"/{build.sh,archive-hook.sh,archives.py,worker.sh,build_cache.py}
+      } | sha256sum | cut -d' ' -f1 > tools/cache-key
+      ;;
+    1) echo clean > tools/cache-key;;
+    *) echo "APPLIANCE_CLEAN_BUILD must be 0 or 1" >&2; exit 2;;
+  esac
   digest=$(sha256sum "sources/$archive" | cut -d' ' -f1)
   sed -i -e "s|^PKG_SHA256=.*|PKG_SHA256=\"$digest\"|" \
          -e "s|^PKG_URL=.*|PKG_URL=\"http://127.0.0.1:19753/$archive\"|" "$recipe"
@@ -155,20 +168,31 @@ fi
 # Install verification tools in the pinned build environment.
 { cat LibreELEC/tools/docker/jammy/Dockerfile
   printf '\nUSER root\nRUN apt-get update && apt-get install -y --no-install-recommends mtools squashfs-tools && rm -rf /var/lib/apt/lists/*\nUSER docker\n'
-} | docker build -t "pi-media-builder:$le_pin" -f - LibreELEC/tools/docker/jammy > container-setup.log 2>&1
+} | docker build --iidfile builder-id -t "pi-media-builder:$le_pin" -f - LibreELEC/tools/docker/jammy > container-setup.log 2>&1
 mounts=()
-cache="$HOME/.cache/pi-media-appliance/archives"
-mkdir -p "$cache"
-mounts+=(--volume "$cache:/archive-cache")
+cache="$HOME/.cache/pi-media-appliance"
+builder=$(cat builder-id)
+cache_key=$(cat tools/cache-key 2>/dev/null || true)
+if [[ $cache_key == clean ]]; then
+  cache="$job/cache"
+fi
+mkdir -p "$cache/archives"
+mounts+=(--volume "$cache/archives:/archive-cache")
+# Jobs prepared by older launchers retain their original worker and local ccache.
+if [[ -n $cache_key && $cache_key != clean ]]; then
+  mkdir -p "$cache/$target"/{ccache,dependencies}
+  mounts+=(--volume "$cache/$target/ccache:/compiler-cache" -e CCACHE_DIR=/compiler-cache
+           --volume "$cache/$target/dependencies:/dependencies" -e "BUILDER_ID=$builder")
+fi
 if [[ -n "$key" ]]; then mounts+=(--volume "$key:/run/secrets/appliance-tmdb:ro"); fi
 read -r project device arch <<< "$board"
-docker run -d --name "$name" --cpus=2 --cpu-shares=128 --memory=6g --memory-swap=6g \
+docker run -d --name "$name" --cpus=3 --cpu-shares=2 --memory=8g --memory-swap=8g --oom-score-adj=500 \
   --pids-limit=2048 --security-opt=no-new-privileges --cap-drop=ALL --log-driver=local \
   --user "$(id -u):$(id -g)" -e HOME=/build/.builder-home -e "PROJECT=$project" -e "DEVICE=$device" -e "ARCH=$arch" \
   -e "APPLIANCE_TARGET=$target" -e "APPLIANCE_VERSION=$version" \
-  -e THREADCOUNT=2 -e CONCURRENCY_MAKE_LEVEL=2 -e BUILDER_NAME=pi-media-appliance \
+  -e THREADCOUNT=3 -e CONCURRENCY_MAKE_LEVEL=3 -e BUILDER_NAME=pi-media-appliance \
   -e "APPLIANCE_REVISION=$revision" -e "APPLIANCE_EVALUATION=$(cat evaluation)" \
   -e "CUSTOM_VERSION=12.2.1-field-${revision:0:12}" -e "APPLIANCE_CATALOG=$(cat catalog-mode)" \
   -v "$job/LibreELEC:/build" -v "$job/sources:/sources:ro" -v "$job/tools:/job-tools:ro" \
-  "${mounts[@]}" -w /build "pi-media-builder:$le_pin" bash /job-tools/worker.sh
+  "${mounts[@]}" -w /build "$builder" nice -n 19 ionice -c 3 bash /job-tools/worker.sh
 echo "Check with: $scripts/status.sh '$job'"

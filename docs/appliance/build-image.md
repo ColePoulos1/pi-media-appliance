@@ -1,6 +1,6 @@
 # Build Coldi images for Raspberry Pi 3 and 5
 
-The repository skill builds a matched flash image and LibreELEC update from a committed appliance revision and LibreELEC `6209f5a3b067c45fbf527286dd84ee483294b46a`. It uses the upstream Jammy builder with two CPUs and 6 GiB RAM for the long compilation. Specify a local Linux builder or an SSH account and address. These commands run as the ordinary build user **on the chosen host**. [Build skill](../../.agents/skills/build-pi-image/SKILL.md)
+The repository skill builds a matched flash image and LibreELEC update from a committed appliance revision and LibreELEC `6209f5a3b067c45fbf527286dd84ee483294b46a`. It uses the upstream Jammy builder with a three-CPU quota, 8 GiB RAM and no container swap. Both LibreELEC parallelism settings are 3. The worker uses minimum Docker CPU shares, nice 19, idle I/O priority and an OOM score adjustment of +500 to favor other services under contention. Scheduling weights cannot guarantee service latency. Specify a local Linux builder or an SSH account and address. These commands run as the ordinary build user **on the chosen host**. [Build skill](../../.agents/skills/build-pi-image/SKILL.md)
 
 ## Select the target
 
@@ -25,10 +25,25 @@ The recipe also omits the stock web interface, DVB tuner firmware, VPN tools and
 
 The Pi 3 uses the RPi project’s 1080p default. The Pi 5 overlay sets Kodi’s `videoscreen.limitguisize` default to `0` (Match Display). The image verifier checks the merged `system/settings/appliance.xml` in SYSTEM. Settings → GUI Resolution → Limit to 1080p saves an explicit `3`. Confirming a change restarts Coldi so the GBM backend enumerates the display modes again. Check the `GUI format` line in the Kodi log for the rendered interface size and HDMI mode.
 
+## From a fresh clone
+
+Use an ordinary Linux account with Bash, Git, Python 3, Docker Engine access, GNU coreutils, gzip, sed, awk, util-linux and procps. The launcher fetches the pinned LibreELEC source and builds its Docker image. No previous job, helper script in `~/pi-builds`, preinstalled cross-compiler or populated cache is required. For a credential-free example, after the preflight below run
+
+```sh
+git clone --branch appliance https://github.com/ColePoulos1/pi-media-appliance.git
+cd pi-media-appliance
+scripts=.agents/skills/build-pi-image/scripts
+job="$HOME/pi-builds/pi5-first"
+"$scripts/build.sh" start "$job" --target pi5 --version 0.2.0 --offline
+"$scripts/status.sh" "$job"
+```
+
+Here `--offline` omits the catalog credential. The builder still needs network access. Use a new job name for every start. The launcher creates missing parent directories. A standalone build can use any private job path outside the checkout. Managed releases also keep request state and detached worktrees under `~/pi-builds`. Preserve that directory while a job or release needs it, and back up any artifacts you want to keep. Publishing and device enrollment require separate [private setup](updates.md).
+
 ## Before starting
 
 - Verify the checkout contains the intended appliance commit. The fork’s product branch is `appliance`. A new feature build can select its own committed branch. The launcher archives the checked-out Git revision.
-- Check `docker info`, `df -h .`, `docker system df`, `free -h` and connectivity to GitHub and the source mirrors. Use a Linux filesystem for the job directory and allow space in Docker’s store for the builder. The previous Debian build used 24 GiB for LibreELEC’s build tree and 1.7 GiB for sources alone. Allow additional space for the image, update, verification and Docker layers. The VM or host must have room for the 6 GiB container alongside its other workloads.
+- Check `docker info`, `df -h .`, `docker system df`, `free -h` and connectivity to GitHub and the source mirrors. Use a Linux filesystem for the job directory and allow space in Docker’s store for the builder. The previous Debian build used 24 GiB for LibreELEC’s build tree and 1.7 GiB for sources alone. Allow additional space for the image, update, verification and Docker layers. The VM or host must have room for the 8 GiB container alongside its other workloads.
 - A private online image needs a project TMDb v3 API key or API read access token in a plain file readable by the build user. Supply its path on the builder. The launcher verifies that the credential returns real trending titles. Both distributed artifacts contain the credential and must be handled as private. Viewers link their own TorBox account after boot. Default discovery combines The RarBg and BitSearch with optional Prowlarr. Use `--bitsearch-evaluation` to isolate BitSearch from The RarBg in a comparison image. Record catalog lookup and playable-source coverage independently. [Provider checks](providers.md)
 - Use `--offline` only for a requested credential-free test build. No credential is needed to build an offline image. The installed application still offers the TorBox and local setup paths.
 
@@ -43,7 +58,7 @@ job="$HOME/pi-builds/pi3-field-test-01"
 "$scripts/status.sh" "$job"
 ```
 
-For Pi 5, change both the job name and `--target`. To build both privately, finish and verify one job before starting the next from the same revision and version. Keep separate compile trees. Only the archive cache is shared. For publication use [the release runner](updates.md#unattended-releases).
+For Pi 5, change both the job name and `--target`. To build both privately, finish and verify one job before starting the next from the same revision and version. Keep separate compile trees. The two boards share downloads. Each has its own compiler cache and dependency snapshot. For publication use [the release runner](updates.md#unattended-releases).
 
 For SSH, run the commands in a checkout on that host. These examples assume the checkout is at `~/pi-media-appliance`. Substitute the selected SSH destination, revision and job name. An SSH-config alias also works. When the commit exists only on the local machine, transfer that Git revision to the chosen builder before starting.
 
@@ -54,6 +69,16 @@ ssh "$builder" 'cd ~/pi-media-appliance && .agents/skills/build-pi-image/scripts
 ```
 
 The private job retains the prepared checkout, fork archive, provenance, container setup log and `LibreELEC/image-build.log`. After a failed compilation, address the error and invoke `build.sh resume "$job"`. Resume checks the saved target, board, numeric version and source revision against provenance. The launcher retains completed package steps and checks for a running or successful container before retrying. To build changed source, use a new job.
+
+## Reusing compiled dependencies
+
+The first normal build for each board starts cold. After the flash image and update pass verification, the worker saves a compressed snapshot of the toolchain, package build directories, staged dependencies and build stamps. The cache lives under `~/.cache/pi-media-appliance/{pi3,pi5}/`. Allow room for the extracted job, a replacement snapshot alongside the old one and up to 10 GB of compiler cache per board. Keep these directories private. They contain executable tools and should only be shared among trusted builds.
+
+On a matching build, the worker checks the snapshot SHA-256 and extracts it into the new job. LibreELEC still runs `make image` and checks package stamps. Kodi, JsonSchemaBuilder and TexturePacker always use the new source archive. Kodi skips the duplicate install into the compiler sysroot. The board’s persistent `ccache` can reuse unchanged compilations. Each job assembles and verifies its own filesystem, credentials, SSH configuration, revision, version and artifact pair.
+
+The LibreELEC pin, board, recipe, launcher and cache scripts, SSH test mode and Docker image ID determine compatibility. A missing, damaged or mismatched snapshot triggers a cold build. A resumed job keeps its own work. Look for `Dependencies:` in `status.sh` or `LibreELEC/image-build.log`. A failed snapshot save does not invalidate verified artifacts.
+
+Between jobs you can remove the cache directory without losing build inputs. To bypass all three shared caches for a single standalone job without deleting them, prefix its start command with `APPLIANCE_CLEAN_BUILD=1`. The choice persists on resume. Docker may still reuse its builder layers. For offline snapshot tests run `python3 -B .agents/skills/build-pi-image/scripts/test_build_cache.py` with GNU tar and zstd installed.
 
 ## Download recovery
 

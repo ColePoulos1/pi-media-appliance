@@ -12,7 +12,7 @@ index 736acf9..338b342 100644
 diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/package.mk
 --- a/packages/mediacenter/kodi/package.mk
 +++ b/packages/mediacenter/kodi/package.mk
-@@ -9,7 +9,5 @@
+@@ -9,9 +9,7 @@
  PKG_SITE="http://www.kodi.tv"
  PKG_URL="https://github.com/xbmc/xbmc/archive/${PKG_VERSION}.tar.gz"
 -PKG_DEPENDS_TARGET="toolchain JsonSchemaBuilder:host TexturePacker:host Python3 zlib systemd lzo pcre swig:host libass curl fontconfig fribidi tinyxml tinyxml2 libjpeg-turbo freetype libcdio taglib libxml2 libxslt rapidjson sqlite ffmpeg crossguid libdvdnav libfmt lirc libfstrcmp flatbuffers:host flatbuffers libudfread spdlog"
@@ -20,7 +20,10 @@ diff --git a/packages/mediacenter/kodi/package.mk b/packages/mediacenter/kodi/pa
 -PKG_DEPENDS_HOST="toolchain"
 +PKG_DEPENDS_TARGET="toolchain JsonSchemaBuilder:host TexturePacker:host zlib systemd lzo pcre libass curl fontconfig fribidi tinyxml tinyxml2 libjpeg-turbo freetype libcdio taglib libxml2 libxslt rapidjson sqlite ffmpeg crossguid libdvdnav libfmt lirc libfstrcmp flatbuffers:host flatbuffers libudfread spdlog"
  PKG_LONGDESC="A free and open source cross-platform media player."
- PKG_BUILD_FLAGS="+speed"
+-PKG_BUILD_FLAGS="+speed"
++PKG_BUILD_FLAGS="+speed -sysroot"
+
+ configure_package() {
 @@ -178,10 +176,4 @@
    fi
 

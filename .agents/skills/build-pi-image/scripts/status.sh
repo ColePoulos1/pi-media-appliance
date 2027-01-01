@@ -21,6 +21,7 @@ if [[ -f LibreELEC/image-build.log ]]; then
     end=$(date -d "$(docker inspect -f '{{.State.FinishedAt}}' "$name")" +%s)
   fi
   echo "Job elapsed: $(( (end - $(stat -c %Y prepared)) / 60 )) minutes"
+  grep -F 'Dependencies:' LibreELEC/image-build.log | tail -2 || true
   grep -E '^\[[0-9]+/[0-9]+\] \[(DONE|FAIL|BUILD|INSTALL|START)\]' LibreELEC/image-build.log | tail -2 || true
   for history in LibreELEC/build.*/.threads/history; do
     [[ -f $history && $state == running* ]] || continue
