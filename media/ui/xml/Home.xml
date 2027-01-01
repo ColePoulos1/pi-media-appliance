@@ -102,6 +102,10 @@
 							<param name="label" value="42259" />
 						</include>
 						<include content="ApplianceShelf">
+							<param name="id" value="52" />
+							<param name="label" value="42261" />
+						</include>
+						<include content="ApplianceShelf">
 							<param name="id" value="24" />
 							<param name="label" value="42150" />
 						</include>

@@ -24992,9 +24992,13 @@ msgid "No compatible video found. Pi 3 needs 8-bit SDR H.264 up to 1080p."
 msgstr ""
 
 msgctxt "#42259"
-msgid "Recommended"
+msgid "Recommended Movies"
 msgstr ""
 
 msgctxt "#42260"
 msgid "Local"
+msgstr ""
+
+msgctxt "#42261"
+msgid "Recommended Shows"
 msgstr ""

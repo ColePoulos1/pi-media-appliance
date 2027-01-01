@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <filesystem>
+#include <iterator>
 #include <limits>
 #include <random>
 #include <set>
@@ -47,19 +48,29 @@ bool Store(const std::string& path, const CVariant& data)
   return CJSONVariantWriter::Write(data, json, true) && WriteState(path, json, true);
 }
 
+std::string MediaType(const std::string& key)
+{
+  return key.substr(0, key.find(':'));
+}
+
 bool ExcludeHistory(CVariant& rows, const std::vector<RecommendationSeed>& history)
 {
   if (!rows.isArray() || rows.empty())
     return false;
 
   std::set<std::string> keys;
+  std::set<std::string> types;
   for (const auto& seed : history)
+  {
     keys.insert(seed.Key());
+    types.insert(seed.type);
+  }
   const auto size = rows.size();
   for (unsigned int i = size; i > 0; --i)
   {
     const auto& row = rows[i - 1];
-    if (keys.count(row["media_type"].asString() + ":tmdb:" + row["id"].asString()))
+    const auto type = row["media_type"].asString();
+    if (!types.count(type) || keys.count(type + ":tmdb:" + row["id"].asString()))
       rows.erase(i - 1);
   }
   return rows.size() != size;
@@ -128,7 +139,18 @@ struct RecommendationService::Batch
       }
     }
     const auto cutoff = (CDateTime::GetCurrentDateTime() - CDateTimeSpan(7, 0, 0, 0)).GetAsDBDate();
-    result->ranked = RankRecommendations(history, selected, pages, cutoff);
+    // Share the request budget and cache, but score and diversify each row independently.
+    result->ranked = CVariant::VariantTypeArray;
+    for (const auto* type : {"movie", "tv"})
+    {
+      const auto matches = [type](const auto& seed) { return seed.type == type; };
+      std::vector<RecommendationSeed> titles, seeds;
+      std::copy_if(history.begin(), history.end(), std::back_inserter(titles), matches);
+      std::copy_if(selected.begin(), selected.end(), std::back_inserter(seeds), matches);
+      auto rows = RankRecommendations(titles, seeds, pages, cutoff);
+      for (auto it = rows.begin_array(); it != rows.end_array(); ++it)
+        result->ranked.push_back(std::move(*it));
+    }
     return result;
   }
 };
@@ -201,6 +223,34 @@ void RecommendationService::SetHistory(const std::string& root,
     m_state["running"] = false;
   }
   bool dirty = ExcludeHistory(m_state["feed"]["results"], m_history);
+  // A first watch of the other kind should not wait for tomorrow's refresh.
+  // Compare with the persisted sample so this also works after a restart.
+  auto& selected = m_state["selected"];
+  std::set<std::string> types, sampled;
+  for (const auto& seed : m_history)
+    types.insert(seed.type);
+  for (auto it = selected.begin_array(); it != selected.end_array(); ++it)
+    sampled.insert(MediaType(it->asString()));
+  if (!sampled.empty() && sampled != types)
+  {
+    Cancel();
+    selected = CVariant::VariantTypeArray;
+    m_state["running"] = false;
+    if (!m_state["failures"].asInteger() && m_state["next"].asInteger() > now + 5)
+      m_state["next"] = 0;
+    dirty = true;
+  }
+  auto& cache = m_state["cache"];
+  for (auto it = cache.begin_map(); it != cache.end_map();)
+  {
+    const auto key = it++->first;
+    if (!types.count(MediaType(key)))
+    {
+      XFILE::CFile::Delete(PagePath(directory, key));
+      cache.erase(key);
+      dirty = true;
+    }
+  }
   const auto next = m_state["next"].asInteger();
   if (changed && next > 0 && next <= now)
   {
@@ -313,7 +363,9 @@ bool RecommendationService::Poll(bool allowNetwork, int64_t now)
       m_batch.reset();
       if (result->key.empty())
         return false;
-      if (!result->page.rows.isArray() && result->page.retryAfter == 0)
+      // Discard a late page from an invalidated sample, but honor Retry-After.
+      if (result->page.retryAfter == 0 &&
+          (!m_state["running"].asBoolean() || !result->page.rows.isArray()))
       {
         m_state["next"] = now + Jitter(2, 5);
         Save();

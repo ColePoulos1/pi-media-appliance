@@ -2879,6 +2879,7 @@ def watch_status_check(userdata, port):
     }
 
     picks = [dict(movie, id=900000200 + n, title=f"Recommended Film {n}") for n in range(12)]
+    shows = [dict(series, id=900000300 + n, name=f"Recommended Show {n}") for n in range(12)]
     recommendation_requests = []
 
     class WatchProvider(Provider):
@@ -2889,6 +2890,7 @@ def watch_status_check(userdata, port):
                 "/3/discover/tv": {"results": [series]},
                 f"/3/movie/{movie['id']}": movie,
                 f"/3/tv/{series['id']}": series,
+                f"/3/tv/{series['id']}/recommendations": {"results": shows},
                 **{f"/3/tv/{series['id']}/season/{n}": season for n, season in seasons.items()},
             }
             if path == f"/3/movie/{movie['id']}/recommendations":
@@ -2964,10 +2966,10 @@ def watch_status_check(userdata, port):
             back(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
 
         def recommendation_check():
-            assert not kodi.visible(127) and not recommendation_requests
+            assert not kodi.visible(127) and not kodi.visible(152) and not recommendation_requests
             menu_action(1)  # The first completed movie seeds the shelf.
             kodi.wait_until(lambda: kodi.visible(127), timeout=15)
-            assert not kodi.visible(153)
+            assert not kodi.visible(152) and not kodi.visible(153)
             assert kodi.focused(24)
             focus(27, "Up")
             assert kodi.label("Window.Property(ApplianceMore27)") == "true"
@@ -2975,7 +2977,7 @@ def watch_status_check(userdata, port):
             selected = card(27)
             kodi.call("Input.Right")
             kodi.wait_until(lambda: kodi.focused(20))
-            assert kodi.label("Control.GetLabel(15)") == "Recommended"
+            assert kodi.label("Control.GetLabel(15)") == "Recommended Movies"
             assert kodi.label("Container(20).NumItems") == str(len(picks))
             back(lambda: kodi.focused(27))
             assert card(27) == selected
@@ -3087,6 +3089,17 @@ def watch_status_check(userdata, port):
             assert card(20, "PercentPlayed") == "33"  # (0.25 + 0.75) / 3
             assert card(20, "Property(ApplianceDownloaded)") == "true"
             back(lambda: kodi.focused(25))
+            kodi.wait_until(lambda: kodi.visible(127) and kodi.visible(152), timeout=20)
+            focus(52, "Up")
+            assert card(52) == shows[0]["name"]
+            kodi.navigate("Right", lambda: kodi.focused(20))
+            assert kodi.label("Control.GetLabel(15)") == "Recommended Shows"
+            assert kodi.label("Container(20).NumItems") == str(len(shows))
+            back(lambda: kodi.focused(52))
+            kodi.navigate("Left", lambda: card(52) == shows[0]["name"])
+            focus(27, "Up")
+            assert card(27).startswith("Recommended Film ")
+            focus(25)
             assert card(25, "PercentPlayed") == "20"  # The unindexed season still counts.
             assert card(25, "Property(ApplianceDownloaded)") == "true"
             focus(13, "Up")

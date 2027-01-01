@@ -129,6 +129,14 @@ std::vector<RecommendationSeed> SelectRecommendationSeeds(
     std::iter_swap(next, next + pick(random));
     ++next;
   }
+  // Keep both rows represented even when one kind dominates recent history.
+  const auto otherKind = [&](const auto& seed) { return seed.type != pool.front().type; };
+  if (std::none_of(pool.begin(), next, otherKind))
+  {
+    const auto other = std::find_if(next, pool.end(), otherKind);
+    if (other != pool.end())
+      std::iter_swap(next - 1, other);
+  }
   pool.resize(MAX_SEEDS);
   return pool;
 }

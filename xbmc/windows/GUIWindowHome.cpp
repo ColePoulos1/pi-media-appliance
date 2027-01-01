@@ -101,7 +101,14 @@ constexpr int REFRESH_DATA = 42;
 constexpr int TORBOX_ACCOUNT = 16;
 constexpr int NETWORK_SETTINGS = 17;
 constexpr int TITLE_LIST = 20;
-constexpr int RECOMMENDED = 27;
+constexpr int RECOMMENDED_MOVIES = 27;
+constexpr int RECOMMENDED_SHOWS = 52;
+
+bool IsRecommendation(int control)
+{
+  return control == RECOMMENDED_MOVIES || control == RECOMMENDED_SHOWS;
+}
+
 constexpr int TRENDING = 28;
 constexpr int RETRY_FEEDS = 29;
 constexpr int ANIME = 45;
@@ -625,7 +632,8 @@ std::vector<int> CGUIWindowHome::HomeRows() const
       rows.push_back(control);
   };
   append(CONTINUE_WATCHING);
-  append(RECOMMENDED);
+  append(RECOMMENDED_MOVIES);
+  append(RECOMMENDED_SHOWS);
   for (const auto& feed : FEEDS)
   {
     append(feed.control);
@@ -893,7 +901,10 @@ void CGUIWindowHome::FrameMove()
                            CServiceBroker::GetGUI()->GetWindowManager().GetActiveWindowOrDialog() ==
                                WINDOW_HOME;
     if (m_recommendations.Poll(available))
-      BindCatalogShelf(RECOMMENDED);
+    {
+      BindCatalogShelf(RECOMMENDED_MOVIES);
+      BindCatalogShelf(RECOMMENDED_SHOWS);
+    }
   }
 }
 
@@ -997,7 +1008,7 @@ void CGUIWindowHome::BindCards(int control, CFileItemList& current, const CFileI
   // seasons or episodes starts a new list and must not inherit that index.
   const bool keepIndex = previous && !m_catalogShow.isObject() &&
                          (m_titleView == FAVORITES || m_titleView == WATCHED ||
-                          control == RECOMMENDED || m_titleView == RECOMMENDED);
+                          IsRecommendation(control) || IsRecommendation(m_titleView));
   DecorateCards(cards);
   current.Assign(cards);
   index = keepIndex ? std::min(index, std::max(0, current.Size() - 1)) : 0;
@@ -1159,7 +1170,7 @@ void CGUIWindowHome::ShowTitles()
   };
   m_catalogProgress.clear();
   const bool localShow = browsing && m_catalogShow.isMember("localShowId");
-  const bool recommended = !browsing && m_titleView == RECOMMENDED;
+  const bool recommended = !browsing && IsRecommendation(m_titleView);
   const bool catalogOnly = browsing || recommended || FindFeed(m_titleView);
   const bool collectHistory = !browsing;
   bool historyValid = false;
@@ -1514,7 +1525,7 @@ void CGUIWindowHome::ShowTitles()
     }
   }
   else if (recommended)
-    AddCatalogCards(m_recommendations.Feed()["results"], grid, m_gridKeys, RECOMMENDED, false);
+    AddCatalogCards(m_recommendations.Feed()["results"], grid, m_gridKeys, m_titleView, false);
   else if (browsing || m_titleView == SEARCH || feed)
   {
     const CVariant& rows = episodes ? m_catalogSeason["episodes"] :
@@ -1536,7 +1547,8 @@ void CGUIWindowHome::ShowTitles()
   if (home)
   {
     BindShelf(CONTINUE_WATCHING, grid);
-    BindCatalogShelf(RECOMMENDED);
+    BindCatalogShelf(RECOMMENDED_MOVIES);
+    BindCatalogShelf(RECOMMENDED_SHOWS);
     for (const auto& entry : FEEDS)
       BindCatalogShelf(entry.control);
     const int focus = GetFocusedControlID();
@@ -1561,7 +1573,8 @@ void CGUIWindowHome::ShowTitles()
   const int heading = m_titleView == FAVORITES ? 42110 : feed ? feed->label :
                       m_titleView == CONTINUE_WATCHING ? 42025 :
                       m_titleView == LOCAL_MEDIA ? 42160 : m_titleView == WATCHED ? 16102 :
-                      recommended ? 42259 : 283;
+                      m_titleView == RECOMMENDED_MOVIES ? 42259 :
+                      m_titleView == RECOMMENDED_SHOWS ? 42261 : 283;
   auto section = browsing ? m_catalogShow["name"].asString() : g_localizeStrings.Get(heading);
   if (episodes)
     section += " - " + SeasonLabel(m_catalogSeason["season_number"].asInteger());
@@ -1606,7 +1619,7 @@ void CGUIWindowHome::BindCatalogShelf(int control)
   CFileItemList cards;
   std::set<std::string> keys;
   const auto it = m_feeds.find(control);
-  if (control == RECOMMENDED && !GetProperty("ApplianceLocalOnly").asBoolean())
+  if (IsRecommendation(control) && !GetProperty("ApplianceLocalOnly").asBoolean())
     AddCatalogCards(m_recommendations.Feed()["results"], cards, keys, control, false);
   else if (it != m_feeds.end())
     AddCatalogCards(it->second["results"], cards, keys, control, false);
@@ -1629,7 +1642,7 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
   const bool episodes = m_catalogSeason.isObject() && browsing;
   const bool preview = !browsing && m_titleView == 0;
   const auto* feed = FindFeed(control);
-  const bool generated = !browsing && (feed || control == RECOMMENDED);
+  const bool generated = !browsing && (feed || IsRecommendation(control));
   const auto cutoff = (CDateTime::GetCurrentDateTime() - CDateTimeSpan(7, 0, 0, 0)).GetAsDBDate();
   std::string episodePoster;
   if (episodes)
@@ -1644,6 +1657,9 @@ void CGUIWindowHome::AddCatalogCards(const CVariant& rows,
     const int id = row["id"].asInteger();
     const std::string type = episodes ? "episode" : browsing ? "season" :
                              feed && *feed->mediaType ? feed->mediaType : row["media_type"].asString();
+    if (!browsing && ((control == RECOMMENDED_MOVIES && type != "movie") ||
+                      (control == RECOMMENDED_SHOWS && type != "tv")))
+      continue;
     if (generated && type == "movie" &&
         !KODI::APPLIANCE::ReleasedBy(row["release_date"].asString(), cutoff))
       continue;

@@ -80,6 +80,19 @@ TEST(TestRecommendationRanking, SampleRecentCompletedAndWeightedWithoutReplaceme
   EXPECT_GT(substantial, 850);
 }
 
+TEST(TestRecommendationRanking, KeepAnOlderShowInMovieHeavyHistory)
+{
+  History history;
+  for (int id = 1; id <= 40; ++id)
+    history.push_back(Movie(id));
+  const RecommendationSeed show{"tv", 1, Movie(1, 0.01, 365).progress, {}};
+  history.push_back(show);
+  const auto selected = SelectRecommendationSeeds(history, 42);
+  ASSERT_EQ(20u, selected.size());
+  EXPECT_TRUE(std::any_of(selected.begin(), selected.end(),
+                          [&](const auto& seed) { return seed.Key() == show.Key(); }));
+}
+
 TEST(TestRecommendationRanking, SeriesCountsOnceAndSameIdMovieRemainsDistinct)
 {
   EpisodeProgress episodes;

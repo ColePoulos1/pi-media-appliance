@@ -130,6 +130,54 @@ TEST_F(TestRecommendationService, FirstUseRestartCacheAndReset)
   EXPECT_FALSE(std::filesystem::exists(root + "recommendations"));
 }
 
+TEST_F(TestRecommendationService, FirstWatchAndResetAreIndependentByKind)
+{
+  RecommendationService service(Fetch());
+  service.SetHistory(root, {SERIES}, NOW);
+  ASSERT_TRUE(Run(service, NOW));
+  ASSERT_EQ(service.Feed()["results"].size(), 1u);
+  EXPECT_EQ(service.Feed()["results"][0]["media_type"].asString(), "tv");
+
+  service.SetHistory(root, {SERIES, MOVIE}, NOW + 10);
+  ASSERT_TRUE(Run(service, NOW + 10));
+  EXPECT_EQ(requests, 2);
+  ASSERT_EQ(service.Feed()["results"].size(), 2u);
+
+  RecommendationService restarted(Fetch());
+  restarted.SetHistory(root, {MOVIE}, NOW + 20);
+  ASSERT_EQ(restarted.Feed()["results"].size(), 1u);
+  EXPECT_EQ(restarted.Feed()["results"][0]["media_type"].asString(), "movie");
+  EXPECT_EQ(State()["cache"].size(), 1u);
+  EXPECT_TRUE(State()["cache"].isMember(MOVIE.Key()));
+  EXPECT_TRUE(Run(restarted, NOW + 20));
+  EXPECT_EQ(requests, 2);
+
+  restarted.SetHistory(root, {SERIES}, NOW + 30);
+  EXPECT_TRUE(restarted.Feed()["results"].empty());
+  EXPECT_TRUE(Run(restarted, NOW + 30));
+  EXPECT_EQ(requests, 3);
+}
+
+TEST_F(TestRecommendationService, ResetOneKindDiscardsItsInFlightPage)
+{
+  std::promise<void> started;
+  RecommendationService service([&](const std::string& route, const std::atomic_bool& cancelled)
+  {
+    started.set_value();
+    while (!cancelled)
+      std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    return Fetch()(route, cancelled);
+  });
+  service.SetHistory(root, {MOVIE, SERIES}, NOW);
+  EXPECT_FALSE(service.Poll(true, NOW));
+  ASSERT_EQ(started.get_future().wait_for(std::chrono::seconds(2)), std::future_status::ready);
+  service.SetHistory(root, {SERIES}, NOW);
+  EXPECT_FALSE(Run(service, NOW));
+  EXPECT_TRUE(State()["cache"].empty());
+  EXPECT_TRUE(State()["selected"].empty());
+  EXPECT_TRUE(service.Feed()["results"].empty());
+}
+
 TEST_F(TestRecommendationService, ExpiryRateLimitAndOfflineRecovery)
 {
   RecommendationService service(Fetch());
