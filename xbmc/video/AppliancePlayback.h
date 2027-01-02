@@ -242,6 +242,7 @@ CVariant LoadIndexEntry(const Title& title);
 CVariant LoadIndexEntry(const Title& title, const std::string& root);
 bool PruneCatalog();
 bool HasDownloadedCopy(const Title& title, std::string* latestAdded = nullptr);
+bool HasDownloadedCopyInEntry(const CVariant& entry, std::string* latestAdded = nullptr);
 //! A zero total reports the directory being enumerated before the file count is known.
 using ScanProgress = std::function<void(int current, int total)>;
 std::optional<std::set<std::string>> ImportMediaFolder(const std::string& folder,

@@ -1814,7 +1814,11 @@ bool PruneCatalog()
 
 bool HasDownloadedCopy(const Title& title, std::string* latestAdded)
 {
-  const auto entry = LoadIndexEntry(title);
+  return HasDownloadedCopyInEntry(LoadIndexEntry(title), latestAdded);
+}
+
+bool HasDownloadedCopyInEntry(const CVariant& entry, std::string* latestAdded)
+{
   const auto& copies = entry["local"];
   bool found = false;
   for (auto it = copies.begin_array(); it != copies.end_array(); ++it)

@@ -217,11 +217,11 @@
 				<top>$PARAM[top]</top>
 				<visible>String.IsEqual(Window.Property(ApplianceActivePage),$PARAM[id]) + !Window.IsVisible(movieinformation)</visible>
 				<control type="image">
-					<left>-8</left>
-					<top>-8</top>
-					<width>96</width>
-					<height>96</height>
-					<texture colordiffuse="DCFFFFFF">appliance/badge-ring.png</texture>
+					<left>-4</left>
+					<top>-4</top>
+					<width>88</width>
+					<height>88</height>
+					<texture>appliance/current-page.png</texture>
 				</control>
 			</control>
 			<control type="radiobutton" id="$PARAM[id]">

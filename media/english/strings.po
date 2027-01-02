@@ -25006,3 +25006,7 @@ msgstr ""
 msgctxt "#42265"
 msgid "Length"
 msgstr ""
+
+msgctxt "#42266"
+msgid "Ignore Family and Kids History"
+msgstr ""

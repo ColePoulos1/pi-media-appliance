@@ -36,6 +36,7 @@ public:
   float GetHeight() const override;
   virtual float Size() const;
   void SetInvalid() override;
+  void SetScrollHeader(int id) { m_scrollHeader = id; }
   void SetTopPreview(float height) { m_topPreview = height; }
   CRect CalcRenderRegion() const override;
 
@@ -125,6 +126,7 @@ protected:
   int m_focusedPosition;
 
   float m_partialRowBrightness{1.0f};
+  int m_scrollHeader{0};
   float m_topPreview{0.0f};
   KODI::GUILIB::GUIINFO::CGUIInfoBool m_dimPartialRow{true};
   bool m_snapToItem{false};

@@ -10,6 +10,8 @@
 #include "cores/VideoPlayer/Interface/StreamInfo.h"
 #include "filesystem/DirectoryCache.h"
 #include "filesystem/SpecialProtocol.h"
+#include "guilib/GUIControlGroup.h"
+#include "guilib/GUIScrollHeader.h"
 #include "utils/JSONVariantParser.h"
 #include "video/ApplianceBackup.h"
 #include "video/AppliancePlayback.h"
@@ -85,6 +87,26 @@ TEST(TestAppliancePlayback, ResponsivePosterRows)
           EXPECT_LT(visibleWidth, layout.posterWidth);
         }
       }
+    }
+  }
+}
+
+TEST(TestAppliancePlayback, HeaderFollowsRowsThroughScrollReversal)
+{
+  CGUIControlGroup page;
+  auto* rows = new CGUIControlGroup(0, 20, 8, 146, 1600, 916);
+  auto* header = new CGUIControlGroup(0, 62, 4, 0, 1600, 194);
+  page.AddControl(rows);
+  page.AddControl(header);
+
+  for (float offset : {0.f, 32.5f, 74.f, 45.f, 194.f, 370.f, 90.5f, 0.f})
+  {
+    UpdateScrollHeader(*rows, header->GetID(), offset);
+    EXPECT_EQ(offset < 194.f, header->IsVisible());
+    if (header->IsVisible())
+    {
+      EXPECT_FLOAT_EQ(4.f, header->GetXPosition());
+      EXPECT_FLOAT_EQ(-offset, header->GetYPosition());
     }
   }
 }

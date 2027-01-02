@@ -1164,8 +1164,21 @@ def home_posters_check(userdata, port):
         assert frame[212 * 1280 + 111] > 235 and frame[212 * 1280 + 115] < 35
         # Check the packaged Sort icon and the ring around Local, clear of its focus disc.
         assert any(max(frame[y * 1280 + 1164:y * 1280 + 1184]) > 200 for y in range(42, 63))
-        assert max(frame[395 * 1280 + 9:395 * 1280 + 15]) > 200
-        assert max(frame[256 * 1280 + 9:256 * 1280 + 15]) < 100
+        # The current page outline matches the pane border. Only focus fills the disc.
+        def check_ring(pixels):
+            edge = pixels[395 * 1280 + 13]
+            gap = pixels[395 * 1280 + 15]
+            assert 25 < edge - gap < 65, (edge, gap)
+
+        check_ring(frame)
+        assert abs(frame[395 * 1280 + 13] - frame[395 * 1280 + 9]) < 20
+        assert frame[256 * 1280 + 13] < 55 and frame[395 * 1280 + 20] < 70
+        kodi.rail(55)
+        focused = capture()
+        check_ring(focused)
+        assert focused[395 * 1280 + 20] > 240
+        kodi.call("Input.Right")
+        kodi.wait_until(lambda: kodi.focused(20))
         for index in range(7):
             x = (164 + index * 243) * 2 // 3
             assert any(max(frame[y * 1280 + x + 7:y * 1280 + x + 146]) > 180
@@ -1194,7 +1207,8 @@ def home_posters_check(userdata, port):
         assert abs(rule(scrolled, 90, 130)) < 10
         revealed = icon_peak(scrolled, 1)
         assert abs(revealed - normal) < 10, (normal, preview, revealed)
-        assert not kodi.visible(15) and not kodi.visible(43)
+        # Control.IsVisible reports the control itself, independently of its parents.
+        assert not kodi.visible(62)  # Heading, divider and actions scroll off together.
         # The top preview clips the icon but shows the previous row's title.
         assert 135 < max(max(scrolled[y * 1280 + 260:y * 1280 + 385])
                          for y in range(51, 78)) < 165
@@ -1204,7 +1218,8 @@ def home_posters_check(userdata, port):
         kodi.wait_until(lambda: kodi.focused(20))
         assert kodi.label("Container(20).CurrentItem") == "15"
         kodi.navigate("Up", lambda: kodi.label("Container(20).CurrentItem") == "1")
-        kodi.wait_until(lambda: kodi.visible(15) and kodi.visible(43) and kodi.visible(44))
+        kodi.wait_until(lambda: kodi.visible(62) and kodi.visible(15) and
+                        kodi.visible(43) and kodi.visible(44))
 
         # Add five cached discovery shelves before returning Home.
         # Identical opaque artwork lets us compare both edges and their intersection.
@@ -1463,7 +1478,7 @@ def home_check(userdata, port, phase):
                 actions = names("Input.Action")
                 assert "contextmenu" in actions and "rightclick" not in actions
                 assert kodi.focused(10)  # Local setup is available before the navigation rail.
-                assert kodi.visible(47)
+                assert kodi.visible(61)  # Setup logo stays fixed.
                 assert kodi.call("Application.GetProperties", properties=["name"])["name"] == "Coldi"
                 press(10, 10000)
                 kodi.wait_until(lambda: kodi.label("Window.Property(ApplianceAtHome)") == "true")
@@ -1487,6 +1502,14 @@ def home_check(userdata, port, phase):
                 assert kodi.call("Settings.GetSettingValue", setting="appliance.alwayssubtitles")["value"]
                 kodi.call("Input.Back")
                 kodi.wait_until(lambda: kodi.label() == "Playback")
+                kodi.navigate("Down", lambda: kodi.label() == "Recommendations")
+                press()
+                kodi.wait_until(lambda: kodi.label() == "Ignore Family and Kids History")
+                assert kodi.label("ListItem.Property(ApplianceToggle)") == "off"
+                press()
+                kodi.wait_until(lambda: kodi.label("ListItem.Property(ApplianceToggle)") == "on")
+                kodi.call("Input.Back")
+                kodi.wait_until(lambda: kodi.label() == "Recommendations")
                 kodi.navigate("Down", lambda: kodi.label() == "Backup")
                 press()
                 kodi.wait_until(lambda: kodi.label() == "Backup Folder")
@@ -1503,6 +1526,7 @@ def home_check(userdata, port, phase):
             else:
                 kodi.wait_until(lambda: kodi.focused(13))
                 assert kodi.call("Settings.GetSettingValue", setting="appliance.alwayssubtitles")["value"]
+                assert kodi.call("Settings.GetSettingValue", setting="appliance.excludefamily")["value"]
                 settings = ElementTree.parse(userdata / "guisettings.xml")
                 assert settings.findtext(".//setting[@id='appliance.localsort']") == "watched"
                 saved, = movies()

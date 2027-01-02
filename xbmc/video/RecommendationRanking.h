@@ -26,6 +26,7 @@ struct RecommendationSeed
   int id{0};
   WatchProgress progress;
   std::vector<int> genres;
+  bool eligible{true}; // Ineligible history still excludes already started titles from results.
 
   std::string Key() const;
 };

@@ -648,6 +648,11 @@
           </constraints>
           <control type="list" format="string" />
         </setting>
+        <setting id="appliance.excludefamily" type="boolean" label="42266">
+          <level>0</level>
+          <default>false</default>
+          <control type="toggle" />
+        </setting>
         <setting id="appliance.alwayssubtitles" type="boolean" label="42045">
           <level>0</level>
           <default>false</default>

@@ -16,13 +16,13 @@
 			<animation effect="fade" start="15" end="100" time="140" condition="String.IsEqual(Window.Property(ApplianceMotion),page)">WindowOpen</animation>
 			<left>@contentLeft</left>
 			<top>18</top>
-			<control type="image" id="47">
+			<control type="image" id="61">
 				<top>23</top>
 				<left>@inset</left>
 				<width>204</width>
 				<height>60</height>
 				<include>ColdiLogo</include>
-				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true) | [String.IsEqual(Window.Property(ApplianceAtHome),true) + !Container(23).HasPrevious + [!ControlGroup(56).HasFocus | Window.IsVisible(selectdialog)]]</visible>
+				<visible>!String.IsEqual(Window.Property(ApplianceSetupComplete),true)</visible>
 			</control>
 			<control type="label" id="46">
 				<centerleft>796</centerleft>
@@ -76,51 +76,20 @@
 						<include>ApplianceDialogSurface</include>
 					</control>
 				</control>
-				<include content="ApplianceDestinationDivider">
-					<param name="top" value="106" />
-					<param name="visible" value="Control.IsVisible(47)" />
-				</include>
-				<include content="ApplianceDestinationDivider">
-					<param name="top" value="117" />
-					<param name="visible" value="Control.IsVisible(15) + String.IsEmpty(Window.Property(ApplianceParent)) + String.IsEmpty(Window.Property(ApplianceQuery))" />
-				</include>
-				<include content="ApplianceDestinationDivider">
-					<param name="top" value="143" />
-					<param name="visible" value="Control.IsVisible(15) + [!String.IsEmpty(Window.Property(ApplianceParent)) | !String.IsEmpty(Window.Property(ApplianceQuery))]" />
-				</include>
-				<control type="label" id="60">
-					<visible>Control.IsVisible(15)</visible>
-					<top>17</top>
-					<width>1300</width>
-					<height>36</height>
-					<aligny>center</aligny>
-					<font>font20_title</font>
-					<textcolor>FF87DEC9</textcolor>
-					<scroll>true</scroll>
-					<label>$VAR[ApplianceContext]</label>
-				</control>
-				<control type="label" id="15">
-					<animation effect="slide" end="0,29" time="0" condition="!String.IsEmpty(Window.Property(ApplianceParent)) | !String.IsEmpty(Window.Property(ApplianceQuery))">Conditional</animation>
-					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true) + !Container(20).HasPrevious + [!ControlGroup(56).HasFocus | Window.IsVisible(selectdialog)]</visible>
-					<width>1330</width>
-					<height>120</height>
-					<aligny>center</aligny>
-					<font>font52_title</font>
-					<scroll>true</scroll>
-					<label>$INFO[Window.Property(ApplianceSection)]</label>
-				</control>
 				<control type="group">
-					<top>120</top>
-					<visible>String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
 					<control type="label">
 						<width>@content</width>
 						<height>120</height>
 						<align>center</align>
 						<aligny>center</aligny>
+						<top>120</top>
 						<label>$LOCALIZE[42158]</label>
-						<visible>String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(13).NumItems,0)</visible>
+						<visible>String.IsEqual(Window.Property(ApplianceAtHome),true) + String.IsEqual(Window.Property(ApplianceLocalOnly),true) + Integer.IsEqual(Container(13).NumItems,0)</visible>
 					</control>
 					<control type="grouplist" id="23">
+						<top>120</top>
+						<visible>String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
+						<scrollheader>47</scrollheader>
 						<snaptoitem>true</snaptoitem>
 						<toppreview>138</toppreview>
 						<include>AppliancePartialRow</include>
@@ -205,6 +174,21 @@
 							<param name="label" value="42190" />
 						</include>
 					</control>
+					<control type="group" id="47">
+						<height>138</height>
+						<visible>String.IsEqual(Window.Property(ApplianceAtHome),true) + [!ControlGroup(56).HasFocus | Window.IsVisible(selectdialog)]</visible>
+						<control type="image">
+							<top>23</top>
+							<left>@inset</left>
+							<width>204</width>
+							<height>60</height>
+							<include>ColdiLogo</include>
+						</control>
+						<include content="ApplianceDestinationDivider">
+							<param name="top" value="106" />
+							<param name="visible" value="true" />
+						</include>
+					</control>
 				</control>
 				<control type="group">
 					<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true)</visible>
@@ -216,62 +200,8 @@
 						<align>center</align>
 						<label>$INFO[Window.Property(ApplianceEmpty)]</label>
 					</control>
-					<control type="grouplist" id="43">
-						<visible>!Container(20).HasPrevious</visible>
-						<left>@actionsLeft</left>
-						<top>24</top>
-						<animation effect="slide" end="0,22" time="0" condition="String.IsEqual(Window.Property(ApplianceBrowsingShow),true)">Conditional</animation>
-						<width>@actions</width>
-						<height>72</height>
-						<orientation>horizontal</orientation>
-						<align>right</align>
-						<itemgap>12</itemgap>
-						<onup>noop</onup>
-						<ondown>20</ondown>
-						<onleft>11</onleft>
-						<onright>noop</onright>
-						<include content="ApplianceBrowseButton">
-							<param name="id" value="44" />
-							<param name="label" value="$LOCALIZE[42191]" />
-							<param name="icon" value="appliance/sort.png" />
-							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseSort),true)" />
-						</include>
-						<include content="ApplianceBrowseButton">
-							<param name="id" value="51" />
-							<param name="label" value="$LOCALIZE[20410]" />
-							<param name="icon" value="icons/infodialogs/trailer.png" />
-							<param name="visible" value="String.IsEqual(Window.Property(ApplianceTrailer),true)" />
-						</include>
-						<include content="ApplianceBrowseButton">
-							<param name="id" value="21" />
-							<param name="label" value="$LOCALIZE[16103]" />
-							<param name="icon" value="appliance/watched.png" />
-							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
-						</include>
-						<include content="ApplianceBrowseButton">
-							<param name="id" value="22" />
-							<param name="label" value="$LOCALIZE[42180]" />
-							<param name="icon" value="appliance/reset.png" />
-							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
-						</include>
-						<include content="ApplianceBrowseButton">
-							<param name="id" value="42" />
-							<param name="label" value="$LOCALIZE[42184]" />
-							<param name="icon" value="appliance/refresh.png" />
-							<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseRefresh),true)" />
-						</include>
-						<include content="ApplianceBrowseButton">
-							<param name="id" value="50" />
-							<param name="label" value="$INFO[Window.Property(ApplianceSaveShow)]" />
-							<!-- The bookmark has a wide transparent border. -->
-							<param name="icon_x" value="-5" />
-							<param name="text_x" value="42" />
-							<param name="icon_size" value="56" />
-							<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
-							<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceSaveShow))" />
-						</include>
-					</control>
 					<control type="panel" id="20">
+						<scrollheader>62</scrollheader>
 						<pagecontrol>49</pagecontrol>
 						<scrolltime>180</scrolltime>
 						<toppreview>158</toppreview>
@@ -295,6 +225,93 @@
 						<include content="ApplianceCardLayouts">
 							<param name="id" value="20" />
 						</include>
+					</control>
+					<control type="group" id="62">
+						<height>194</height>
+						<include content="ApplianceDestinationDivider">
+							<param name="top" value="117" />
+							<param name="visible" value="Control.IsVisible(15) + String.IsEmpty(Window.Property(ApplianceParent)) + String.IsEmpty(Window.Property(ApplianceQuery))" />
+						</include>
+						<include content="ApplianceDestinationDivider">
+							<param name="top" value="143" />
+							<param name="visible" value="Control.IsVisible(15) + [!String.IsEmpty(Window.Property(ApplianceParent)) | !String.IsEmpty(Window.Property(ApplianceQuery))]" />
+						</include>
+						<control type="label" id="60">
+							<visible>Control.IsVisible(15)</visible>
+							<top>17</top>
+							<width>1300</width>
+							<height>36</height>
+							<aligny>center</aligny>
+							<font>font20_title</font>
+							<textcolor>FF87DEC9</textcolor>
+							<scroll>true</scroll>
+							<label>$VAR[ApplianceContext]</label>
+						</control>
+						<control type="label" id="15">
+							<visible>!String.IsEqual(Window.Property(ApplianceAtHome),true) + [!ControlGroup(56).HasFocus | Window.IsVisible(selectdialog)]</visible>
+							<animation effect="slide" end="0,29" time="0" condition="!String.IsEmpty(Window.Property(ApplianceParent)) | !String.IsEmpty(Window.Property(ApplianceQuery))">Conditional</animation>
+							<width>1330</width>
+							<height>120</height>
+							<aligny>center</aligny>
+							<font>font52_title</font>
+							<scroll>true</scroll>
+							<label>$INFO[Window.Property(ApplianceSection)]</label>
+						</control>
+						<control type="grouplist" id="43">
+							<enable>!Container(20).HasPrevious</enable>
+							<left>@actionsLeft</left>
+							<top>24</top>
+							<animation effect="slide" end="0,22" time="0" condition="String.IsEqual(Window.Property(ApplianceBrowsingShow),true)">Conditional</animation>
+							<width>@actions</width>
+							<height>72</height>
+							<orientation>horizontal</orientation>
+							<align>right</align>
+							<itemgap>12</itemgap>
+							<onup>noop</onup>
+							<ondown>20</ondown>
+							<onleft>11</onleft>
+							<onright>noop</onright>
+							<include content="ApplianceBrowseButton">
+								<param name="id" value="44" />
+								<param name="label" value="$LOCALIZE[42191]" />
+								<param name="icon" value="appliance/sort.png" />
+								<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseSort),true)" />
+							</include>
+							<include content="ApplianceBrowseButton">
+								<param name="id" value="51" />
+								<param name="label" value="$LOCALIZE[20410]" />
+								<param name="icon" value="icons/infodialogs/trailer.png" />
+								<param name="visible" value="String.IsEqual(Window.Property(ApplianceTrailer),true)" />
+							</include>
+							<include content="ApplianceBrowseButton">
+								<param name="id" value="21" />
+								<param name="label" value="$LOCALIZE[16103]" />
+								<param name="icon" value="appliance/watched.png" />
+								<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
+							</include>
+							<include content="ApplianceBrowseButton">
+								<param name="id" value="22" />
+								<param name="label" value="$LOCALIZE[42180]" />
+								<param name="icon" value="appliance/reset.png" />
+								<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseWatch),true)" />
+							</include>
+							<include content="ApplianceBrowseButton">
+								<param name="id" value="42" />
+								<param name="label" value="$LOCALIZE[42184]" />
+								<param name="icon" value="appliance/refresh.png" />
+								<param name="visible" value="String.IsEqual(Window.Property(ApplianceBrowseRefresh),true)" />
+							</include>
+							<include content="ApplianceBrowseButton">
+								<param name="id" value="50" />
+								<param name="label" value="$INFO[Window.Property(ApplianceSaveShow)]" />
+								<!-- The bookmark has a wide transparent border. -->
+								<param name="icon_x" value="-5" />
+								<param name="text_x" value="42" />
+								<param name="icon_size" value="56" />
+								<param name="icon" value="osd/fullscreen/buttons/bookmarks.png" />
+								<param name="visible" value="!String.IsEmpty(Window.Property(ApplianceSaveShow))" />
+							</include>
+						</control>
 					</control>
 					<!-- Only finite collections use the page indicator. -->
 					<control type="scrollbar" id="49">

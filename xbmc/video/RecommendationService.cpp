@@ -63,7 +63,8 @@ bool ExcludeHistory(CVariant& rows, const std::vector<RecommendationSeed>& histo
   for (const auto& seed : history)
   {
     keys.insert(seed.Key());
-    types.insert(seed.type);
+    if (seed.eligible)
+      types.insert(seed.type);
   }
   const auto size = rows.size();
   for (unsigned int i = size; i > 0; --i)
@@ -181,19 +182,17 @@ void RecommendationService::Save() const
 
 void RecommendationService::SetHistory(const std::string& root,
                                        std::vector<RecommendationSeed> history,
-                                       int64_t now)
+                                       int64_t now,
+                                       bool excludeFamily)
 {
   const auto directory =
       root.empty() ? std::string{} : URIUtils::AddFileToFolder(root, "recommendations/");
   const bool changed = m_directory != directory;
-  if (changed || history.empty())
+  if (changed)
   {
     Cancel();
     m_pending = {};
     m_batch.reset();
-  }
-  if (changed)
-  {
     m_directory = directory;
     auto saved = directory.empty() ? CVariant{} : ReadJson(directory + "state.json");
     m_state = saved.isObject() ? std::move(saved) : CVariant{};
@@ -201,8 +200,25 @@ void RecommendationService::SetHistory(const std::string& root,
   m_history = std::move(history);
   if (directory.empty())
     return;
-  if (m_history.empty())
+  // Keep all started titles out of results, even those we never send to TMDb.
+  constexpr int FAMILY = 10751;
+  constexpr int KIDS = 10762;
+  std::set<std::string> excluded, types;
+  for (auto& seed : m_history)
   {
+    seed.eligible = !excludeFamily || std::none_of(seed.genres.begin(), seed.genres.end(),
+                                                  [](int id) { return id == FAMILY || id == KIDS; });
+    if (seed.eligible)
+      types.insert(seed.type);
+    else
+      excluded.insert(seed.Key());
+  }
+  if (types.empty())
+  {
+    m_history.clear();
+    Cancel();
+    m_pending = {};
+    m_batch.reset();
     if (changed || !m_state.isNull())
     {
       std::error_code error;
@@ -226,14 +242,20 @@ void RecommendationService::SetHistory(const std::string& root,
   // A first watch of the other kind should not wait for tomorrow's refresh.
   // Compare with the persisted sample so this also works after a restart.
   auto& selected = m_state["selected"];
-  std::set<std::string> types, sampled;
-  for (const auto& seed : m_history)
-    types.insert(seed.type);
+  std::set<std::string> sampled;
+  bool invalid = (m_state.isMember("excludeFamily") && m_state["excludeFamily"].asBoolean()) !=
+                 excludeFamily;
   for (auto it = selected.begin_array(); it != selected.end_array(); ++it)
+  {
     sampled.insert(MediaType(it->asString()));
-  if (!sampled.empty() && sampled != types)
+    invalid |= excluded.count(it->asString()) != 0;
+  }
+  if (invalid || (!sampled.empty() && sampled != types))
   {
     Cancel();
+    if (invalid)
+      m_state["feed"]["results"] = CVariant::VariantTypeArray;
+    m_state["excludeFamily"] = excludeFamily;
     selected = CVariant::VariantTypeArray;
     m_state["running"] = false;
     if (!m_state["failures"].asInteger() && m_state["next"].asInteger() > now + 5)
@@ -244,7 +266,7 @@ void RecommendationService::SetHistory(const std::string& root,
   for (auto it = cache.begin_map(); it != cache.end_map();)
   {
     const auto key = it++->first;
-    if (!types.count(MediaType(key)))
+    if (!types.count(MediaType(key)) || excluded.count(key))
     {
       XFILE::CFile::Delete(PagePath(directory, key));
       cache.erase(key);
@@ -274,7 +296,7 @@ void RecommendationService::Start(int64_t now)
       const auto key = it->asString();
       const auto found = std::find_if(m_history.begin(), m_history.end(),
                                       [&](const auto& seed) { return seed.Key() == key; });
-      if (found != m_history.end())
+      if (found != m_history.end() && found->eligible)
         m_batch->selected.push_back(*found);
     }
   }

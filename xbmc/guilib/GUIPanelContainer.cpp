@@ -12,6 +12,7 @@
 #include "GUIListItemLayout.h"
 #include "GUIMessage.h"
 #include "GUIRowBrightness.h"
+#include "GUIScrollHeader.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
@@ -55,6 +56,7 @@ void CGUIPanelContainer::Process(unsigned int currentTime, CDirtyRegionList &dir
     return;
 
   UpdateScrollOffset(currentTime);
+  UpdateScrollHeader(*this, m_scrollHeader, m_scroller.GetValue());
 
   int offset = (int)(m_scroller.GetValue() / m_layout->Size(m_orientation));
 
@@ -599,7 +601,7 @@ void CGUIPanelContainer::SelectItem(int item)
 
 bool CGUIPanelContainer::HasPreviousPage() const
 {
-  // Keep the header hidden until the preview has actually scrolled away.
+  // Keep header actions disabled until the first row has settled.
   return GetOffset() > 0 || (m_topPreview > 0 && m_scroller.GetValue() > 0);
 }
 

@@ -1259,6 +1259,9 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       if (orientation == VERTICAL &&
           XMLUtils::GetFloat(pControlNode, "toppreview", topPreview, 0.0f, height))
         list->SetTopPreview(topPreview);
+      int scrollHeader{0};
+      if (orientation == VERTICAL && XMLUtils::GetInt(pControlNode, "scrollheader", scrollHeader))
+        list->SetScrollHeader(scrollHeader);
       float brightness{1.0f};
       if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
       {
@@ -1572,6 +1575,9 @@ CGUIControl* CGUIControlFactory::Create(int parentID,
       if (orientation == VERTICAL &&
           XMLUtils::GetFloat(pControlNode, "toppreview", topPreview, 0.0f, height))
         pcontrol->SetTopPreview(topPreview);
+      int scrollHeader{0};
+      if (orientation == VERTICAL && XMLUtils::GetInt(pControlNode, "scrollheader", scrollHeader))
+        pcontrol->SetScrollHeader(scrollHeader);
       float brightness{1.0f};
       if (XMLUtils::GetFloat(pControlNode, "partialrowbrightness", brightness, 0.0f, 1.0f))
         pcontrol->SetPartialRowBrightness(brightness);

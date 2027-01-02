@@ -130,6 +130,60 @@ TEST_F(TestRecommendationService, FirstUseRestartCacheAndReset)
   EXPECT_FALSE(std::filesystem::exists(root + "recommendations"));
 }
 
+TEST_F(TestRecommendationService, FamilyAndKidsAreOptionalSeedsButAlwaysExcludedFromResults)
+{
+  auto family = MOVIE;
+  family.genres = {16, 10751};
+  auto kids = SERIES;
+  kids.genres = {10762};
+  RecommendationService service(Fetch());
+  service.SetHistory(root, {family, kids}, NOW);
+  EXPECT_FALSE(Run(service, NOW));
+  ASSERT_TRUE(Run(service, NOW + 5));
+  EXPECT_EQ(requests, 2);
+  ASSERT_EQ(service.Feed()["results"].size(), 2u);
+
+  service.SetHistory(root, {family, kids}, NOW + 10, true);
+  EXPECT_TRUE(service.Feed().isNull());
+  EXPECT_FALSE(std::filesystem::exists(root + "recommendations"));
+  EXPECT_FALSE(service.Poll(true, NOW + 10));
+
+  // Animation alone stays eligible. The returned movie is already watched.
+  auto animated = MOVIE;
+  animated.genres = {16};
+  family.id = 99;
+  service.SetHistory(root, {animated, family, kids}, NOW + 15, true);
+  ASSERT_TRUE(Run(service, NOW + 15));
+  EXPECT_EQ(requests, 3);
+  ASSERT_EQ(State()["selected"].size(), 1u);
+  EXPECT_EQ(State()["selected"][0].asString(), animated.Key());
+  EXPECT_TRUE(service.Feed()["results"].empty());
+}
+
+TEST_F(TestRecommendationService, FamilyFilterInvalidatesSavedSampleAndReusesEligiblePages)
+{
+  auto kids = SERIES;
+  kids.genres = {10762};
+  RecommendationService service(Fetch());
+  service.SetHistory(root, {MOVIE, kids}, NOW);
+  EXPECT_FALSE(Run(service, NOW));
+  ASSERT_TRUE(Run(service, NOW + 5));
+
+  RecommendationService restarted(Fetch());
+  restarted.SetHistory(root, {MOVIE, kids}, NOW + 10, true);
+  EXPECT_TRUE(restarted.Feed()["results"].empty());
+  EXPECT_FALSE(State()["cache"].isMember(kids.Key()));
+  ASSERT_TRUE(Run(restarted, NOW + 10));
+  EXPECT_EQ(requests, 2);
+  ASSERT_EQ(restarted.Feed()["results"].size(), 1u);
+  EXPECT_EQ(restarted.Feed()["results"][0]["media_type"].asString(), "movie");
+
+  restarted.SetHistory(root, {MOVIE, kids}, NOW + 20, false);
+  ASSERT_TRUE(Run(restarted, NOW + 20));
+  EXPECT_EQ(requests, 3);
+  EXPECT_EQ(restarted.Feed()["results"].size(), 2u);
+}
+
 TEST_F(TestRecommendationService, FirstWatchAndResetAreIndependentByKind)
 {
   RecommendationService service(Fetch());

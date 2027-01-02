@@ -94,7 +94,7 @@ std::vector<RecommendationSeed> SelectRecommendationSeeds(
   std::vector<RecommendationSeed> pool;
   for (const auto& seed : history)
   {
-    if (seed.id > 0 && (seed.type == "movie" || seed.type == "tv"))
+    if (seed.eligible && seed.id > 0 && (seed.type == "movie" || seed.type == "tv"))
       pool.push_back(seed);
   }
   std::sort(pool.begin(), pool.end(), [](const auto& a, const auto& b)
@@ -151,7 +151,8 @@ CVariant RankRecommendations(const std::vector<RecommendationSeed>& history,
   for (const auto& seed : history)
   {
     excluded.insert(seed.Key());
-    latest = std::max(latest, seed.progress.activity);
+    if (seed.eligible)
+      latest = std::max(latest, seed.progress.activity);
   }
   std::map<int, double> affinity;
   double total = 0;

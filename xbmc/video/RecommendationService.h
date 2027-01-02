@@ -38,7 +38,8 @@ public:
 
   void SetHistory(const std::string& root,
                   std::vector<RecommendationSeed> history,
-                  int64_t now = std::time(nullptr));
+                  int64_t now = std::time(nullptr),
+                  bool excludeFamily = false);
   const CVariant& Feed() const { return m_state["feed"]; }
   bool Poll(bool allowNetwork, int64_t now = std::time(nullptr));
   void Cancel();

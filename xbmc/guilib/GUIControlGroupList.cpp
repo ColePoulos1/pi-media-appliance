@@ -13,6 +13,7 @@
 #include "GUIFont.h" // for XBFONT_* definitions
 #include "GUIMessage.h"
 #include "GUIRowBrightness.h"
+#include "GUIScrollHeader.h"
 #include "guilib/guiinfo/GUIInfoLabels.h"
 #include "input/actions/Action.h"
 #include "input/actions/ActionIDs.h"
@@ -63,6 +64,7 @@ void CGUIControlGroupList::Process(unsigned int currentTime, CDirtyRegionList &d
   // may now be different and the scroller needs to be updated
   int previousTotalSize = m_totalSize;
   ValidateOffset(); // m_totalSize is updated here
+  UpdateScrollHeader(*this, m_scrollHeader, m_scroller.GetValue());
   bool sizeChanged = previousTotalSize != m_totalSize;
 
   if (m_pageControl && (m_lastScrollerValue != m_scroller.GetValue() || sizeChanged))

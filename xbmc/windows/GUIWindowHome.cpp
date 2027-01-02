@@ -109,6 +109,7 @@ constexpr int TITLE_LIST = 20;
 constexpr int MORE_BUTTON_BASE = 800;
 constexpr int RECOMMENDED_MOVIES = 27;
 constexpr int RECOMMENDED_SHOWS = 52;
+constexpr char EXCLUDE_FAMILY[] = "appliance.excludefamily";
 
 bool IsRecommendation(int control)
 {
@@ -1252,6 +1253,8 @@ void CGUIWindowHome::ShowTitles()
   const bool recommended = !browsing && IsRecommendation(m_titleView);
   const bool catalogOnly = browsing || recommended || FindFeed(m_titleView);
   const bool collectHistory = !browsing;
+  const bool excludeFamily =
+      CServiceBroker::GetSettingsComponent()->GetSettings()->GetBool(EXCLUDE_FAMILY);
   bool historyValid = false;
   std::vector<RecommendationSeed> history;
   if (database.Open())
@@ -1313,17 +1316,22 @@ void CGUIWindowHome::ShowTitles()
           }
           continue;
         }
-        if (collectHistory && (inProgress || progress.watched))
+        const bool match = search &&
+            StringUtils::FindWords(item->GetLabel().c_str(), query.c_str()) != std::string::npos;
+        // Share one index read between the download badge and recommendation genres.
+        const bool started = collectHistory && (inProgress || progress.watched);
+        const auto entry = match || needLocal || (started && excludeFamily)
+                               ? LoadIndexEntry(title)
+                               : CVariant{};
+        if (started)
         {
           // GetTitle has validated the decimal TMDb ID in the anchor filename.
           const auto id = title.key.substr(sizeof("movie:tmdb:") - 1);
           if (id.size() <= 9)
-            history.push_back({"movie", std::stoi(id), progress, {}});
+            history.push_back({"movie", std::stoi(id), progress, GenreIds(entry)});
         }
         if (catalogOnly)
           continue;
-        const bool match = search &&
-            StringUtils::FindWords(item->GetLabel().c_str(), query.c_str()) != std::string::npos;
         if ((showWatching && inProgress) || (showWatched && progress.watched))
         {
           if (byAdded && tag->m_dateAdded.IsValid())
@@ -1333,7 +1341,7 @@ void CGUIWindowHome::ShowTitles()
         if (!match && !needLocal)
           continue;
         std::string added;
-        const bool downloaded = HasDownloadedCopy(title, byAdded ? &added : nullptr);
+        const bool downloaded = HasDownloadedCopyInEntry(entry, byAdded ? &added : nullptr);
         if (needLocal && downloaded)
         {
           if (byAdded)
@@ -1391,7 +1399,7 @@ void CGUIWindowHome::ShowTitles()
 
   if (collectHistory && historyValid)
     m_recommendations.SetHistory(CSpecialProtocol::TranslatePath("special://profile/appliance/"),
-                                 std::move(history));
+                                 std::move(history), std::time(nullptr), excludeFamily);
 
   // Unmatched files keep their real paths and independent bookmarks. Group
   // recognizable episodes for browsing without assigning a guessed provider ID.
@@ -2236,6 +2244,7 @@ void CGUIWindowHome::OpenApplianceSettings()
     const auto version = KODI::APPLIANCE::UPDATE::InstalledVersion();
     dialog->SetHeading(version.empty() ? CVariant{5} : CVariant{"Settings · " + version});
     const int playback = dialog->Add(g_localizeStrings.Get(42000));
+    const int recommendations = dialog->Add("Recommendations");
     const int folders = dialog->Add(g_localizeStrings.Get(42026));
     const int account = dialog->Add(g_localizeStrings.Get(42033));
     const int remote = dialog->Add(g_localizeStrings.Get(42073));
@@ -2257,6 +2266,30 @@ void CGUIWindowHome::OpenApplianceSettings()
     selected = dialog->GetSelectedItem();
     if (selected == playback)
       EditPlaybackPreferences(*dialog);
+    else if (selected == recommendations)
+    {
+      const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
+      while (!g_application.IsStopping())
+      {
+        dialog->Reset();
+        dialog->SetHeading(CVariant{"Recommendations"});
+        const bool enabled = settings->GetBool(EXCLUDE_FAMILY);
+        CFileItem toggle(g_localizeStrings.Get(42266));
+        toggle.SetProperty("ApplianceToggle", enabled ? "on" : "off");
+        dialog->Add(toggle);
+        dialog->Open();
+        if (!dialog->IsConfirmed())
+          break;
+        if (!settings->SetBool(EXCLUDE_FAMILY, !enabled) || !settings->Save())
+        {
+          settings->SetBool(EXCLUDE_FAMILY, enabled);
+          CGUIDialogOK::ShowAndGetInput(CVariant{42266}, CVariant{42032});
+          continue;
+        }
+        m_recommendations.Cancel();
+        ShowTitles();
+      }
+    }
     else if (selected == folders)
     {
       if (OpenMediaFolders())
