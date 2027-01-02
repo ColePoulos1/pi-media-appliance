@@ -15,6 +15,7 @@
 #include "ServiceBroker.h"
 #include "TextureCache.h"
 #include "Util.h"
+#include "cores/VideoPlayer/DVDFileInfo.h"
 #include "dialogs/ApplianceAction.h"
 #include "dialogs/GUIDialogBusy.h"
 #include "dialogs/GUIDialogFileBrowser.h"
@@ -22,6 +23,7 @@
 #include "dialogs/GUIDialogSelect.h"
 #include "dialogs/GUIDialogYesNo.h"
 #include "filesystem/Directory.h"
+#include "filesystem/File.h"
 #include "filesystem/VideoDatabaseDirectory.h"
 #include "filesystem/VideoDatabaseDirectory/QueryParams.h"
 #include "guilib/GUIComponent.h"
@@ -46,6 +48,7 @@
 #include "storage/MediaManager.h"
 #include "threads/IRunnable.h"
 #include "utils/FileUtils.h"
+#include "utils/JobManager.h"
 #include "utils/SortUtils.h"
 #include "utils/StringUtils.h"
 #include "utils/URIUtils.h"
@@ -116,14 +119,136 @@ CGUIDialogVideoInfo::~CGUIDialogVideoInfo(void)
   delete m_castList;
 }
 
+namespace
+{
+constexpr int LOCAL_DETAILS_READY = GUI_MSG_USER + 59;
+
+std::string LocalDetailPath(const KODI::APPLIANCE::Title& title, const CFileItem& item)
+{
+  using namespace KODI::APPLIANCE;
+  if (title.key.empty())
+    return item.HasProperty("ApplianceMediaFolder") ? item.GetPath() : std::string{};
+
+  const auto entry = LoadIndexEntry(title);
+  const auto files = LocalFiles(entry, title);
+  if (files.empty())
+    return {};
+
+  // Keep even a board-incompatible copy inspectable in Local Media.
+  if (files.size() > 1)
+  {
+    auto ranked = RankFiles(files, GetTitleContext(title, item, entry),
+                            GetSelectionPreferences(entry), GetPlaybackDevice());
+    PreferWorkingFile(ranked, LastWorkingFile(title));
+    if (!ranked.empty())
+      return ranked.front().file.localPath;
+  }
+  return files.front().localPath;
+}
+
+std::string FormatCodec(const std::string& codec)
+{
+  static const std::unordered_map<std::string, std::string> labels{
+      {"h264", "H.264"}, {"mpeg4", "MPEG-4"}, {"mpeg2video", "MPEG-2"},
+      {"ac3", "Dolby Digital"}, {"eac3", "Dolby Digital Plus"}, {"truehd", "Dolby TrueHD"},
+      {"dca", "DTS"}, {"dtshd_ma", "DTS-HD MA"}, {"dtshd_hra", "DTS-HD HRA"}};
+  const auto it = labels.find(codec);
+  return it != labels.end() ? it->second : StringUtils::ToUpper(codec);
+}
+
+void SetLocalDetails(CGUIWindow& window, const CFileItem& file)
+{
+  if (file.m_dwSize > 0)
+  {
+    const auto bytes = file.m_dwSize;
+    window.SetProperty("LocalSize", bytes >= 1'000'000'000
+                                        ? StringUtils::Format("{:.1f} GB", bytes / 1e9)
+                                        : StringUtils::Format("{:.1f} MB", bytes / 1e6));
+  }
+  if (!file.HasVideoInfoTag())
+    return;
+
+  const auto& streams = file.GetVideoInfoTag()->m_streamDetails;
+  const int width = streams.GetVideoWidth();
+  const int height = streams.GetVideoHeight();
+  if (width > 0 && height > 0)
+  {
+    // Preserve the release resolution for widescreen films with cropped letterboxing.
+    std::string quality;
+    if (width == 3840 || width == 4096 || height == 2160)
+      quality = "4K UHD";
+    else if (width == 7680 || width == 8192 || height == 4320)
+      quality = "8K";
+    else if (width == 1920 && height < 1080)
+      quality = "1080p";
+    else if (width == 1280 && height < 720)
+      quality = "720p";
+    else
+      quality = StringUtils::Format("{}p", height);
+    window.SetProperty("LocalQuality", quality);
+  }
+  window.SetProperty("LocalEncoding", FormatCodec(streams.GetVideoCodec()));
+  const auto hdr = streams.GetVideoHdrType();
+  window.SetProperty("LocalHDR", hdr == "dolbyvision" ? "Dolby Vision" : StringUtils::ToUpper(hdr));
+  auto audio = FormatCodec(streams.GetAudioCodec());
+  const int channels = streams.GetAudioChannels();
+  if (!audio.empty() && channels > 0)
+  {
+    if (channels == 6 || channels == 8)
+      audio += StringUtils::Format(" {}.1", channels - 1);
+    else
+      audio += StringUtils::Format(" {}ch", channels);
+  }
+  window.SetProperty("LocalAudio", audio);
+}
+} // namespace
+
+void CGUIDialogVideoInfo::LoadLocalDetails(const std::string& path)
+{
+  m_localDetails.reset();
+  for (const auto* key : {"LocalSize", "LocalQuality", "LocalEncoding", "LocalHDR", "LocalAudio"})
+    SetProperty(key, "");
+  if (path.empty())
+    return;
+
+  // Never probe a share on the GUI thread. Each opening owns a distinct result.
+  m_localDetails = std::make_shared<CFileItem>(path, false);
+  const int profile =
+      CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId();
+  CServiceBroker::GetJobManager()->Submit(
+      [request = std::weak_ptr<CFileItem>(m_localDetails), path, profile, windowId = GetID()]
+      {
+        if (request.expired())
+          return;
+        struct __stat64 stat{};
+        const bool haveSize = CFile::Stat(path, &stat) == 0;
+        const auto file = request.lock();
+        if (!file)
+          return;
+        if (haveSize)
+          file->m_dwSize = stat.st_size;
+        CDVDFileInfo::GetFileStreamDetails(file.get(), false);
+        CGUIMessage ready(LOCAL_DETAILS_READY, 0, 0, profile, 0, file);
+        CServiceBroker::GetGUI()->GetWindowManager().SendThreadMessage(ready, windowId);
+      },
+      CJob::PRIORITY_NORMAL);
+}
+
 bool CGUIDialogVideoInfo::OnMessage(CGUIMessage& message)
 {
   if (m_trailer.OnMessage(*this, message))
     return true;
   switch ( message.GetMessage() )
   {
+  case LOCAL_DETAILS_READY:
+    if (m_localDetails && message.GetItem() == m_localDetails &&
+        message.GetParam1() ==
+            CServiceBroker::GetSettingsComponent()->GetProfileManager()->GetCurrentProfileId())
+      SetLocalDetails(*this, *m_localDetails);
+    return true;
   case GUI_MSG_WINDOW_DEINIT:
     {
+      m_localDetails.reset();
       m_trailer.Bind(*this, nullptr);
       ClearCastList();
 
@@ -327,8 +452,10 @@ void CGUIDialogVideoInfo::OnInitWindow()
 {
   const auto favorite = KODI::APPLIANCE::FavoriteTarget(*m_movieItem);
   const auto title = KODI::APPLIANCE::GetTitle(*m_movieItem);
-  if (!title.key.empty())
-    m_movieItem->SetProperty("ApplianceDownloaded", KODI::APPLIANCE::HasDownloadedCopy(title));
+  const auto path = LocalDetailPath(title, *m_movieItem);
+  if (!title.key.empty() || m_movieItem->HasProperty("ApplianceMediaFolder"))
+    m_movieItem->SetProperty("ApplianceDownloaded", !path.empty());
+  LoadLocalDetails(path);
   const bool movie = !title.key.empty() && title.episode.empty();
   const bool unmatched = title.key.empty() && m_movieItem->HasProperty("ApplianceMediaFolder");
   const bool local = m_movieItem->GetProperty("ApplianceDownloaded").asBoolean();

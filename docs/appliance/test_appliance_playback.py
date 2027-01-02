@@ -2999,8 +2999,18 @@ def watch_status_check(userdata, port):
         write_json(providers, online)
         media = userdata.parent / "Watch Fixture.mkv"
         subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-                        "-i", "color=red:size=160x90:rate=10", "-t", "40", "-c:v", "mpeg4",
+                        "-i", "color=red:size=160x90:rate=10", "-f", "lavfi",
+                        "-i", "anullsrc=channel_layout=5.1:sample_rate=48000", "-t", "40",
+                        "-c:a", "eac3", "-c:v", "mpeg4",
                         "-g", "10", str(media)], check=True)
+
+        def check_file_details():
+            kodi.wait_until(lambda: kodi.label("Window.Property(LocalEncoding)") == "MPEG-4")
+            assert kodi.visible(5020) and kodi.focused(8)
+            assert kodi.label("Window.Property(LocalSize)") == f"{media.stat().st_size / 1e6:.1f} MB"
+            assert kodi.label("Window.Property(LocalQuality)") == "90p"
+            assert kodi.label("Window.Property(LocalAudio)") == "Dolby Digital Plus 5.1"
+            assert not kodi.label("Window.Property(LocalHDR)")
 
         def card(control, field="Label"):
             return kodi.label(f"Container({control}).ListItem.{field}")
@@ -3070,6 +3080,7 @@ def watch_status_check(userdata, port):
             assert card(27) == selected
             pick = next(row for row in picks if row["title"] == selected)
             details(27, selected)
+            assert not kodi.visible(5020) and not kodi.label("Window.Property(LocalEncoding)")
             connect_media("movie", pick["id"])
             back(lambda: kodi.focused(27))
             menu_action(0)
@@ -3110,6 +3121,7 @@ def watch_status_check(userdata, port):
                             "-i", "color=blue:size=240x136:rate=10", "-t", "5", "-c:v", "mpeg4",
                             "-g", "10", str(trailer)], check=True)
             details(24, movie["title"])
+            check_file_details()
             before = records("Movies")
             kodi.call("Playlist.Add", playlistid=1, item={"file": str(media)})
             for ended in (False, True):
@@ -3204,6 +3216,7 @@ def watch_status_check(userdata, port):
             kodi.navigate("Left", lambda: card(13) == series["name"])
             select(12003)
             kodi.wait_until(lambda: kodi.visible(5018))
+            check_file_details()
             kodi.request("Input.Select")
             player = kodi.start()
             assert abs(kodi.position(player) - 10) <= 2

@@ -2482,11 +2482,8 @@ bool CApplication::PlayFile(CFileItem item, const std::string& player, bool bRes
   attempt->title = std::move(item);
   attempt->entry = LoadIndexEntry(title);
   attempt->context = GetTitleContext(title, attempt->title, attempt->entry);
-  ApplySelectionSettings(attempt->preferences);
+  attempt->preferences = GetSelectionPreferences(attempt->entry);
   attempt->device = GetPlaybackDevice();
-  attempt->preferences.preferredAudio = PreferredAudio(
-      attempt->entry, CServiceBroker::GetSettingsComponent()->GetSettings()->GetString(
-                          "appliance.animelanguage") == "sub");
   attempt->preferred = LastWorkingFile(title);
   attempt->localFiles = LocalFiles(attempt->entry, title);
   attempt->local = attempt->Rank(attempt->localFiles);

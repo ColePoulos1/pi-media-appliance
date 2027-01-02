@@ -51,7 +51,7 @@
 					<texture background="true">$INFO[ListItem.Art(thumb)]</texture>
 				</control>
 				<include content="ApplianceWatchBadges">
-					<param name="download_x" value="16" />
+					<param name="download_visible" value="false" />
 					<param name="watched_x" value="424" />
 					<param name="top" value="16" />
 				</include>
@@ -81,6 +81,7 @@
 			<control type="group">
 				<left>600</left>
 				<top>98</top>
+				<animation effect="slide" end="0,-18" time="0" condition="String.IsEqual(ListItem.Property(ApplianceDownloaded),true)">Conditional</animation>
 				<width>956</width>
 				<height>724</height>
 				<control type="label">
@@ -114,8 +115,44 @@
 					<scroll>true</scroll>
 					<label>$VAR[ApplianceDetailMeta]</label>
 				</control>
+				<control type="grouplist" id="5020">
+					<top>214</top>
+					<width>956</width>
+					<height>44</height>
+					<orientation>horizontal</orientation>
+					<itemgap>12</itemgap>
+					<visible>String.IsEqual(ListItem.Property(ApplianceDownloaded),true)</visible>
+					<control type="image">
+						<width>32</width>
+						<height>44</height>
+						<aspectratio>keep</aspectratio>
+						<texture colordiffuse="FF87DEC9">appliance/downloaded.png</texture>
+					</control>
+					<control type="label">
+						<width min="1" max="155">auto</width>
+						<height>44</height>
+						<aligny>center</aligny>
+						<font>font12</font>
+						<textcolor>FF87DEC9</textcolor>
+						<label>$INFO[Window.Property(LocalSize)]</label>
+						<visible>!String.IsEmpty(Window.Property(LocalSize))</visible>
+					</control>
+					<include content="ApplianceFileBadge">
+						<param name="key" value="LocalQuality" />
+					</include>
+					<include content="ApplianceFileBadge">
+						<param name="key" value="LocalEncoding" />
+					</include>
+					<include content="ApplianceFileBadge">
+						<param name="key" value="LocalHDR" />
+					</include>
+					<include content="ApplianceFileBadge">
+						<param name="key" value="LocalAudio" />
+					</include>
+				</control>
 				<control type="button" id="139">
 					<top>240</top>
+					<animation effect="slide" end="0,40" time="0" condition="String.IsEqual(ListItem.Property(ApplianceDownloaded),true)">Conditional</animation>
 					<width>956</width>
 					<height>192</height>
 					<label></label>
@@ -131,6 +168,7 @@
 				<control type="textbox">
 					<left>34</left>
 					<top>267</top>
+					<animation effect="slide" end="0,40" time="0" condition="String.IsEqual(ListItem.Property(ApplianceDownloaded),true)">Conditional</animation>
 					<width>888</width>
 					<height>145</height>
 					<font>font13</font>
@@ -140,6 +178,7 @@
 				</control>
 				<control type="grouplist" id="5000">
 					<top>482</top>
+					<animation effect="slide" end="0,22" time="0" condition="String.IsEqual(ListItem.Property(ApplianceDownloaded),true)">Conditional</animation>
 					<width>956</width>
 					<height>72</height>
 					<orientation>horizontal</orientation>
@@ -210,7 +249,8 @@
 					</include>
 				</control>
 				<control type="grouplist" id="5001">
-					<top>566</top>
+					<top>574</top>
+					<animation effect="slide" end="0,22" time="0" condition="String.IsEqual(ListItem.Property(ApplianceDownloaded),true)">Conditional</animation>
 					<width>956</width>
 					<height>72</height>
 					<orientation>horizontal</orientation>
@@ -275,7 +315,8 @@
 					</include>
 				</control>
 				<control type="list" id="50">
-					<top>650</top>
+					<top>658</top>
+					<animation effect="slide" end="0,22" time="0" condition="String.IsEqual(ListItem.Property(ApplianceDownloaded),true)">Conditional</animation>
 					<width>956</width>
 					<height>72</height>
 					<onup>5001</onup>

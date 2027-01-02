@@ -32,7 +32,7 @@ public:
   static bool CanExtract(const CFileItem& fileItem);
 
   // Probe the files streams and store the info in the VideoInfoTag
-  static bool GetFileStreamDetails(CFileItem* pItem);
+  static bool GetFileStreamDetails(CFileItem* pItem, bool scanExternalSubtitles = true);
 
   static bool GetFileDuration(const std::string& path, int& duration);
 

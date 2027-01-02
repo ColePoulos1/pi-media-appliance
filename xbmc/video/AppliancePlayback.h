@@ -254,7 +254,7 @@ bool MatchMediaFile(const std::string& folder,
                     const Title& title,
                     const Title& previous = {});
 Profile GetQualityProfile();
-void ApplySelectionSettings(SelectionPreferences& preferences);
+SelectionPreferences GetSelectionPreferences(const CVariant& entry);
 DeviceCapabilities GetPlaybackDevice();
 bool CompatibleVideo(const VideoStreamInfo& video, Hardware hardware);
 bool CompatibleSource(const FileCandidate& file, Hardware hardware);

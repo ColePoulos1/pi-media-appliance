@@ -2218,17 +2218,21 @@ Profile GetQualityProfile()
   return Profile::Balanced;
 }
 
-void ApplySelectionSettings(SelectionPreferences& preferences)
+SelectionPreferences GetSelectionPreferences(const CVariant& entry)
 {
   const auto settings = CServiceBroker::GetSettingsComponent()->GetSettings();
   const auto limit = [&](const char* id)
   {
     return StringUtils::ToUint32(settings->GetString(id));
   };
+  SelectionPreferences preferences;
   preferences.profile = GetQualityProfile();
   preferences.maxStreamBytes = limit("appliance.streamsize") * 1'000'000'000ULL;
   preferences.maxStreamBitsPerSecond = limit("appliance.bandwidth") * 1'000'000ULL;
   preferences.capabilityOverrides.maxResolution = limit("appliance.maxresolution");
+  preferences.preferredAudio =
+      PreferredAudio(entry, settings->GetString("appliance.animelanguage") == "sub");
+  return preferences;
 }
 
 DeviceCapabilities GetPlaybackDevice()

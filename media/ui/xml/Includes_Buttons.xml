@@ -524,6 +524,23 @@
 			<param name="visible" value="!String.IsEmpty(ListItem.DBType)" />
 		</include>
 	</include>
+	<include name="ApplianceFileBadge">
+		<definition>
+			<control type="button">
+				<width min="60" max="310">auto</width>
+				<height>44</height>
+				<enable>false</enable>
+				<font>font10</font>
+				<align>center</align>
+				<aligny>center</aligny>
+				<textoffsetx>15</textoffsetx>
+				<disabledcolor>FFF2F7F6</disabledcolor>
+				<texturenofocus border="4" colordiffuse="66B8DCD7">progress/texturebg_border_white.png</texturenofocus>
+				<label>$INFO[Window.Property($PARAM[key])]</label>
+				<visible>!String.IsEmpty(Window.Property($PARAM[key]))</visible>
+			</control>
+		</definition>
+	</include>
 	<include name="ApplianceDetailButton">
 		<param name="visible">true</param>
 		<param name="icon_size">32</param>

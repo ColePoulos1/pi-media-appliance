@@ -121,5 +121,7 @@ private:
                                      const MediaType& mediaType,
                                      const std::string& artType);
   bool ChooseVideoVersion();
+  void LoadLocalDetails(const std::string& path);
+  std::shared_ptr<CFileItem> m_localDetails;
   KODI::APPLIANCE::TrailerButton m_trailer;
 };
