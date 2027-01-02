@@ -399,22 +399,33 @@
 				<param name="watched_x" value="$PARAM[watched_x]" />
 				<param name="focused" value="$PARAM[focused]" />
 			</include>
-			<control type="progress">
-				<top>$PARAM[height]</top>
+			<control type="group">
 				<width>$PARAM[width]</width>
-				<height>6</height>
-				<texturebg colordiffuse="FF32534A">colors/white.png</texturebg>
-				<midtexture colordiffuse="FF5CE6BE">colors/white.png</midtexture>
-				<info>ListItem.PercentPlayed</info>
+				<height>$PARAM[height]</height>
 				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
-			</control>
-			<!-- Keep sub-pixel starts visible without changing the resume percentage. -->
-			<control type="image">
-				<top>$PARAM[height]</top>
-				<width>6</width>
-				<height>6</height>
-				<texture colordiffuse="FF5CE6BE">colors/white.png</texture>
-				<visible>Integer.IsGreater(ListItem.PercentPlayed,0)</visible>
+				<!-- Reveal a fixed curve. The track includes a mint start for tiny fractions. -->
+				<control type="progress">
+					<bottom>0</bottom>
+					<width>100%</width>
+					<height>13</height>
+					<texturebg>appliance/progress-track.png</texturebg>
+					<midtexture>appliance/progress-fill.png</midtexture>
+					<reveal>true</reveal>
+					<info>ListItem.PercentPlayed</info>
+					<visible>![$PARAM[focused]]</visible>
+				</control>
+				<!-- Tuck one unit under the ring's dark inner edge. -->
+				<control type="progress">
+					<left>9</left>
+					<right>9</right>
+					<bottom>9</bottom>
+					<height>13</height>
+					<texturebg>appliance/progress-focus-track.png</texturebg>
+					<midtexture>appliance/progress-focus-fill.png</midtexture>
+					<reveal>true</reveal>
+					<info>ListItem.PercentPlayed</info>
+					<visible>$PARAM[focused]</visible>
+				</control>
 			</control>
 			<control type="image">
 				<width>$PARAM[width]</width>
